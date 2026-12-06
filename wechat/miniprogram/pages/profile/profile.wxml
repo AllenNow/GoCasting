@@ -74,6 +74,13 @@
         <text class="menu-arrow">›</text>
       </view>
 
+      <!-- 超级管理员：库存与订单（CastingStore 迁移模块） -->
+      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" bindtap="goCastingStore">
+        <text class="menu-icon">📦</text>
+        <text class="menu-label">库存与订单</text>
+        <text class="menu-arrow">›</text>
+      </view>
+
       <!-- 分享（仅管理员） -->
       <button wx:if="{{ role !== 'viewer' }}" class="menu-item" open-type="share">
         <text class="menu-icon">📤</text>

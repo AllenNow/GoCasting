@@ -146,6 +146,11 @@ Page({
     wx.navigateTo({ url: '/pages/admin/api-usage' });
   },
 
+  // 库存与订单（超管专用，CastingStore 迁移模块）
+  goCastingStore: function() {
+    wx.navigateTo({ url: '/packageAdmin/pages/index/index' });
+  },
+
   // 获取角色显示文本
   getRoleName: function(role) {
     var names = {

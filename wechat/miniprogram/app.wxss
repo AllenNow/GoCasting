@@ -282,3 +282,331 @@ view, text, image { box-sizing: border-box; }
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+
+/* ===== CastingStore 库存与订单模块（分包 packageAdmin 专用） ===== */
+/* 说明：与原 CastingStore 全局样式一致，仅把与主包重名/同名标签的类加了 cs- 前缀 */
+/**app.wxss**/
+
+/* 覆盖小程序 button 默认 100% 宽度，避免在 flex / grid 中把容器撑出屏幕 */
+
+/* 小程序内置 button:not([size=mini]) 的 width:184px 优先级高于普通 class，必须用同等优先级 + !important 覆盖 */
+button.btn {
+  display: inline-flex;
+  width: auto !important;
+  min-width: 0;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+button.btn.btn-block {
+  display: flex;
+  width: 100% !important;
+}
+
+button::after {
+  border: none;
+}
+
+input.field-input,
+input.grow {
+  width: auto;
+  min-width: 0;
+  min-height: 64rpx;
+  box-sizing: border-box;
+}
+
+input.qty-input {
+  min-height: 64rpx;
+  box-sizing: border-box;
+}
+
+.cs-page {
+  padding: 24rpx 24rpx 40rpx;
+  box-sizing: border-box;
+}
+
+.cs-card {
+  background: var(--color-card);
+  border-radius: var(--radius-md);
+  padding: 24rpx;
+  margin-bottom: 16rpx;
+  box-shadow: var(--shadow-card);
+}
+
+.cs-card-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.card-sub {
+  font-size: 24rpx;
+  color: #999999;
+  margin-top: 6rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.muted {
+  color: #999999;
+}
+
+.small {
+  font-size: 24rpx;
+}
+
+.tiny {
+  font-size: 22rpx;
+}
+
+.bold {
+  font-weight: 600;
+}
+
+.value-lg {
+  font-size: 44rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16rpx;
+}
+
+.kpi {
+  background: #ffffff;
+  border-radius: 16rpx;
+  padding: 20rpx;
+}
+
+.kpi-label {
+  font-size: 22rpx;
+  color: #999999;
+}
+
+.kpi-value {
+  font-size: 36rpx;
+  font-weight: 700;
+  margin-top: 8rpx;
+}
+
+.cs-divider {
+  height: 2rpx;
+  background: var(--color-border);
+  margin: 16rpx 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 28rpx;
+  height: 72rpx;
+  border-radius: var(--radius-md);
+  font-size: 28rpx;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  line-height: 1;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+
+.cs-btn-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn-ghost {
+  background: #ffffff;
+  color: var(--color-primary);
+  border: 1rpx solid var(--color-primary);
+}
+
+.cs-btn-danger {
+  background: #fdeaea;
+  color: var(--color-danger);
+}
+
+.btn-sm {
+  height: 56rpx;
+  padding: 0 20rpx;
+  font-size: 24rpx;
+  border-radius: 10rpx;
+}
+
+.cs-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx 16rpx;
+  border-radius: 100rpx;
+  font-size: 22rpx;
+  background: #f0f0f0;
+  color: var(--color-text-secondary);
+}
+
+.tag-primary {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.tag-warn {
+  background: #fff8e6;
+  color: #f0a500;
+}
+
+.tag-danger {
+  background: #fdeaea;
+  color: var(--color-danger);
+}
+
+.cs-empty {
+  padding: 80rpx 0;
+  text-align: center;
+  color: #999999;
+  font-size: 26rpx;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+
+.list-item:last-child {
+  border-bottom: none;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  min-height: 88rpx;
+  border-bottom: 1rpx solid #f0f2f5;
+}
+
+.field:last-child {
+  border-bottom: none;
+}
+
+.field-label {
+  width: 200rpx;
+  flex-shrink: 0;
+  color: #666666;
+  font-size: 27rpx;
+}
+
+.field-input {
+  flex: 1;
+  font-size: 28rpx;
+  text-align: right;
+}
+
+.field-picker {
+  flex: 1;
+  text-align: right;
+  color: #1f2329;
+}
+
+.footer-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: 16rpx;
+  padding: 18rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: #ffffff;
+  box-shadow: 0 -2rpx 12rpx rgba(15, 23, 42, 0.06);
+}
+
+.footer-placeholder {
+  height: 140rpx;
+}
+
+.cs-hero {
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
+  border-radius: var(--radius-lg);
+  padding: 28rpx;
+  color: #ffffff;
+  margin-bottom: 16rpx;
+}
+
+.cs-hero .kpi-label {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.cs-hero-total {
+  font-size: 56rpx;
+  font-weight: 700;
+  margin: 8rpx 0 18rpx;
+}
+
+.cs-hero-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cs-hero-sub {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.link {
+  color: var(--color-primary);
+}
+
+.scroll-x {
+  white-space: nowrap;
+}
+
+.chip {
+  display: inline-block;
+  padding: 10rpx 22rpx;
+  margin-right: 12rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: var(--color-text-secondary);
+  font-size: 24rpx;
+  border: 1rpx solid var(--color-border);
+}
+
+.chip-active {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+}
