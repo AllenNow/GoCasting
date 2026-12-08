@@ -1,10 +1,10 @@
-// 云函数：updateCompetition — 赛事和榜单管理（带权限控制）
+// 云函数：updateCompetition — 榜单和榜单管理（带权限控制）
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
-// 获取用户对指定赛事的权限
+// 获取用户对指定榜单的权限
 async function getPermission(OPENID, compId) {
   // 检查是否超级管理员
   const configRes = await db.collection('admin_config').limit(1).get();
@@ -57,7 +57,7 @@ exports.main = async (event) => {
     if (action === 'create') {
       const perm = await getPermission(OPENID, null);
       if (!perm.canCreate) {
-        return { success: false, error: '无权限创建赛事' };
+        return { success: false, error: '无权限创建榜单' };
       }
 
       const result = await db.collection('competitions').add({
@@ -77,7 +77,7 @@ exports.main = async (event) => {
     if (action === 'update') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canEdit) {
-        return { success: false, error: '无权限编辑此赛事' };
+        return { success: false, error: '无权限编辑此榜单' };
       }
 
       await db.collection('competitions').doc(competitionId).update({
@@ -97,7 +97,7 @@ exports.main = async (event) => {
     if (action === 'delete') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canDelete) {
-        return { success: false, error: '无权限删除此赛事，只有创建者或超级管理员可以删除' };
+        return { success: false, error: '无权限删除此榜单，只有创建者或超级管理员可以删除' };
       }
 
       await db.collection('competitions').doc(competitionId).remove();
@@ -108,7 +108,7 @@ exports.main = async (event) => {
     if (action === 'addEntry') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canEdit) {
-        return { success: false, error: '无权限管理此赛事榜单' };
+        return { success: false, error: '无权限管理此榜单榜单' };
       }
 
       const res = await db.collection('competitions').doc(competitionId).get();
@@ -157,7 +157,7 @@ exports.main = async (event) => {
     if (action === 'updateEntry') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canEdit) {
-        return { success: false, error: '无权限管理此赛事榜单' };
+        return { success: false, error: '无权限管理此榜单榜单' };
       }
 
       const res = await db.collection('competitions').doc(competitionId).get();
@@ -210,7 +210,7 @@ exports.main = async (event) => {
     if (action === 'deleteEntry') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canEdit) {
-        return { success: false, error: '无权限管理此赛事榜单' };
+        return { success: false, error: '无权限管理此榜单榜单' };
       }
 
       const res = await db.collection('competitions').doc(competitionId).get();
@@ -237,7 +237,7 @@ exports.main = async (event) => {
     if (action === 'restoreEntry') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canEdit) {
-        return { success: false, error: '无权限管理此赛事榜单' };
+        return { success: false, error: '无权限管理此榜单榜单' };
       }
 
       const res = await db.collection('competitions').doc(competitionId).get();
@@ -259,11 +259,11 @@ exports.main = async (event) => {
       return { success: true, message: '已恢复' };
     }
 
-    // ===== 分配赛事管理权限 =====
+    // ===== 分配榜单管理权限 =====
     if (action === 'assignAdmin') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canAssign) {
-        return { success: false, error: '无权限分配此赛事的管理权限' };
+        return { success: false, error: '无权限分配此榜单的管理权限' };
       }
 
       if (!targetOpenid) {
@@ -274,7 +274,7 @@ exports.main = async (event) => {
       const admins = comp.admins || [];
       
       if (admins.includes(targetOpenid)) {
-        return { success: false, error: '该用户已有此赛事的管理权限' };
+        return { success: false, error: '该用户已有此榜单的管理权限' };
       }
 
       admins.push(targetOpenid);
@@ -285,11 +285,11 @@ exports.main = async (event) => {
       return { success: true, message: '已授权' };
     }
 
-    // ===== 移除赛事管理权限 =====
+    // ===== 移除榜单管理权限 =====
     if (action === 'removeAdmin') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canAssign) {
-        return { success: false, error: '无权限管理此赛事的权限分配' };
+        return { success: false, error: '无权限管理此榜单的权限分配' };
       }
 
       if (!targetOpenid) {
@@ -305,7 +305,7 @@ exports.main = async (event) => {
       return { success: true, message: '已移除权限' };
     }
 
-    // ===== 获取赛事管理员列表 =====
+    // ===== 获取榜单管理员列表 =====
     if (action === 'getAdmins') {
       const perm = await getPermission(OPENID, competitionId);
       if (!perm.canAssign && !perm.canEdit) {
@@ -332,7 +332,7 @@ exports.main = async (event) => {
       };
     }
 
-    // ===== 检查当前用户对赛事的权限 =====
+    // ===== 检查当前用户对榜单的权限 =====
     if (action === 'checkPermission') {
       const perm = await getPermission(OPENID, competitionId);
       return {

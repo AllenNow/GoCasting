@@ -5,9 +5,15 @@ Component({
     list: [
       {
         pagePath: 'pages/weather/weather',
-        text: '潮汐',
+        text: '今日',
         icon:       '🌊',
         iconActive: '🌊',
+      },
+      {
+        pagePath: 'pages/tide-forecast/tide-forecast',
+        text: '预报',
+        icon:       '🌤️',
+        iconActive: '🌤️',
       },
       {
         pagePath: 'pages/competition/competition',

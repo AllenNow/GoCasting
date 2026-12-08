@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/weather/weather",
+    "pages/tide-forecast/tide-forecast",
     "pages/weather-detail/weather-detail",
     "pages/profile/profile",
     "pages/go-score/go-score",
@@ -21,7 +22,11 @@
     "list": [
       {
         "pagePath": "pages/weather/weather",
-        "text": "潮汐"
+        "text": "今日"
+      },
+      {
+        "pagePath": "pages/tide-forecast/tide-forecast",
+        "text": "预报"
       },
       {
         "pagePath": "pages/competition/competition",
@@ -45,7 +50,7 @@
       "desc": "用于查询当地潮汐、海况与天气"
     }
   },
-  "requiredPrivateInfos": ["getLocation", "chooseLocation"],
+  "requiredPrivateInfos": ["getFuzzyLocation", "chooseLocation"],
   "subpackages": [
     {
       "root": "packageAdmin",

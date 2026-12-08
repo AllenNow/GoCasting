@@ -191,42 +191,64 @@
 .score-na   { background: rgba(255, 255, 255, 0.18); }
 .fish-score-num { font-size: 28rpx; font-weight: 800; color: #fff; }
 
-/* 今日洞察：最佳窗口 + 月相/潮型/气压 */
+/* 今日洞察：最佳窗口 + 月相/潮型/气压（单行紧凑） */
 .hero-insight {
-  margin: 8rpx 0 10rpx;
-  padding: 12rpx 16rpx;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 16rpx;
-}
-.insight-best { display: flex; flex-direction: column; gap: 4rpx; }
-.insight-best-label { font-size: 22rpx; opacity: 0.72; }
-.insight-best-main {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-.insight-best-time { font-size: 34rpx; font-weight: 800; letter-spacing: 1rpx; }
-.insight-best-score { font-size: 30rpx; font-weight: 800; }
-.insight-best-max { font-size: 20rpx; opacity: 0.7; }
-.insight-best-reason { font-size: 22rpx; opacity: 0.75; }
-.insight-best-empty { font-size: 24rpx; opacity: 0.75; }
-.insight-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 8rpx;
+  align-items: center;
+  gap: 6rpx 14rpx;
+  margin: 6rpx 0 8rpx;
+  padding: 8rpx 14rpx;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 14rpx;
+}
+.insight-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  min-width: 0;
+}
+.insight-best-label { font-size: 20rpx; opacity: 0.72; flex-shrink: 0; }
+.insight-best-time {
+  font-size: 24rpx;
+  font-weight: 800;
+  letter-spacing: 0.5rpx;
+  flex-shrink: 0;
+}
+.insight-best-score { font-size: 22rpx; font-weight: 800; flex-shrink: 0; }
+.insight-best-empty { font-size: 21rpx; opacity: 0.75; }
+.insight-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8rpx;
+  min-width: 0;
+  max-width: 100%;
 }
 .insight-chip {
   display: flex;
   align-items: center;
-  gap: 6rpx;
-  padding: 6rpx 16rpx;
+  gap: 4rpx;
+  padding: 3rpx 10rpx;
   background: rgba(255, 255, 255, 0.16);
-  border-radius: 24rpx;
-  font-size: 21rpx;
+  border-radius: 20rpx;
+  font-size: 19rpx;
+  line-height: 1.4;
+  white-space: nowrap;
 }
-.insight-chip-icon { font-size: 24rpx; }
-.insight-chip-sub { font-size: 20rpx; opacity: 0.7; }
+.insight-chip-icon { font-size: 20rpx; }
+.insight-chip-sub { font-size: 18rpx; opacity: 0.7; }
+/* 窗口原因：跟在气压后面，空间不足时省略 */
+.insight-best-reason {
+  flex: 1;
+  min-width: 0;
+  margin-left: 2rpx;
+  font-size: 19rpx;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* 数据置信度 */
 .hero-source {
@@ -249,35 +271,42 @@
 .src-low  { background: rgba(255, 255, 255, 0.2);   color: rgba(255, 255, 255, 0.85); }
 .hero-source-text { opacity: 0.85; }
 
-.hero-base-note {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 19rpx;
-  line-height: 1.5;
-  opacity: 0.55;
-}
-
 /* 底部海况 + 赶海 */
 .hero-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 10rpx;
   margin-top: 2rpx;
 }
-.hero-wave-desc { display: flex; flex-direction: column; gap: 4rpx; }
-.hero-wave-tag  { font-size: 26rpx; font-weight: 700; }
-.hero-wave-detail{ font-size: 22rpx; opacity: 0.75; }
+.hero-wave-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  flex: 1;
+  min-width: 0;
+}
+.hero-wave-tag  { font-size: 23rpx; font-weight: 700; flex-shrink: 0; }
+.hero-wave-detail {
+  font-size: 19rpx;
+  opacity: 0.72;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
 .ganhai-badge {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 6rpx;
+  gap: 8rpx;
+  flex-shrink: 0;
 }
-.ganhai-label { font-size: 20rpx; opacity: 0.75; }
-.ganhai-dots  { display: flex; gap: 6rpx; }
+.ganhai-label { font-size: 19rpx; opacity: 0.75; }
+.ganhai-dots  { display: flex; gap: 5rpx; }
 .ganhai-dot {
-  width: 12rpx;
-  height: 12rpx;
+  width: 11rpx;
+  height: 11rpx;
   border-radius: 50%;
   background: rgba(255,255,255,0.3);
 }

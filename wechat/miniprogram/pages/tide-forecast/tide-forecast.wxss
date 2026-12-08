@@ -1,0 +1,225 @@
+/* pages/tide-forecast/tide-forecast.wxss — 复用潮汐首页的图表/日历/评分样式，仅补日期条与概览卡 */
+@import "../weather/weather.wxss";
+
+/* ═══════ 日期切换条 ═══════ */
+.tf-date-scroll {
+  width: 100%;
+  padding: 16rpx 0 4rpx;
+  box-sizing: border-box;
+}
+
+.tf-chip-row {
+  display: flex;
+  gap: 14rpx;
+  padding: 0 16rpx 10rpx;
+  box-sizing: border-box;
+}
+
+.tf-chip {
+  flex: 0 0 140rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  padding: 14rpx 10rpx;
+  background: #ffffff;
+  border: 2rpx solid #e8ede8;
+  border-radius: 18rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+  box-sizing: border-box;
+}
+
+.tf-chip-active {
+  background: #1a7f5a;
+  border-color: #1a7f5a;
+  box-shadow: 0 4rpx 14rpx rgba(26, 127, 90, 0.28);
+}
+
+.tf-chip-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+  line-height: 1.1;
+}
+
+.tf-chip-week {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.tf-chip-date {
+  font-size: 20rpx;
+  color: #999999;
+}
+
+.tf-chip-weather {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  line-height: 1.1;
+}
+
+.tf-chip-emoji {
+  font-size: 26rpx;
+}
+
+.tf-chip-temp {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.tf-chip-tide {
+  font-size: 20rpx;
+  line-height: 1.5;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  white-space: nowrap;
+}
+
+/* 选中态反白 */
+.tf-chip-active .tf-chip-week,
+.tf-chip-active .tf-chip-temp {
+  color: #ffffff;
+}
+.tf-chip-active .tf-chip-date {
+  color: rgba(255, 255, 255, 0.72);
+}
+.tf-chip-active .tf-chip-tide {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* ═══════ 潮型配色 ═══════ */
+.tf-tide-big   { color: #e85555; background: rgba(232, 85, 85, 0.10); }
+.tf-tide-mid   { color: #b45309; background: rgba(240, 165, 0, 0.14); }
+.tf-tide-small { color: #4a90d9; background: rgba(74, 144, 217, 0.12); }
+
+/* ═══════ 当日概览卡 ═══════ */
+.tf-summary {
+  margin-top: 12rpx;
+}
+
+.tf-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.tf-summary-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.tf-date-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.tf-date-sub {
+  font-size: 21rpx;
+  color: #99a1a8;
+}
+
+.tf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12rpx;
+}
+
+.tf-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  padding: 14rpx 16rpx;
+  background: #f6faf8;
+  border-radius: 14rpx;
+  min-width: 0;
+}
+
+.tf-label {
+  font-size: 20rpx;
+  color: #8a9099;
+}
+
+.tf-val {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1f2a24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-sub {
+  font-size: 21rpx;
+  color: #6b7570;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tf-tide-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 14rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #eef2ef;
+}
+
+.tf-tide-badge {
+  font-size: 22rpx;
+  font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+}
+
+.tf-tide-hi { font-size: 24rpx; font-weight: 600; color: #e85555; }
+.tf-tide-lo { font-size: 24rpx; font-weight: 600; color: #4a90d9; }
+.tf-tide-range { font-size: 22rpx; color: #8a9099; margin-left: auto; }
+
+/* ═══════ 其他 ═══════ */
+.tf-updated {
+  font-size: 21rpx;
+  color: #99a1a8;
+}
+
+.tf-wave-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+
+.tf-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 20rpx;
+  color: #8a9099;
+}
+
+.tf-legend-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 4rpx;
+}
+
+.tf-dot-wind { background: #1a7f5a; }
+.tf-dot-swell { background: #7fc3aa; }
+
+.tf-legend-sst { color: #b3b9b5; }
+
+.tf-footer {
+  padding: 24rpx 32rpx 160rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+  color: #a7aeaa;
+  text-align: center;
+}

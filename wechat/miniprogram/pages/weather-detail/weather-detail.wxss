@@ -359,68 +359,6 @@
 .warn-time { font-size: 19rpx; color: #a08a55; }
 .warn-text { font-size: 21rpx; color: #7a6533; line-height: 1.6; }
 
-/* ── 海洋与潮汐 ──────────────────────────────────────── */
-.tide-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  padding: 2rpx 4rpx 12rpx;
-  border-bottom: 1rpx dashed #eef2ef;
-}
-.tide-main { display: flex; flex-direction: column; }
-.tide-val { font-size: 50rpx; font-weight: 800; color: #0d5c42; line-height: 1; }
-.tide-unit { font-size: 24rpx; font-weight: 600; margin-left: 4rpx; }
-.tide-hint { font-size: 19rpx; color: #9aa8a0; margin-top: 6rpx; }
-.tide-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 8rpx; }
-.tide-tag {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  background: #eef6f2;
-  color: #1a7f5a;
-  border-radius: 100rpx;
-  padding: 6rpx 16rpx;
-  font-size: 21rpx;
-  font-weight: 600;
-}
-.tide-tag-sub { font-size: 18rpx; font-weight: 400; color: #6d8d7f; }
-
-.marine-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8rpx;
-  padding: 10rpx 0 4rpx;
-}
-.marine-cell { display: flex; flex-direction: column; align-items: center; gap: 3rpx; }
-.marine-label { font-size: 19rpx; color: #9aa8a0; }
-.marine-val { font-size: 24rpx; font-weight: 700; color: #1f2f27; }
-.marine-sub { font-size: 17rpx; color: #9aa8a0; }
-
-.extremes { margin-top: 10rpx; }
-.extremes-title { font-size: 21rpx; color: #6c7a73; font-weight: 600; }
-.extremes-row { display: flex; gap: 10rpx; flex-wrap: wrap; margin-top: 8rpx; }
-.extreme-chip {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  background: #f2f6f4;
-  border-radius: 12rpx;
-  padding: 8rpx 14rpx;
-}
-.extreme-high { background: #eef6ff; }
-.extreme-low { background: #f2f8f4; }
-.extreme-time { font-size: 20rpx; color: #4b5a52; }
-.extreme-level { font-size: 21rpx; font-weight: 700; color: #1a7f5a; }
-
-.datum-note {
-  display: block;
-  margin-top: 8rpx;
-  font-size: 18rpx;
-  color: #a2aea8;
-  line-height: 1.6;
-}
-
 /* ── 数据来源：一行浅色小字 ───────────────────────────── */
 .data-note {
   margin: 16rpx 16rpx calc(10rpx + env(safe-area-inset-bottom));

@@ -7,8 +7,8 @@ const apiCache    = require('../../utils/apiCache');
 const savedPlaces = require('../../utils/savedPlaces');
 const fishScore   = require('../../utils/fishScore');
 const tideUtils   = require('../../utils/tideUtils');
-const goScoreEngine  = require('../../utils/goScore');
 const goScoreService = require('../../utils/goScoreService');
+const { buildCurveSvg } = require('../../utils/tideChart');
 
 // 定位不可用时的兜底地点（不写入收藏，用户可随时切换）
 const DEFAULT_PLACE = {
@@ -70,9 +70,26 @@ function getPressureInfo(atmosHourly, nowHour) {
 // 纯函数工具
 // ══════════════════════════════════════════════════════════════
 
+// 定位错误：保留微信返回的原始文案与错误码，便于区分配置 / 授权 / 系统问题
+function locateErrText(e, fallback) {
+  const msg = (e && e.errMsg) || fallback;
+  const no = e && (e.errno != null ? e.errno : e.errCode);
+  return no != null ? `${msg} (errno ${no})` : msg;
+}
+
+// 定位失败分类：隐私合规未声明(112) > 隐私未同意 > 用户拒绝 > 系统定位关闭 > 其它
+function classifyLocateErr(msg) {
+  const s = String(msg || '');
+  if (/api scope is not declared|errno\s*:?\s*112/i.test(s)) return 'PRIVACY';
+  if (/privacy/i.test(s)) return 'PRIVACY_DENIED';
+  if (/deny|denied|拒绝/i.test(s)) return 'DENIED';
+  if (/system|permission|location service|定位服务/i.test(s)) return 'SYSTEM';
+  return 'LOCATE_FAIL';
+}
+
 // ── 下一高低潮倒计时：今天剩余极值优先，不足时顺延到明天 ──
 function buildNextTide(todayExtremes, tomorrowExtremes, now) {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nowMs = now.getTime();
   const list = []
     .concat((todayExtremes || []).map(e => ({ ...e, dayOffset: 0 })))
     .concat((tomorrowExtremes || []).map(e => ({ ...e, dayOffset: 1 })));
@@ -81,9 +98,14 @@ function buildNextTide(todayExtremes, tomorrowExtremes, now) {
   list.forEach(e => {
     const m = hhmmToMin(e.timeStr);
     if (m == null) return;
-    const diffMin = m + e.dayOffset * 1440 - nowMin;
-    if (diffMin >= 0 && (!best || diffMin < best.diffMin)) {
-      best = { ...e, diffMin };
+    // 用手机系统时间构造目标时刻，倒计时可以按秒推进
+    const target = new Date(now);
+    target.setHours(0, 0, 0, 0);
+    target.setDate(target.getDate() + e.dayOffset);
+    target.setMinutes(m);
+    const diffMs = target.getTime() - nowMs;
+    if (diffMs >= 0 && (!best || diffMs < best.diffMs)) {
+      best = { ...e, diffMs, targetAt: target.getTime() };
     }
   });
   if (!best) return null;
@@ -96,7 +118,8 @@ function buildNextTide(todayExtremes, tomorrowExtremes, now) {
     timeStr: best.timeStr,
     level:   best.level,
     isTomorrow: best.dayOffset === 1,
-    inText:  best.diffMin < 1 ? '即将' : durationText(best.diffMin),
+    targetAt: best.targetAt,
+    inText:  countdownText(best.diffMs),
   };
 }
 
@@ -124,68 +147,60 @@ function buildTideConfidence(tideMeta) {
 }
 
 // ── 推荐出钓日（参考）：复用逐小时鱼口算法，给出未来 7 天前三名 ──
-function buildWeekBestDays(allDays, todayIdx, atmosByDay) {
-  if (!Array.isArray(allDays) || todayIdx < 0) return [];
-  const list = [];
-  const end = Math.min(allDays.length, todayIdx + 7);
-  for (let i = todayIdx; i < end; i++) {
-    const day = allDays[i];
-    if (!day || !Array.isArray(day.hourly) || !day.hourly.length) continue;
-    const { dayGrade } = fishScore.calcDayScores(day.hourly, atmosByDay[day.date] || []);
-    if (!dayGrade) continue;
-    list.push({
-      date:      day.date,
-      dateLabel: day.dateLabel,
-      weekLabel: day.weekLabel,
-      avgScore:  dayGrade.avgScore,
-      label:     dayGrade.label,
-      color:     dayGrade.color,
-      isToday:   !!day.isToday,
-    });
+// 图表几何：必须与 weather.wxss 中 .tide-chart-body 的高度、卡片内容宽度一致。
+// 曲线由 utils/tideChart.js 做单调三次贝塞尔插值，生成 SVG 图片渲染，天然平滑。
+const CHART_H_RPX  = 360;   // .tide-chart-body height
+const CHART_W_RPX  = 682;   // 750 - 卡片左右 margin 32 - padding 36
+const CHART_X_PAD  = 2;     // 左右留白(%)：首尾点不贴边，避免被 overflow 裁掉
+const CHART_PAD_TOP_RPX    = 76;  // 顶部留白：容纳高潮时间/潮高标注（标注高约 65rpx）
+const CHART_PAD_BOTTOM_RPX = 80;  // 底部留白：容纳低潮时间/潮高标注
+const AXIS_PAD_RATIO = 0.02;      // Y 轴只留 2% 数据幅度，尽量放大波形纵向差
+
+// 以当日数据范围定 Y 轴，避免固定从 0 起把波形压扁
+function calcAxis(minL, maxL) {
+  const span = maxL - minL;
+  if (span <= 0.01) {
+    const flatMin = Math.max(0, Math.floor((minL - 0.5) * 10) / 10);
+    const flatMax = Math.ceil((maxL + 0.5) * 10) / 10;
+    return { axisMin: flatMin, axisMax: flatMax > flatMin ? flatMax : flatMin + 0.1 };
   }
-  return list.sort((a, b) => b.avgScore - a.avgScore).slice(0, 3);
+  const pad = span * AXIS_PAD_RATIO;
+  let axisMin = Math.floor((minL - pad) * 10) / 10;
+  const axisMax = Math.ceil((maxL + pad) * 10) / 10;
+  // 非负数据不出现负刻度
+  if (minL >= 0 && axisMin < 0) axisMin = 0;
+  return { axisMin, axisMax: axisMax > axisMin ? axisMax : axisMin + 0.1 };
 }
 
-// 图表几何：必须与 weather.wxss 中 .tide-chart-body 的高度、卡片内容宽度一致。
-// 线段用「水平条 + 旋转」实现，宽高比算错会让线段端点偏离数据点，出现断开。
-const CHART_H_RPX  = 230;   // .tide-chart-body height
-const CHART_W_RPX  = 682;   // 750 - 卡片左右 margin 32 - padding 36
-const CHART_ASPECT = CHART_H_RPX / CHART_W_RPX;
-const CHART_X_PAD  = 2;     // 左右留白(%)：首尾点不贴边，避免被 overflow 裁掉
-
 function buildChartPoints(tideChart24h) {
-  if (!tideChart24h || tideChart24h.length === 0) return { points: [], segments: [], axisMin: 0, axisMax: 6 };
+  if (!tideChart24h || tideChart24h.length === 0) return { points: [], axisMin: 0, axisMax: 6 };
   const levels = tideChart24h.map(t => t.level).filter(v => v != null);
-  if (!levels.length) return { points: [], segments: [], axisMin: 0, axisMax: 6 };
+  if (!levels.length) return { points: [], axisMin: 0, axisMax: 6 };
   const minL = Math.min(...levels), maxL = Math.max(...levels);
-  // 验潮站潮高为当地潮汐基准面，Y 轴从 0 起；模型 MSL 数据含负值时才下探到负刻度
-  const axisMin = minL >= 0 ? 0 : Math.floor(minL - 0.5);
-  let axisMax = Math.ceil(maxL + 0.5);
-  if (axisMax <= axisMin) axisMax = axisMin + 1;
+  const { axisMin, axisMax } = calcAxis(minL, maxL);
   const range = axisMax - axisMin;
-  const PAD = 10;
+  // 曲线只画在预留标注区之间的高度内，避免高低潮标注被 overflow 裁掉
+  const PLOT_H = CHART_H_RPX - CHART_PAD_TOP_RPX - CHART_PAD_BOTTOM_RPX;
   const n = tideChart24h.length - 1;
-  const points = tideChart24h.map((t, i) => ({
-    x: parseFloat((CHART_X_PAD + (i / n) * (100 - CHART_X_PAD * 2)).toFixed(2)),
-    y: parseFloat((PAD + (1 - (t.level - axisMin) / range) * (100 - PAD * 2)).toFixed(2)),
-    timeStr: t.timeStr, level: t.level,
-  }));
-  const segments = points.slice(0, -1).map((p1, i) => {
-    const p2 = points[i + 1];
-    const dx = p2.x - p1.x, dy = p2.y - p1.y;
-    // 线段真实长度（按宽高比换算），配合 transform-origin:left center 才能首尾相接
-    const w = parseFloat(Math.hypot(dx, dy * CHART_ASPECT).toFixed(2));
-    const angle = parseFloat((Math.atan2(dy * CHART_ASPECT, dx) * 180 / Math.PI).toFixed(2));
-    return { x: p1.x, y: p1.y, w, angle };
+  const points = tideChart24h.map((t, i) => {
+    const yPx = CHART_PAD_TOP_RPX + (1 - (t.level - axisMin) / range) * PLOT_H;
+    return {
+      x: parseFloat((CHART_X_PAD + (i / n) * (100 - CHART_X_PAD * 2)).toFixed(2)),
+      y: parseFloat((yPx / CHART_H_RPX * 100).toFixed(2)),
+      timeStr: t.timeStr, level: t.level,
+    };
   });
-  return { points, segments, axisMin, axisMax, minLevel: minL, maxLevel: maxL };
+  return { points, axisMin, axisMax, minLevel: minL, maxLevel: maxL };
 }
 
 function markExtremePoints(chartPoints, extremes) {
   return extremes.map(ext => {
     const match = chartPoints.reduce((best, pt) =>
       Math.abs(pt.level - ext.level) < Math.abs((best?.level ?? 999) - ext.level) ? pt : best, null);
-    return match ? { ...ext, x: match.x, y: match.y } : null;
+    if (!match) return null;
+    // 靠近左右边缘时改变标注对齐方式，避免时间/潮高被图表裁掉
+    const edge = match.x < 12 ? 'chart-extreme-start' : (match.x > 88 ? 'chart-extreme-end' : '');
+    return { ...ext, x: match.x, y: match.y, edge };
   }).filter(Boolean);
 }
 
@@ -207,6 +222,15 @@ function durationText(min) {
   const m = Math.round(min % 60);
   if (!h) return `${m}分钟`;
   return `${h}小时${m ? m + '分' : ''}`;
+}
+
+// 「距下一潮」倒计时文案（按剩余毫秒，精确到分钟）：
+// ≥1 分钟显示「X小时X分 / X分钟」，最后不到 1 分钟显示「即将」。
+function countdownText(ms) {
+  if (ms <= 0) return '即将';
+  const totalMin = Math.floor(ms / 60000);
+  if (totalMin <= 0) return '即将';
+  return durationText(totalMin);
 }
 
 // ── 本地日出日落（NOAA 简化式，和风天文不可用时兜底）────────
@@ -397,6 +421,7 @@ Page({
     city: '定位中…',
     isLocating: false,      // 正在定位中（转圈动画）
     locateDenied: false,    // 定位权限被拒绝，展示“去开启”入口
+    locatePrivacy: false,   // 隐私保护指引未同意，展示“去同意”入口
 
     // ── 地点选择面板 ──────────────────────────────────────
     placePanel: false,       // 面板是否展开
@@ -409,8 +434,6 @@ Page({
     savedMax: savedPlaces.MAX_COUNT,
 
     // ── 评分 ──────────────────────────────────────────────
-    fishScore: null,        // 无数据时为 null，界面显示 --
-    fishScoreLabel: '加载中…',
     currentData: null,
 
     // ── 今日洞察（首屏）────────────────────────────────────
@@ -418,7 +441,6 @@ Page({
     todayGrade: null,       // 今日综合评级
     nextTide: null,         // 下一高低潮 { label, timeStr, inText, isTomorrow }
     tideConfidence: null,   // 潮汐数据置信度 { level, tag, label, detail }
-    weekBestDays: [],       // 推荐出钓日（参考，前三）
     moonInfo: null,         // 月相 { name, icon, age, isSpring }
     tideTypeInfo: null,     // 潮型 { label, range }
     tideRange: null,        // 今日潮差（m）
@@ -429,7 +451,6 @@ Page({
     // ── 折线图 ────────────────────────────────────────────
     tideChart24h: [],
     chartPoints: [],
-    chartSegments: [],
     extremePoints: [],
     chartMinLevel: 0,
     chartMaxLevel: 0,
@@ -461,7 +482,7 @@ Page({
     selectedDayData: null,  // 选中天的详情（tideChart/extremes/hourly）
     // 选中天的折线图（独立于首屏折线图，避免互相覆盖）
     dayChartPoints: [],
-    dayChartSegments: [],
+    dayCurveSrc: '',
     dayExtremePoints: [],
     dayHighTide: null,      // 选中天真实高潮（取 extremes）
     dayLowTide: null,       // 选中天真实低潮（取 extremes）
@@ -498,8 +519,9 @@ Page({
     daylight: null,         // 日出日落 + 太阳位置 + 黄金档
     moonTimes: null,        // { rise, set }
     qweatherFishing: null,  // 和风钓鱼指数 { level, category, text }（官方参考，不直接展示）
-    goScore: '--',          // 今日出钓指数（统一服务）
+    goScore: null,          // 出钓指数（统一服务，页面唯一来源）
     goScoreLevel: '',
+    goScoreLabel: '加载中…', // 等级 · 潮型，供海洋环境卡展示
     goScoreReady: false,
     warnings: [],           // 天气预警
     warnExpanded: false,
@@ -516,7 +538,7 @@ Page({
   onLoad() {
     // 读取收藏列表
     this.setData({ savedList: savedPlaces.getAll() });
-    // 不做隐私预检：定位由 wx.getLocation 自行触发隐私/授权弹窗
+    // 隐私授权由 _ensurePrivacyAgreed 预检，定位授权由 wx.getLocation 触发
     this.loadAll();
   },
 
@@ -540,6 +562,8 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().init();
     }
+    // 恢复「距下一潮」倒计时
+    this._startNextTideTimer();
     // 从天气详情页点“切换城市”返回：直接展开地点面板
     if (app.globalData && app.globalData.openPlacePanel) {
       app.globalData.openPlacePanel = false;
@@ -561,6 +585,15 @@ Page({
         Date.now() - this._lastLoadAt > 10 * 60 * 1000) {
       this.refreshFast(true);
     }
+  },
+
+  // 离开页面时暂停倒计时，避免后台空转
+  onHide() {
+    this._stopNextTideTimer();
+  },
+
+  onUnload() {
+    this._stopNextTideTimer();
   },
 
   // 下拉刷新：客户端忽略本地缓存，但尊重云端 TTL（软刷新）
@@ -585,7 +618,7 @@ Page({
     const firstLoad = !this.data.marineLoaded && !this.data.weatherLoaded;
     this.setData({
       loading: firstLoad,
-      errorMsg: '', locateDenied: false,
+      errorMsg: '', locateDenied: false, locatePrivacy: false,
     });
 
     // 确定坐标来源：收藏地点 or 定位
@@ -620,7 +653,7 @@ Page({
         try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
         this._privacyDeclined = false;
       } catch (err) {
-        console.error('[weather] 定位失败:', err && (err.errMsg || err.message), err);
+        console.error('[weather] 定位失败:', err && err.code, err && err.message);
         // 定位不可用时兜底默认城市，保证页面有数据
         lat = DEFAULT_PLACE.lat;
         lon = DEFAULT_PLACE.lon;
@@ -738,10 +771,12 @@ Page({
     if (weatherData) {
       const city = displayCity || weatherData.city;
       this.setData({ city, weather: weatherData.current, forecast: weatherData.forecast, weatherLoaded: true });
-      this._recalcFishScore();
     } else {
       this.setData({ city: displayCity || '当前位置' });
     }
+
+    // 出钓指数：页面唯一来源，海况与实况都就绪后按当前坐标重算一次
+    this.loadTodayScore({ force: true });
 
     // 核心数据已就绪：先解除首屏 loading，天光等扩展数据随后补齐
     if (firstLoad) this.setData({ loading: false });
@@ -865,7 +900,7 @@ Page({
           weatherUpdatedAt: this._times.weather,
           weatherAgeText: ageText(this._times.weather),
         });
-        this._recalcFishScore();
+        this.loadTodayScore({ force: true });
       }
 
       // 预警/分钟降水：本地 10 分钟缓存未过期就不请求
@@ -949,6 +984,8 @@ Page({
         this._times.marine = r._fromCache && r._cachedAt
           ? new Date(r._cachedAt).getTime() : Date.now();
         this._applyMarineData(r.data, { byDay: this.data.atmosByDay });
+        // 用户主动刷新海况：指数按新数据重算（静默扩天不影响今天，跳过）
+        if (!isSilent) this.loadTodayScore({ force: true });
         this.setData({
           marineUpdatedAt: this._times.marine,
           marineAgeText: ageText(this._times.marine),
@@ -990,7 +1027,7 @@ Page({
     } = d;
 
     const {
-      points: chartPoints, segments: chartSegments,
+      points: chartPoints,
       axisMin, axisMax, minLevel, maxLevel,
     } = buildChartPoints(tideChart24h);
     const levels = tideChart24h.map(t => t.level).filter(v => v != null);
@@ -1052,7 +1089,7 @@ Page({
     const allDaysAnnotated = tideUtils.annotateDayTideTypes(allDays);
 
     this.setData({
-      currentData, tideChart24h, chartPoints, chartSegments, extremePoints,
+      currentData, tideChart24h, chartPoints, extremePoints,
       seaLevelDatum,
       tideDays: Math.max(7, Math.min(10, stationDays)),
       // 潮高使用当地潮汐基准面，Y 轴从 0 起
@@ -1084,12 +1121,100 @@ Page({
       pressureDelta:    pressure.delta,
       nextTide:         buildNextTide(todayExtremes, tomorrowExtremes, new Date()),
       tideConfidence:   buildTideConfidence(tideMeta),
-      weekBestDays:     buildWeekBestDays(allDays, todayIdx, atmosByDay),
     });
 
     this._applyDayChart(selectedIdx, allDaysAnnotated, selectedIdx === todayIdx ? nowHour : -1, atmosByDay);
-    this._recalcFishScore();
     this._chartRect = null;
+    this._startNextTideTimer();
+  },
+
+  // ── 「距下一潮」倒计时：随手机系统时间每秒校准 ──────────────
+  _startNextTideTimer() {
+    this._stopNextTideTimer();
+    const hasChart = (this.data.tideChart24h || []).length > 1;
+    if (!hasChart && !this.data.nextTide) return;
+    this._nextTideTimer = setInterval(() => {
+      this._syncNowTide();
+      this._tickNextTide();
+    }, 1000);
+  },
+
+  _stopNextTideTimer() {
+    if (this._nextTideTimer) {
+      clearInterval(this._nextTideTimer);
+      this._nextTideTimer = null;
+    }
+  },
+
+  _tickNextTide() {
+    const nt = this.data.nextTide;
+    if (!nt || !nt.targetAt) {
+      // 没有下一潮数据时，若仍有潮汐曲线，保持计时器以继续刷新当前潮高
+      if ((this.data.tideChart24h || []).length < 2) this._stopNextTideTimer();
+      return;
+    }
+    const remain = nt.targetAt - Date.now();
+    if (remain <= 0) {
+      // 已到潮时：重新计算下一次高低潮，继续倒计时
+      const next = buildNextTide(this.data.todayExtremes, this.data.tomorrowExtremes, new Date());
+      this.setData({ nextTide: next });
+      if (!next || !next.targetAt) this._stopNextTideTimer();
+      return;
+    }
+    const inText = countdownText(remain);
+    if (inText !== nt.inText) this.setData({ 'nextTide.inText': inText });
+  },
+
+  // 当前潮高随系统时间推进：按分钟在 24h 潮汐曲线上线性插值
+  // 仅当曲线所属日期就是今天时生效；跨天旧数据保持快照值，避免把今天的钟点套到昨天曲线上
+  _syncNowTide() {
+    const now = new Date();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    if (minutes === this._lastNowMinute) return;
+    this._lastNowMinute = minutes;
+
+    const day = this.data.selectedDayData;
+    const arr = this.data.tideChart24h || [];
+    if (!day || !day.isToday || !this.data.currentData || arr.length < 2) return;
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (day.date !== todayKey) return;
+
+    const n = arr.length;
+    const pos = Math.min(1, minutes / 1440) * (n - 1);
+    const idx = Math.min(n - 2, Math.floor(pos));
+    const a = arr[idx] && arr[idx].level;
+    const b = arr[idx + 1] && arr[idx + 1].level;
+    if (a == null || b == null) return;
+    const frac = pos - idx;
+    const level = parseFloat((a + (b - a) * frac).toFixed(2));
+    const diff = b - a;
+    const state = diff > 0.08
+      ? { label: '涨潮', icon: '🌊', value: 'rising' }
+      : diff < -0.08
+        ? { label: '退潮', icon: '↘️', value: 'falling' }
+        : { label: level > 0 ? '高平潮' : '低平潮', icon: level > 0 ? '⬆️' : '⬇️', value: level > 0 ? 'high' : 'low' };
+    // 「现在」游标同步按分钟推进
+    const x = parseFloat((CHART_X_PAD + (Math.min(minutes / 60, 23) / 23) * (100 - CHART_X_PAD * 2)).toFixed(1));
+
+    this.setData({
+      'currentData.seaLevelMSL': level,
+      'currentData.tideState': state,
+      dayCurrentPointX: x,
+    });
+  },
+
+  // 潮高基准说明：点「?」按需展示，替代常驻提示行
+  onTideSourceHelp() {
+    const src = (this.data.selectedDayData || {}).tideSource;
+    const content = src === 'model'
+      ? '该日无验潮站数据，潮高为模型推算值（MSL 基准），仅适合与同为模型推算的日期互相比较。'
+      : '潮高来自当地验潮站，采用当地基准面，可与相邻验潮站日直接比较。';
+    wx.showModal({
+      title: '潮高数据说明',
+      content,
+      showCancel: false,
+      confirmText: '知道了',
+    });
   },
 
   // 应用和风扩展数据（天文/指数/预警/降水），失败时降级为本地推算
@@ -1148,19 +1273,9 @@ Page({
     this.setData({ warnExpanded: !this.data.warnExpanded });
   },
 
-  // 推荐出钓日点击：定位到对应日期并滚动到日历
-  onWeekBestSelect(e) {
-    const date = e.detail && e.detail.date;
-    if (!date) return;
-    const { allDays, todayIdx, atmosByDay } = this.data;
-    const idx = allDays.findIndex(d => d.date === date);
-    if (idx < 0) return;
-    this._selectedDate = date;
-    this.setData({ selectedDayIdx: idx });
-    this._applyDayChart(idx, allDays, idx === todayIdx ? this._marineHour() : -1, atmosByDay);
-    this._ensureTideDays(idx);
-    wx.pageScrollTo({ selector: '#tide-calendar', duration: 300 });
-  },
+  // ══════════════════════════════════════════════════════════
+  // 推荐出钓日已移到「潮汐预报」Tab
+  // ══════════════════════════════════════════════════════════
 
   // 评级徽章点击：展示因子拆解（说明“为什么是这个分”）
   showGradeDetail() {
@@ -1291,13 +1406,17 @@ Page({
     });
   },
 
-  // 今日出钓指数：复用统一服务（与首页、我的同源同缓存）
-  loadTodayScore() {
-    goScoreService.getTodayScore().then(r => {
+  // 出钓指数：统一取自 goScoreService，页面不再本地并行计算
+  loadTodayScore(opts) {
+    const { lat, lon } = this._coords || {};
+    const force = !!(opts && opts.force);
+    goScoreService.getTodayScore({ lat, lon, force }).then(r => {
       if (!r) return;
+      const tideLabel = (r.tide && r.tide.label) || '';
       this.setData({
         goScore: r.score,
         goScoreLevel: r.level.short,
+        goScoreLabel: tideLabel ? `${r.level.label} · ${tideLabel}` : r.level.label,
         goScoreReady: true,
       });
     }).catch(() => {});
@@ -1376,43 +1495,28 @@ Page({
     this._goldenTimer = setTimeout(() => this.setData({ goldenActive: '' }), 2400);
   },
 
-  // 出钓指数：与首页 / 我的共用 utils/goScore 引擎，口径完全一致
-  _recalcFishScore() {
-    const { weather, allDays, todayIdx, currentData } = this.data;
-    const hour = new Date().getHours();
-    const today = allDays[todayIdx];
-    const tomorrow = allDays[todayIdx + 1];
-    const tideSeries = goScoreEngine.mergeTideSeries(
-      today && today.tideChart,
-      tomorrow && tomorrow.tideChart
-    );
+  // 出钓指数统一由 goScoreService 计算（见 loadTodayScore）
 
-    if (!tideSeries.length && !weather && !currentData) {
-      this.setData({ fishScore: null, fishScoreLabel: '暂无数据' });
-      return;
+  // 隐私授权预检：平台仍要求同意时不再直接调用受保护接口（否则会静默返回 errno 112），
+  // 交给页面内的隐私弹窗或用户点「去同意」完成授权
+  async _ensurePrivacyAgreed() {
+    if (this._privacyDeclined) {
+      throw this._locateError('PRIVACY_DENIED', '用户暂未同意隐私保护指引');
     }
-
-    // 浪高优先取当天逐小时数据，缺失时回退实况
-    const waveHeight = today && today.hourly && today.hourly[hour]
-      ? today.hourly[hour].waveHeight
-      : (currentData ? currentData.waveHeight : null);
-
-    const r = goScoreEngine.calcScore({
-      tideSeries,
-      hour,
-      tideIndex: hour,
-      weather,
-      waveHeight,
-      date: new Date(),
-    });
-    this.setData({
-      fishScore: r.score,
-      fishScoreLabel: `${r.level.label} · ${r.tide.label}`,
-    });
+    if (!wx.getPrivacySetting) return;
+    const info = await new Promise(r =>
+      wx.getPrivacySetting({ success: r, fail: () => r(null) })
+    );
+    if (info && info.needAuthorization) {
+      throw this._locateError('PRIVACY_DENIED', '隐私保护指引待用户同意');
+    }
   },
 
   async _getLocation() {
-    // 1) 已拒绝过授权时，wx.authorize 不会再弹窗，直接失败，只能引导去设置
+    // 0) 隐私授权预检：未同意时直接抛 PRIVACY_DENIED，由页面弹窗/「去同意」完成授权
+    await this._ensurePrivacyAgreed();
+
+    // 1) 已明确拒绝过位置权限：只能引导去设置
     const setting = await new Promise(r =>
       wx.getSetting({ success: r, fail: () => r({ authSetting: {} }) })
     );
@@ -1420,29 +1524,20 @@ Page({
     if (authorized === false) {
       throw this._locateError('DENIED', 'scope.userLocation 已被拒绝');
     }
-    if (authorized !== true) {
-      try {
-        await new Promise((res, rej) =>
-          wx.authorize({ scope: 'scope.userLocation', success: res, fail: rej })
-        );
-      } catch (e) {
-        const msg = (e && e.errMsg) || 'authorize:fail';
-        throw this._locateError(/deny|denied|拒绝/i.test(msg) ? 'DENIED' : 'AUTH_FAIL', msg);
-      }
-    }
 
-    // 2) 取坐标
+    // 2) 取坐标：app.json 声明的是 getFuzzyLocation（与 getLocation 互斥），城市级精度足够
+    // 不再调用 wx.authorize：该接口会额外做隐私声明校验（errno 112），
+    // 而 getFuzzyLocation 自身会拉起授权，直接调用即可
+    if (!wx.getFuzzyLocation) {
+      throw this._locateError('LOCATE_FAIL', '当前微信版本不支持模糊定位，请升级微信或手动选择城市');
+    }
     try {
       return await new Promise((res, rej) =>
-        wx.getLocation({ type: 'gcj02', success: res, fail: rej })
+        wx.getFuzzyLocation({ type: 'gcj02', success: res, fail: rej })
       );
     } catch (e) {
-      const msg = (e && e.errMsg) || 'getLocation:fail';
-      let code = 'LOCATE_FAIL';
-      if (/privacy|隐私|api scope is not declared/i.test(msg)) code = 'PRIVACY';
-      else if (/deny|denied|auth/i.test(msg)) code = 'DENIED';
-      else if (/system|permission|location service|定位/i.test(msg)) code = 'SYSTEM';
-      throw this._locateError(code, msg);
+      const msg = locateErrText(e, 'getFuzzyLocation:fail');
+      throw this._locateError(classifyLocateErr(msg), msg);
     }
   },
 
@@ -1456,24 +1551,64 @@ Page({
   _handleLocateFail(err) {
     const code = err && err.code;
     // 只有小程序侧拒绝授权才能用 openSetting 修复；系统级关闭需去手机设置
-    const denied = code === 'DENIED' || code === 'AUTH_FAIL';
+    const denied = code === 'DENIED';
     const systemOff = code === 'SYSTEM';
-    // 隐私保护指引未声明位置信息：openSetting 也无法解决，给出明确提示
+    const privacyDenied = code === 'PRIVACY_DENIED';
+    // 隐私保护指引未声明位置信息 / 地理位置接口未开通：openSetting 也无法解决
     if (code === 'PRIVACY') {
-      console.warn('[weather] 定位接口未在《用户隐私保护指引》中声明，请到小程序后台「设置 → 服务内容声明 → 用户隐私保护指引」补充「位置信息」并提交审核');
+      // 打印运行身份，便于确认是不是同一个 AppID / 环境（开发版、体验版、正式版）
+      try {
+        const acc = wx.getAccountInfoSync();
+        console.warn('[weather] 运行环境:', acc && acc.miniProgram);
+      } catch (e) {}
+      wx.getSetting({
+        success: r => console.warn('[weather] 授权状态 authSetting:', r && r.authSetting),
+        fail: () => {},
+      });
+      if (wx.getPrivacySetting) {
+        wx.getPrivacySetting({
+          success: r => console.warn('[weather] 当前隐私协议状态:', r),
+          fail: e => console.warn('[weather] 读取隐私协议状态失败:', e),
+        });
+      }
+      console.warn('[weather] 定位接口在隐私协议中不可用：请检查小程序后台「用户隐私保护指引 → 位置信息」是否已声明并通过审核、版本是否已发布，以及「开发管理 → 接口设置 → 获取模糊地理位置」是否已开通。原始错误：', err && err.message);
     }
     this.setData({
       activePlace: DEFAULT_PLACE,
       city: DEFAULT_PLACE.name,
       isLocating: false,
       locateDenied: denied,
+      locatePrivacy: privacyDenied,
       errorMsg: code === 'PRIVACY'
         ? `定位服务暂不可用，已显示${DEFAULT_PLACE.name}；可点击上方地点搜索其他城市`
-        : systemOff
-          ? `系统定位服务未开启，已显示${DEFAULT_PLACE.name}；请在手机设置中允许微信使用定位`
-          : denied
-            ? `未开启定位权限，已显示${DEFAULT_PLACE.name}；可点“去开启”授权，或搜索其他城市`
-            : `无法获取位置，已显示${DEFAULT_PLACE.name}；可点击上方地点搜索其他城市`,
+        : privacyDenied
+          ? `需同意隐私保护指引后才能定位，已显示${DEFAULT_PLACE.name}；可点“去同意”或搜索其他城市`
+          : systemOff
+            ? `系统定位服务未开启，已显示${DEFAULT_PLACE.name}；请在手机设置中允许微信使用定位`
+            : denied
+              ? `未开启定位权限，已显示${DEFAULT_PLACE.name}；可点“去开启”授权，或搜索其他城市`
+              : `无法获取位置，已显示${DEFAULT_PLACE.name}；可点击上方地点搜索其他城市`,
+    });
+  },
+
+  // 用户点击“去同意”：由用户手势拉起微信隐私授权弹窗
+  openPrivacyAuthorize() {
+    if (!wx.requirePrivacyAuthorize) {
+      wx.showToast({ title: '当前微信版本不支持，请升级后重试', icon: 'none' });
+      return;
+    }
+    wx.requirePrivacyAuthorize({
+      success: () => {
+        this._privacyDeclined = false;
+        this.setData({ locatePrivacy: false, errorMsg: '' });
+        if (this.data.activePlace && this.data.activePlace.isDefault) {
+          this.setData({ activePlace: null });
+        }
+        this.loadAll();
+      },
+      fail: () => {
+        wx.showToast({ title: '未同意隐私保护指引，已保留当前城市', icon: 'none' });
+      },
     });
   },
 
@@ -1725,7 +1860,12 @@ Page({
     const hourly    = day.hourly    || [];
 
     // 折线图
-    const { points, segments, axisMin, axisMax, minLevel, maxLevel } = buildChartPoints(tideChart);
+    const { points, axisMin, axisMax, minLevel, maxLevel } = buildChartPoints(tideChart);
+    const dayCurveSrc = buildCurveSvg(points, {
+      width: CHART_W_RPX,
+      height: CHART_H_RPX,
+      strokeWidth: 3,
+    });
     const extremePoints = markExtremePoints(points, extremes);
     // 图例优先展示真实高低潮极值，缺失时回退到曲线最大/最小值
     const highs = extremes.filter(e => e.type === 'high').map(e => e.level).filter(Number.isFinite);
@@ -1746,7 +1886,7 @@ Page({
     this.setData({
       selectedDayData:  day,
       dayChartPoints:   points,
-      dayChartSegments: segments,
+      dayCurveSrc,
       dayExtremePoints: extremePoints,
       dayHighTide,
       dayLowTide,

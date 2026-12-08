@@ -1,9 +1,8 @@
 // pages/weather-detail/weather-detail.js — 天气详情
-// 从潮汐页右上角进入，聚合展示实况 / 24 小时 / 7 天 / 天文 / 预警 / 海洋潮汐
+// 从潮汐页右上角进入，聚合展示实况 / 24 小时 / 7 天 / 天文 / 预警
 // 数据优先读客户端缓存，缺失再调云函数；下拉或点刷新可强制更新
 
 const apiCache = require('../../utils/apiCache');
-const tideUtils = require('../../utils/tideUtils');
 
 const DEFAULT_PLACE = { lat: 24.4798, lon: 118.0894, city: '厦门市' };
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -251,11 +250,9 @@ Page({
     warnings: [],
     minutely: null,       // 分钟级降水
     extraFailed: false,   // 扩展数据（天文/指数/预警）部分失败
-    marine: null,         // 潮汐与海况
     sourceBrief: '',      // 数据来源（简短）
 
     weatherAgeText: '--',
-    marineAgeText: '--',
   },
 
   onLoad(options) {
@@ -397,7 +394,6 @@ Page({
       astro:   apiCache.geoKey('astro', lat, lon),
       indices: apiCache.geoKey('indices', lat, lon),
       now:     apiCache.geoKey('extra_now', lat, lon),
-      marine:  apiCache.geoKey('marine', lat, lon),
     };
     this._keys = keys;
 
@@ -414,13 +410,6 @@ Page({
 
     let weather = entries.weather ? entries.weather.data : null;
     let atmos   = entries.atmos ? entries.atmos.data : null;
-    let marine  = entries.marine ? entries.marine.data : null;
-    // 跨天的海况缓存整体错一天，直接丢弃
-    if (marine && !apiCache.isMarineToday(marine)) {
-      apiCache.remove(keys.marine);
-      marine = null;
-      delete entries.marine;
-    }
     let extra = {
       sun:      entries.astro ? entries.astro.data.sun : null,
       moon:     entries.astro ? entries.astro.data.moon : null,
@@ -432,14 +421,13 @@ Page({
     };
     let extraFailed = false;
     if (entries.weather && entries.weather.cachedAt) this._times.weather = entries.weather.cachedAt;
-    if (entries.marine && entries.marine.cachedAt)   this._times.marine = entries.marine.cachedAt;
     if (entries.astro && entries.astro.cachedAt)     this._times.astro = entries.astro.cachedAt;
     if (entries.indices && entries.indices.cachedAt) this._times.indices = entries.indices.cachedAt;
     if (entries.now && entries.now.cachedAt)         this._times.now = entries.now.cachedAt;
 
     // 有缓存先渲染，避免白屏
-    if (weather || atmos || marine) {
-      this._raw = { weather, atmos, marine, extra };
+    if (weather || atmos) {
+      this._raw = { weather, atmos, extra };
       this._render();
       this.setData({ loading: false });
     }
@@ -454,7 +442,6 @@ Page({
     const tasks = [];
     if (!weather) tasks.push({ key: 'weather', fn: wx.cloud.callFunction({ name: 'getWeather', data: { lat, lon } }) });
     if (!atmos)   tasks.push({ key: 'atmos',   fn: wx.cloud.callFunction({ name: 'getWeatherForecast', data: { lat, lon } }) });
-    if (!marine)  tasks.push({ key: 'marine',  fn: wx.cloud.callFunction({ name: 'getMarineData', data: { lat, lon } }) });
     if (needExtra) {
       tasks.push({
         key: 'extra',
@@ -491,12 +478,6 @@ Page({
           atmos = d;
           apiCache.set(keys.atmos, d, apiCache.TTL.atmos);
           this._times.atmos = cachedAt;
-        } else if (key === 'marine') {
-          if (this._isValidMarine(d)) {
-            marine = d;
-            if (apiCache.isMarineToday(d)) apiCache.set(keys.marine, d, apiCache.TTL.marine);
-            this._times.marine = cachedAt;
-          }
         } else if (key === 'extra') {
           if (d.source === 'none') return;
           extra = {
@@ -534,16 +515,16 @@ Page({
         }
       });
 
-      if (!weather && !atmos && !marine) {
+      if (!weather && !atmos) {
         if (prevRaw) {
           this.setData({ errorMsg: '刷新失败，当前显示上次数据' });
         } else {
-          this._raw = { weather, atmos, marine, extra };
+          this._raw = { weather, atmos, extra };
           this._render();
           this.setData({ errorMsg: '天气数据加载失败，请下拉刷新重试' });
         }
       } else {
-        this._raw = { weather, atmos, marine, extra };
+        this._raw = { weather, atmos, extra };
         this._render();
       }
       // 扩展接口整体失败时也要提示（_render 只按分模块状态计算）
@@ -556,15 +537,11 @@ Page({
     }
   },
 
-  _isValidMarine(d) {
-    return !!(d && d.currentData && Array.isArray(d.allDays) && d.allDays.length > 0);
-  },
-
   // ══════════════════════════════════════════════════════════
   // 视图组装
   // ══════════════════════════════════════════════════════════
   _render() {
-    const { weather, atmos, marine, extra } = this._raw || {};
+    const { weather, atmos, extra } = this._raw || {};
     const w = weather || {};
     const c = w.current || null;
 
@@ -654,41 +631,6 @@ Page({
       };
     }
 
-    // ── 海洋与潮汐 ────────────────────────────────────────
-    let marineView = null;
-    if (this._isValidMarine(marine)) {
-      const cd = marine.currentData || {};
-      const meta = marine.tideMeta || {};
-      const days = marine.allDays || [];
-      const today = days[marine.todayIdx] || {};
-      const type = tideUtils.getTideType(days, marine.todayIdx);
-      const isStation = cd.seaLevelDatum
-        ? cd.seaLevelDatum === 'station'
-        : meta.datum === 'station';
-      marineView = {
-        seaLevel:     cd.seaLevelMSL,
-        tideState:    cd.tideState || null,
-        tideType:     type ? type.label : '--',
-        tideRange:    type ? type.range : null,
-        waveHeight:   cd.waveHeight,
-        waveDesc:     cd.waveDesc || '',
-        swellWaveHeight: cd.swellWaveHeight,
-        windWaveHeight:  cd.windWaveHeight,
-        wavePeriod:   cd.wavePeriod,
-        waveDir:      cd.waveDirectionStr,
-        sst:          cd.sst,
-        currentVelocity:    cd.currentVelocity,
-        currentDirectionStr: cd.currentDirectionStr,
-        extremes:     today.extremes || [],
-        sourceLabel:  meta.label || '--',
-        siteName:     meta.siteName || '',
-        distanceKm:   meta.distanceKm != null ? meta.distanceKm : null,
-        datumNote: isStation
-          ? `潮高采用${meta.siteName || '验潮站'}当地基准面${meta.distanceKm != null ? `（距当前位置约 ${meta.distanceKm}km）` : ''}，与 MSL 平均海平面不可直接对比`
-          : '潮高为 MSL 平均海平面基准，与港口潮汐表基准不同，数值不可直接对比',
-      };
-    }
-
     // ── 数据来源（底部一句话，去重）────────────────────────
     const brands = [];
     const addBrand = b => { if (b && brands.indexOf(b) === -1) brands.push(b); };
@@ -698,7 +640,6 @@ Page({
       addBrand('Open-Meteo');
     }
     if (extra && (extra.sun || extra.moon || extra.fishing)) addBrand('和风天气');
-    if (marineView) addBrand(marineView.siteName ? '和风验潮站' : 'Open-Meteo Marine');
     const sourceBrief = brands.join(' · ');
 
     const minutely = extra && extra.minutely ? {
@@ -741,10 +682,8 @@ Page({
       warnings,
       minutely,
       extraFailed,
-      marine: marineView,
       sourceBrief,
       weatherAgeText: ageText(this._times.weather || this._times.atmos),
-      marineAgeText:  ageText(this._times.marine),
       errorMsg: '',
     });
   },

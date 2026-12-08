@@ -88,7 +88,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 230rpx;
+  height: 360rpx;
   padding: 0 8rpx;
   position: absolute;
   z-index: 2;
@@ -97,7 +97,7 @@
 
 .tide-chart-body {
   position: relative;
-  height: 230rpx; /* 修改高度需同步 weather.js 的 CHART_H_RPX，否则折线角度会失真 */
+  height: 360rpx; /* 修改高度需同步 weather.js 的 CHART_H_RPX，否则折线角度会失真 */
   margin: 0 0 6rpx;
   background: linear-gradient(180deg, #f0f7ff 0%, #e8f4fd 100%);
   border-radius: 12rpx;
@@ -131,15 +131,15 @@
   border: 2rpx solid #fff;
 }
 
-/* 折线段（用 border-bottom 实现） */
-.chart-line-seg {
+/* 平滑曲线：SVG 矢量图，任意缩放下都是连续平滑的 */
+.tide-curve-img {
   position: absolute;
-  height: 3rpx;
-  background: linear-gradient(90deg, #1a7f5a, #2d9e72);
-  transform-origin: left center;
-  border-radius: 2rpx;
-  margin-top: -1.5rpx;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   z-index: 2;
+  pointer-events: none;
 }
 
 /* 当前时刻游标 */
@@ -201,6 +201,15 @@
 }
 .chart-extreme-high { margin-top: -72rpx; }
 .chart-extreme-low  { margin-top: 8rpx; }
+/* 首尾极值：改为向图内展开，避免左右边缘裁掉时间/潮高 */
+.chart-extreme-start {
+  transform: translateX(0);
+  align-items: flex-start;
+}
+.chart-extreme-end {
+  transform: translateX(-100%);
+  align-items: flex-end;
+}
 .chart-extreme-icon { font-size: 18rpx; line-height: 1.2; }
 .chart-extreme-time { font-size: 18rpx; line-height: 1.2; font-weight: 700; color: #333; white-space: nowrap; }
 .chart-extreme-val  { font-size: 18rpx; line-height: 1.2; color: #666; white-space: nowrap; }
@@ -477,17 +486,23 @@
 .calendar-day-active .cal-tide-hi,
 .calendar-day-active .cal-tide-lo { color: rgba(255, 255, 255, 0.9) !important; }
 
-/* 潮汐高低范围 */
+/* 潮汐高低范围：潮型一行、潮位一行，保证内容不超出卡片宽度 */
 .cal-tide-range {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rpx;
+  margin-top: 2rpx;
+  max-width: 100%;
+}
+.cal-tide-pair {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6rpx;
-  margin-top: 0;
+  gap: 4rpx;
 }
-.cal-tide-hi { font-size: 18rpx; color: #e85555; line-height: 1.15; }
-.cal-tide-lo { font-size: 18rpx; color: #4a90d9; line-height: 1.15; }
+.cal-tide-hi { font-size: 17rpx; color: #e85555; line-height: 1.15; white-space: nowrap; }
+.cal-tide-lo { font-size: 17rpx; color: #4a90d9; line-height: 1.15; white-space: nowrap; }
 
 /* ── 选中天展开详情区域 ─────────────────────────────── */
 .day-detail-wrap {
@@ -1117,36 +1132,26 @@
 /* ═══════════════════════════════════════════════════════════
    无预警常态提示
 ════════════════════════════════════════════════════════════ */
-.warn-empty {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-  margin: 0 24rpx 12rpx;
-  padding: 12rpx 20rpx;
-  font-size: 22rpx;
-  color: #8a9a93;
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 12rpx;
-}
-.warn-empty-dot {
-  width: 12rpx;
-  height: 12rpx;
-  border-radius: 50%;
-  background: #52c41a;
-  box-shadow: 0 0 0 4rpx rgba(82, 196, 26, 0.15);
-}
-
 /* 评级可点击提示 */
 .day-grade-tap:active { opacity: 0.75; }
 .day-grade-more { font-size: 22rpx; opacity: 0.55; margin-left: 2rpx; }
 
-/* 来源可比性说明 */
-.day-source-note {
-  display: block;
-  margin: 4rpx 0 6rpx;
+/* 来源徽标 + 说明入口 */
+.day-source-group {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.src-help {
+  width: 30rpx;
+  height: 30rpx;
+  line-height: 28rpx;
+  text-align: center;
+  border-radius: 50%;
+  border: 1rpx solid #c7d0da;
+  color: #8a95a1;
   font-size: 20rpx;
-  line-height: 1.4;
-  color: #9aa5b1;
+  flex-shrink: 0;
 }
 
 /* 日历格潮型标记 */
@@ -1230,3 +1235,32 @@
   line-height: 1.5;
   color: #9aa5b1;
 }
+
+/* ── 今日潮汐：高低潮时刻表 ─────────────────────────────── */
+.today-tide-extremes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin: 10rpx 0 8rpx;
+}
+
+.tide-ex-item {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 10rpx;
+  background: #f5f8f6;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.tide-ex-item.is-high { background: rgba(232, 85, 85, 0.10); }
+.tide-ex-item.is-low  { background: rgba(74, 144, 217, 0.10); }
+
+.tide-ex-icon { font-size: 18rpx; }
+.tide-ex-item.is-high .tide-ex-icon { color: #e85555; }
+.tide-ex-item.is-low  .tide-ex-icon { color: #4a90d9; }
+
+.tide-ex-time { color: #2c3a33; font-weight: 600; }
+.tide-ex-val  { color: #6b7570; }

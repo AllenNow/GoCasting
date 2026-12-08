@@ -7,14 +7,17 @@
     <view
       wx:for="{{ items }}"
       wx:key="date"
-      class="week-item week-rank-{{ index }}"
+      class="week-item week-rank-{{ index }} {{ item.date === activeDate ? 'week-item-active' : '' }}"
       bindtap="onSelect"
       data-date="{{ item.date }}"
       data-index="{{ index }}"
     >
       <text class="week-rank">{{ index + 1 }}</text>
       <view class="week-info">
-        <text class="week-day">{{ item.dateLabel }}</text>
+        <view class="week-day-row">
+          <text class="week-day">{{ item.dateLabel }}</text>
+          <text wx:if="{{ item.date === activeDate }}" class="week-active-tag">查看中</text>
+        </view>
         <text class="week-sub">{{ item.weekLabel }} · {{ item.label }}</text>
       </view>
       <text class="week-score" style="color: {{ item.color }};">{{ item.avgScore }}</text>

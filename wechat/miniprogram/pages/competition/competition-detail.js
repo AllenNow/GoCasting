@@ -1174,7 +1174,7 @@ Page({
 
     var title = '🏆 ' + competition.name;
     if (top1 && top1.player_name) {
-      title += ' | 冠军：' + top1.player_name;
+      title += ' | 榜首：' + top1.player_name;
       if (top1.length_cm) {
         title += ' ' + top1.length_cm + 'cm';
       }

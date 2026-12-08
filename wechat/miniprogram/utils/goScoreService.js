@@ -33,10 +33,12 @@ function resolveLocation(options) {
         ? { lat: last.lat, lon: last.lon, source: 'cached' }
         : DEFAULT_GEO
     );
-    wx.getLocation({
+    // app.json 声明的是 getFuzzyLocation（与 getLocation 互斥），城市级精度足够算潮汐天气
+    if (!wx.getFuzzyLocation) return fallback();
+    wx.getFuzzyLocation({
       type: 'gcj02',
       success: res => {
-        const geo = { lat: res.latitude, lon: res.longitude, source: 'gps' };
+        const geo = { lat: res.latitude, lon: res.longitude, source: 'fuzzy' };
         try { wx.setStorageSync('lastGeo', { lat: geo.lat, lon: geo.lon, ts: Date.now() }); } catch (e) {}
         resolve(geo);
       },

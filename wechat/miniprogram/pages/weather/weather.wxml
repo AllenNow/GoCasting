@@ -31,6 +31,7 @@
       <text class="error-icon">⚠️</text>
       <text class="error-text">{{ errorMsg }}</text>
       <view wx:if="{{ locateDenied }}" class="error-action" bindtap="openLocationSetting">去开启</view>
+      <view wx:elif="{{ locatePrivacy }}" class="error-action" bindtap="openPrivacyAuthorize">去同意</view>
     </view>
 
     <!-- 扩展数据部分失败：局部提示 + 重试，不掩盖海况/实况 -->
@@ -59,11 +60,6 @@
         <text class="warn-item-text">{{ item.text }}</text>
       </view>
     </view>
-    <!-- 常态无预警提示：让“没有预警”也可见，避免整块消失 -->
-    <view wx:if="{{ !warnings.length && !loading }}" class="warn-empty">
-      <text class="warn-empty-dot"></text>
-      <text>当前无生效天气预警</text>
-    </view>
 
     <!-- ═══════════════════════════════════════════════
          区块1：顶部实况卡（组件）
@@ -75,7 +71,7 @@
       weather="{{ weather }}"
       current-data="{{ currentData }}"
       sea-level-datum="{{ seaLevelDatum }}"
-      fish-score="{{ fishScore }}"
+      fish-score="{{ goScore }}"
       next-tide="{{ nextTide }}"
       weather-age-text="{{ weatherAgeText }}"
       marine-age-text="{{ marineAgeText }}"
@@ -99,13 +95,109 @@
     />
 
     <!-- ═══════════════════════════════════════════════
-         区块1.2：推荐出钓日（参考，组件）
+         区块3：今日潮汐（固定今天；日期切换在「潮汐预报」Tab）
     ══════════════════════════════════════════════════ -->
-    <week-best
-      wx:if="{{ weekBestDays.length }}"
-      items="{{ weekBestDays }}"
-      bind:select="onWeekBestSelect"
-    />
+    <view wx:if="{{ dayChartPoints.length > 0 }}" class="section-card">
+      <view class="section-header">
+        <text class="section-title">🌊 今日潮汐</text>
+        <view class="day-source-group" wx:if="{{ selectedDayData.tideSource }}">
+          <text wx:if="{{ selectedDayData.tideSource === 'qweather' }}" class="day-source-badge src-station">验潮站</text>
+          <text wx:elif="{{ selectedDayData.tideSource === 'qweather-archive' }}" class="day-source-badge src-archive">存档</text>
+          <text wx:elif="{{ selectedDayData.tideSource === 'model' }}" class="day-source-badge src-model">模型</text>
+          <text class="src-help" catchtap="onTideSourceHelp">?</text>
+        </view>
+      </view>
+
+      <!-- 今日高低潮时刻表 -->
+      <view wx:if="{{ selectedDayData.extremes && selectedDayData.extremes.length > 0 }}" class="today-tide-extremes">
+        <view
+          wx:for="{{ selectedDayData.extremes }}"
+          wx:key="timeStr"
+          class="tide-ex-item {{ item.type === 'high' ? 'is-high' : 'is-low' }}"
+        >
+          <text class="tide-ex-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
+          <text class="tide-ex-time">{{ item.timeStr }}</text>
+          <text class="tide-ex-val">{{ item.level }}m</text>
+        </view>
+      </view>
+
+      <view class="tide-chart-wrap">
+        <view class="chart-yaxis">
+          <text class="yaxis-label">{{ dayChartAxisMax }}m</text>
+          <text class="yaxis-label">{{ dayChartAxisMin }}m</text>
+        </view>
+
+        <view
+          class="tide-chart-body"
+          bindtouchstart="onChartTouchStart"
+          catchtouchmove="onChartTouchMove"
+          bindtouchend="onChartTouchEnd"
+        >
+          <view class="chart-gridline" style="top: 25%"></view>
+          <view class="chart-gridline" style="top: 50%"></view>
+          <view class="chart-gridline" style="top: 75%"></view>
+
+          <image class="tide-curve-img" src="{{ dayCurveSrc }}" mode="scaleToFill" />
+
+          <view
+            wx:for="{{ dayChartPoints }}"
+            wx:key="index"
+            class="chart-point"
+            style="left: {{ item.x }}%; top: {{ item.y }}%;"
+          ></view>
+
+          <view
+            wx:if="{{ selectedDayData.isToday && dayCurrentPointX >= 0 }}"
+            class="chart-cursor {{ dayCurrentPointX > 86 ? 'cursor-flip' : '' }}"
+            style="left: {{ dayCurrentPointX }}%"
+          >
+            <view class="chart-cursor-line"></view>
+            <view class="chart-cursor-dot"></view>
+            <text class="chart-cursor-label">现在</text>
+          </view>
+
+          <view wx:if="{{ probeVisible }}" class="probe-line" style="left: {{ probeX }}%;">
+            <view class="probe-line-bar"></view>
+            <view class="probe-dot" style="top: {{ probePointY }}%;"></view>
+            <view class="probe-handle"></view>
+          </view>
+
+          <view
+            wx:for="{{ dayExtremePoints }}"
+            wx:key="timeStr"
+            class="chart-extreme {{ item.type === 'high' ? 'chart-extreme-high' : 'chart-extreme-low' }} {{ item.edge }}"
+            style="left: {{ item.x }}%; top: {{ item.y }}%;"
+          >
+            <text class="chart-extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
+            <text class="chart-extreme-time">{{ item.timeStr }}</text>
+            <text class="chart-extreme-val">{{ item.level }}m</text>
+          </view>
+
+          <view
+            wx:if="{{ probeVisible && probeTooltip }}"
+            class="probe-tooltip {{ probeX > 62 ? 'probe-tooltip-left' : 'probe-tooltip-right' }}"
+            style="left: {{ probeX }}%;"
+          >
+            <view class="probe-tt-header">
+              <text class="probe-tt-time">{{ probeTooltip.timeStr }}</text>
+              <text class="probe-tt-state">{{ probeTooltip.tideState }}</text>
+            </view>
+            <view class="probe-tt-body">
+              <text class="probe-tt-label">潮高</text>
+              <text class="probe-tt-val">{{ probeTooltip.level }}<text class="probe-tt-unit"> m</text></text>
+            </view>
+          </view>
+
+          <view class="chart-xaxis">
+            <text class="xaxis-label">00:00</text>
+            <text class="xaxis-label">06:00</text>
+            <text class="xaxis-label">12:00</text>
+            <text class="xaxis-label">18:00</text>
+            <text class="xaxis-label">24:00</text>
+          </view>
+        </view>
+      </view>
+    </view>
 
     <!-- ═══════════════════════════════════════════════
          区块1.5：天光与黄金档（组件）
@@ -124,232 +216,6 @@
       bind:goldentap="onGoldenTap"
       bind:goscore="goGoScore"
     />
-
-    <!-- ═══════════════════════════════════════════════
-         区块3：潮汐曲线 + 14天日历（过去7天 + 未来7天）
-         日历选日期，上方曲线与下方数据同步切换
-    ══════════════════════════════════════════════════ -->
-    <view class="section-card cal-section" id="tide-calendar" wx:if="{{ allDays.length > 0 }}">
-      <view class="section-header">
-        <text class="section-title">📅 潮汐日历</text>
-        <view class="cal-legend-row">
-          <view class="cal-legend-dot cal-legend-past"></view><text class="cal-legend-text">历史</text>
-          <view class="cal-legend-dot cal-legend-today"></view><text class="cal-legend-text">今天</text>
-          <view class="cal-legend-dot cal-legend-future"></view><text class="cal-legend-text">预报</text>
-        </view>
-      </view>
-
-      <!-- ── 选中日：标题 + 潮位曲线（置顶） ── -->
-      <view wx:if="{{ selectedDayData }}" class="day-detail-top">
-        <!-- 详情标题 -->
-        <view class="day-detail-header">
-          <view class="day-detail-title-row">
-            <text class="day-detail-title">{{ selectedDayData.dateLabel }} {{ selectedDayData.weekLabel }}{{ selectedDayData.isPast ? '（历史）' : selectedDayData.isToday ? '' : '（预报）' }}</text>
-            <!-- 全天综合鱼口评级：点击查看因子拆解 -->
-            <view
-              wx:if="{{ dayGrade }}"
-              class="day-grade-badge day-grade-tap grade-{{ dayGrade.grade }}"
-              bindtap="showGradeDetail"
-            >
-              <text class="day-grade-emoji">{{ dayGrade.emoji }}</text>
-              <text class="day-grade-label">{{ dayGrade.label }} {{ dayGrade.avgScore }}</text>
-              <text class="day-grade-more">›</text>
-            </view>
-          </view>
-          <view class="day-detail-meta">
-            <text class="day-meta-wave">浪高 {{ selectedDayData.waveHeightMax != null ? selectedDayData.waveHeightMax + 'm' : '—' }}</text>
-            <text class="day-meta-sep">·</text>
-            <text class="day-meta-swell">涌 {{ selectedDayData.swellHeightMax != null ? selectedDayData.swellHeightMax + 'm' : '—' }}</text>
-            <text class="day-meta-sep">·</text>
-            <text class="day-meta-dir">{{ selectedDayData.waveDirStr }}</text>
-            <text class="day-meta-sep">·</text>
-            <text class="day-meta-dir">周期 {{ selectedDayData.wavePeriodMax != null ? selectedDayData.wavePeriodMax + 's' : '—' }}</text>
-          </view>
-        </view>
-
-        <!-- 潮汐来源与高低潮图例合并为一行，节省纵向空间 -->
-        <view class="day-chart-meta">
-          <view wx:if="{{ dayChartPoints.length > 0 }}" class="day-chart-legend">
-            <text class="day-chart-max">高潮 {{ dayHighTide != null ? dayHighTide : '--' }}m</text>
-            <text class="day-chart-min">低潮 {{ dayLowTide != null ? dayLowTide : '--' }}m</text>
-          </view>
-          <text wx:if="{{ selectedDayData.tideSource === 'qweather' }}" class="day-source-badge src-station">验潮站</text>
-          <text wx:elif="{{ selectedDayData.tideSource === 'qweather-archive' }}" class="day-source-badge src-archive">存档</text>
-          <text wx:elif="{{ selectedDayData.tideSource === 'model' }}" class="day-source-badge src-model">模型</text>
-        </view>
-        <!-- 来源可比性说明：不同基准面的潮高不能直接比较 -->
-        <text wx:if="{{ selectedDayData.tideSource === 'qweather' || selectedDayData.tideSource === 'qweather-archive' }}" class="day-source-note">当地验潮站基准面，可与相邻验潮站日直接比较</text>
-        <text wx:elif="{{ selectedDayData.tideSource === 'model' }}" class="day-source-note">模型推算（MSL 基准），仅适合与模型日互相比较</text>
-
-        <!-- 基准面混排提示：当天缺验潮站数据时，不能与其它日期的站值直接比较 -->
-        <text wx:if="{{ dayDatumMixed }}" class="day-datum-tip">⚠️ 本日无验潮站数据，潮高为模型 MSL 基准，与其它日期（当地基准面）不可直接比较</text>
-
-        <!-- ── 潮位折线图 ── -->
-        <view wx:if="{{ dayChartPoints.length > 0 }}" class="day-chart-section">
-
-          <view class="tide-chart-wrap">
-            <!-- Y轴刻度 -->
-            <view class="chart-yaxis">
-              <text class="yaxis-label">{{ dayChartAxisMax }}m</text>
-              <text class="yaxis-label">{{ dayChartAxisMin }}m</text>
-            </view>
-
-            <view class="tide-chart-body"
-              bindtouchstart="onChartTouchStart"
-              catchtouchmove="onChartTouchMove"
-              bindtouchend="onChartTouchEnd"
-            >
-            <view class="chart-gridline" style="top: 25%"></view>
-            <view class="chart-gridline" style="top: 50%"></view>
-            <view class="chart-gridline" style="top: 75%"></view>
-
-            <view wx:for="{{ dayChartPoints }}" wx:key="index"
-              class="chart-point"
-              style="left: {{ item.x }}%; top: {{ item.y }}%;"
-            ></view>
-
-            <view wx:for="{{ dayChartSegments }}" wx:key="index"
-              class="chart-line-seg"
-              style="left: {{ item.x }}%; top: {{ item.y }}%; width: {{ item.w }}%; transform: rotate({{ item.angle }}deg);"
-            ></view>
-
-            <!-- 今天才显示当前时刻游标 -->
-            <view wx:if="{{ selectedDayData.isToday && dayCurrentPointX >= 0 }}" class="chart-cursor {{ dayCurrentPointX > 86 ? 'cursor-flip' : '' }}" style="left: {{ dayCurrentPointX }}%">
-              <view class="chart-cursor-line"></view>
-              <view class="chart-cursor-dot"></view>
-              <text class="chart-cursor-label">现在</text>
-            </view>
-
-            <!-- 探针 -->
-            <view wx:if="{{ probeVisible }}" class="probe-line" style="left: {{ probeX }}%;">
-              <view class="probe-line-bar"></view>
-              <view class="probe-dot" style="top: {{ probePointY }}%;"></view>
-              <view class="probe-handle"></view>
-            </view>
-
-            <!-- 极值标注 -->
-            <view wx:for="{{ dayExtremePoints }}" wx:key="timeStr"
-              class="chart-extreme {{ item.type === 'high' ? 'chart-extreme-high' : 'chart-extreme-low' }}"
-              style="left: {{ item.x }}%; top: {{ item.y }}%;"
-            >
-              <text class="chart-extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
-              <text class="chart-extreme-time">{{ item.timeStr }}</text>
-              <text class="chart-extreme-val">{{ item.level }}m</text>
-            </view>
-          </view>
-
-          <!-- 探针 tooltip -->
-          <view wx:if="{{ probeVisible && probeTooltip }}"
-            class="probe-tooltip {{ probeX > 62 ? 'probe-tooltip-left' : 'probe-tooltip-right' }}"
-            style="left: {{ probeX }}%;"
-          >
-            <view class="probe-tt-header">
-              <text class="probe-tt-time">{{ probeTooltip.timeStr }}</text>
-              <text class="probe-tt-state">{{ probeTooltip.tideState }}</text>
-            </view>
-            <view class="probe-tt-body">
-              <text class="probe-tt-label">潮高</text>
-              <text class="probe-tt-val">{{ probeTooltip.level }} m</text>
-            </view>
-            <view wx:if="{{ probeTooltip.score != null }}" class="probe-tt-body">
-              <text class="probe-tt-label">鱼口</text>
-              <text class="probe-tt-val" style="color: {{ probeTooltip.scoreColor }};">{{ probeTooltip.score }}<text class="probe-tt-unit"> {{ probeTooltip.scoreLabel }}</text></text>
-            </view>
-            </view>
-          </view>
-
-          <view class="chart-xaxis">
-            <text class="xaxis-label">00:00</text>
-            <text class="xaxis-label">06:00</text>
-            <text class="xaxis-label">12:00</text>
-            <text class="xaxis-label">18:00</text>
-            <text class="xaxis-label">24:00</text>
-          </view>
-        </view>
-      </view>
-
-
-      <!-- 横向日历滚动 -->
-      <scroll-view
-        scroll-x
-        class="calendar-scroll"
-        scroll-into-view="cal-day-{{ selectedDayIdx }}"
-        scroll-with-animation
-      >
-        <view class="calendar-row">
-          <view
-            wx:for="{{ allDays }}"
-            wx:key="date"
-            id="cal-day-{{ index }}"
-            class="calendar-day {{ item.isToday ? 'cal-today' : '' }} {{ item.isPast ? 'cal-past' : '' }} {{ selectedDayIdx === index ? 'calendar-day-active' : '' }}"
-            bindtap="selectDay"
-            data-idx="{{ index }}"
-          >
-            <!-- 星期 + 月/日 同一行 -->
-            <view class="cal-head">
-              <text class="cal-week {{ item.isToday ? 'cal-week-today' : '' }}">{{ item.isToday ? '今天' : item.weekLabel }}</text>
-              <text class="cal-date">{{ item.dateLabel }}</text>
-            </view>
-            <!-- 浪况：图标与浪高同一行 -->
-            <view class="cal-wave-row">
-              <text class="cal-wave-emoji">{{ item.isPast ? '📋' : item.waveHeightMax <= 0.5 ? '🏖️' : item.waveHeightMax <= 1.5 ? '🌊' : '⛈️' }}</text>
-              <text class="cal-wave-val {{ item.isPast ? 'cal-val-past' : '' }}">{{ item.waveHeightMax != null ? item.waveHeightMax + 'm' : '—' }}</text>
-            </view>
-            <!-- 潮型 + 最高/最低潮 -->
-            <view class="cal-tide-range" wx:if="{{ item.tideLevelMax != null }}">
-              <text wx:if="{{ item.tideTypeLabel }}" class="cal-tide-type cal-tide-{{ item.tideTypeLabel === '大潮' ? 'big' : item.tideTypeLabel === '中潮' ? 'mid' : 'small' }}">{{ item.tideTypeLabel }}</text>
-              <text class="cal-tide-hi">↑{{ item.tideLevelMax }}</text>
-              <text class="cal-tide-lo">↓{{ item.tideLevelMin }}</text>
-            </view>
-          </view>
-        </view>
-      </scroll-view>
-
-      <!-- ── 选中天展开详情 ───────────────────────────── -->
-      <view wx:if="{{ selectedDayData }}" class="day-detail-wrap">
-
-
-        <!-- 鱼口模块（组件：建议时段 + 热力图） -->
-        <day-fish
-          windows="{{ dayBestWindows }}"
-          is-past="{{ selectedDayData.isPast }}"
-          heatmap="{{ dayFishHeatmap }}"
-          bind:addwindow="addTideWindowToCalendar"
-        />
-
-        <!-- ── 逐小时浪况（默认收起，点标题展开以节省纵向空间）── -->
-        <view wx:if="{{ selectedDayData.hourly.length > 0 }}" class="day-wave-wrap">
-          <view class="wave-toggle-row" bindtap="toggleWave">
-            <text class="day-section-label">逐小时浪况</text>
-            <text class="wave-toggle">{{ waveExpanded ? '收起 ▴' : '展开 ▾' }}</text>
-          </view>
-          <block wx:if="{{ waveExpanded }}">
-          <scroll-view scroll-x class="wave-scroll">
-            <view class="wave-scroll-inner">
-              <view
-                wx:for="{{ selectedDayData.hourly }}"
-                wx:key="index"
-                class="wave-col {{ index % 6 === 0 ? 'wave-col-mark' : '' }}"
-              >
-                <text class="wave-col-time {{ index % 6 === 0 ? '' : 'invisible' }}">{{ item.timeStr }}</text>
-                <view class="wave-bar-group">
-                  <view class="wave-bar wave-bar-swell"
-                    style="height: {{ item.swellHeight != null ? (item.swellHeight / 3 * 92 + 4) : 4 }}rpx;"
-                  ></view>
-                  <view class="wave-bar wave-bar-wind"
-                    style="height: {{ item.waveHeight != null ? (item.waveHeight / 3 * 92 + 4) : 4 }}rpx;"
-                  ></view>
-                </view>
-                <text class="wave-col-val">{{ item.waveHeight != null ? item.waveHeight : '—' }}</text>
-                <text class="wave-col-sst {{ index % 6 === 0 ? '' : 'invisible' }}">{{ item.sst != null ? item.sst + '°' : '' }}</text>
-              </view>
-            </view>
-          </scroll-view>
-          </block>
-        </view>
-
-      </view>
-    </view>
 
     <!-- ═══════════════════════════════════════════════
          区块1.6：今日节奏时间轴（天光 × 鱼口 × 高低潮）
@@ -449,8 +315,8 @@
     <ocean-detail
       current-data="{{ currentData }}"
       gang-hai-score="{{ gangHaiScore }}"
-      fish-score="{{ fishScore }}"
-      fish-score-label="{{ fishScoreLabel }}"
+      fish-score="{{ goScore }}"
+      fish-score-label="{{ goScoreLabel }}"
     />
 
     <!-- ═══════════════════════════════════════════════
