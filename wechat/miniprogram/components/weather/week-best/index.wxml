@@ -8,6 +8,7 @@
       wx:for="{{ items }}"
       wx:key="date"
       class="week-item week-rank-{{ index }} {{ item.date === activeDate ? 'week-item-active' : '' }}"
+      hover-class="press"
       bindtap="onSelect"
       data-date="{{ item.date }}"
       data-index="{{ index }}"

@@ -1,4 +1,4 @@
-<view class="section-card">
+<view class="section-card {{ lowPerf ? 'low-perf' : '' }}">
   <view class="section-header">
     <text class="section-title">📊 48小时浪况趋势</text>
     <view class="wave-legend">
@@ -13,7 +13,7 @@
       <!-- 浪况数据列 -->
       <view
         wx:for="{{ list }}"
-        wx:key="index"
+        wx:key="timeStr"
         class="wave-col {{ index % 6 === 0 ? 'wave-col-mark' : '' }}"
       >
         <!-- 时间标签（每6小时显示） -->
@@ -23,13 +23,13 @@
         <view class="wave-bar-group wave-bar-group-48h">
           <!-- 涌浪（底层） -->
           <view
-            class="wave-bar wave-bar-swell"
-            style="height: {{ item.swellHeight != null ? (item.swellHeight / scale * 72 + 4) : 4 }}rpx;"
+            class="wave-bar wave-bar-swell wave-bar-in"
+            style="height: {{ item.swellHeight != null ? (item.swellHeight / scale * 72 + 4) : 4 }}rpx; animation-delay: {{ index * 18 }}ms;"
           ></view>
           <!-- 风浪（叠加） -->
           <view
-            class="wave-bar wave-bar-wind"
-            style="height: {{ item.waveHeight != null ? (item.waveHeight / scale * 72 + 4) : 4 }}rpx;"
+            class="wave-bar wave-bar-wind wave-bar-in"
+            style="height: {{ item.waveHeight != null ? (item.waveHeight / scale * 72 + 4) : 4 }}rpx; animation-delay: {{ index * 18 + 30 }}ms;"
           ></view>
         </view>
 

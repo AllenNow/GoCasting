@@ -34,6 +34,11 @@
   background: #fff8e6;
   padding: 18rpx 28rpx;
   border-bottom: 2rpx solid #ffe0a0;
+  animation: error-bar-in 0.24s ease-out;
+}
+@keyframes error-bar-in {
+  from { opacity: 0; transform: translateY(-8rpx); }
+  to   { opacity: 1; transform: none; }
 }
 .error-icon { font-size: 28rpx; }
 .error-text { font-size: 24rpx; color: #b07800; flex: 1; }
@@ -140,6 +145,47 @@
   height: 100%;
   z-index: 2;
   pointer-events: none;
+}
+
+/* ── 海水填充：从当前潮位向下到图表底部，水面轻微起伏 ──── */
+.sea-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(79, 195, 161, 0.26) 0%, rgba(26, 127, 90, 0.08) 100%);
+  border-top: 1rpx solid rgba(26, 127, 90, 0.22);
+  z-index: 1;
+  pointer-events: none;
+  transition: top 0.12s linear;
+}
+.sea-water-surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200%;
+  background-image: radial-gradient(circle at 50% 100%, rgba(255, 255, 255, 0.42) 0 38%, rgba(255, 255, 255, 0) 41%);
+  background-repeat: repeat-x;
+  animation-name: sea-surface-breathe;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+/* 像沙滩上的浪：向前推 → 退回去 → 再推，带一点起伏和明暗呼吸 */
+@keyframes sea-surface-breathe {
+  0% {
+    transform: translateX(0) scaleY(0.82);
+    opacity: 0.55;
+  }
+  55% {
+    transform: translateX(-4.5%) scaleY(1.08);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(1.5%) scaleY(0.92);
+    opacity: 0.65;
+  }
 }
 
 /* 当前时刻游标 */
@@ -293,6 +339,19 @@
 /* 游标在左侧（<=62%）：tooltip 显示在右边 */
 .probe-tooltip-right {
   transform: translateX(12rpx);
+}
+
+/* 探针气泡入场：整体淡入 + 内容轻微上浮 */
+.probe-tooltip { animation: probe-tt-fade 0.16s ease-out; }
+.probe-tt-header,
+.probe-tt-body { animation: probe-tt-rise 0.2s ease-out; }
+@keyframes probe-tt-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes probe-tt-rise {
+  from { opacity: 0; transform: translateY(4rpx) scale(0.96); }
+  to   { opacity: 1; transform: none; }
 }
 .probe-tt-header {
   display: flex;
@@ -811,6 +870,31 @@
 .place-item:last-child { border-bottom: none; }
 .place-item-active { background: #e8f5ef; }
 
+/* 地点列表依次入场 */
+.place-item {
+  animation: place-item-in 0.24s ease-out backwards;
+}
+@keyframes place-item-in {
+  from { opacity: 0; transform: translateY(8rpx); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* 收藏星标：切换已收藏时弹跳 */
+.save-btn { transition: transform 0.16s ease, background 0.2s ease, color 0.2s ease; }
+.save-btn-saved { animation: save-btn-pop 0.3s ease-out; }
+@keyframes save-btn-pop {
+  0%   { transform: scale(0.82); }
+  60%  { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* 「使用中」徽章低频呼吸 */
+.locate-active-badge { animation: badge-breathe 3.2s ease-in-out infinite; }
+@keyframes badge-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(26, 127, 90, 0); }
+  50%      { box-shadow: 0 0 0 6rpx rgba(26, 127, 90, 0.12); }
+}
+
 .place-item-left {
   flex: 1;
   display: flex;
@@ -903,6 +987,10 @@
   white-space: nowrap;
 }
 .warn-toggle { font-size: 21rpx; opacity: 0.75; flex-shrink: 0; }
+.warn-detail-wrap {
+  overflow: hidden;
+  transition: max-height 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+}
 .warn-detail {
   background: #fffdf7;
   padding: 6rpx 28rpx 18rpx;
@@ -1322,3 +1410,31 @@
 
 .tide-ex-time { color: #2c3a33; font-weight: 600; }
 .tide-ex-val  { color: #6b7570; }
+
+/* 错误条退场 */
+.error-bar-out { animation: error-bar-out 0.2s ease-in forwards; }
+@keyframes error-bar-out {
+  to { opacity: 0; transform: translateY(-8rpx); }
+}
+
+/* 新预警轻提示 */
+.alert-toast {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  top: 16rpx;
+  z-index: 9500;
+  padding: 18rpx 24rpx;
+  border-radius: 16rpx;
+  background: rgba(255, 248, 230, 0.97);
+  border: 1rpx solid #ffe0a0;
+  color: #7a5a1a;
+  font-size: 24rpx;
+  line-height: 1.5;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
+  animation: alert-toast-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes alert-toast-in {
+  from { opacity: 0; transform: translateY(-16rpx); }
+  to   { opacity: 1; transform: none; }
+}

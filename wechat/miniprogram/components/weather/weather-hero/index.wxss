@@ -3,6 +3,45 @@
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* 天气动画画布：铺满实况卡，不拦截点击 */
+.hero-sky-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 内容层压在天气动画之上 */
+.hero-header,
+.hero-nearby,
+.hero-tide-main,
+.hero-grid,
+.hero-next-tide,
+.hero-update-row,
+.hero-insight,
+.hero-footer,
+.hero-source {
+  position: relative;
+  z-index: 1;
+}
+
+/* 调试开关：仅开发/体验版出现 */
+.hero-sky-debug {
+  position: absolute;
+  right: 12rpx;
+  bottom: 10rpx;
+  z-index: 9;
+  padding: 6rpx 16rpx;
+  border-radius: 100rpx;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 20rpx;
+  line-height: 1.2;
+}
+
 .hero-card {
   background: linear-gradient(160deg, #0d5c42 0%, #1a7f5a 50%, #2d9e72 100%);
   padding: 28rpx 24rpx 22rpx;
@@ -72,7 +111,8 @@
   border-radius: 100rpx;
 }
 .hero-weather-desc { font-size: 24rpx; opacity: 0.9; }
-.hero-weather-temp { font-size: 26rpx; font-weight: 600; }
+.hero-weather-temp { display: flex; align-items: baseline; font-size: 26rpx; font-weight: 600; }
+.hero-weather-unit { font-size: 26rpx; font-weight: 600; }
 .hero-weather-arrow { font-size: 24rpx; line-height: 1; opacity: 0.85; }
 
 /* 顶部右侧：刷新 + 天气 */
@@ -91,6 +131,23 @@
   background: rgba(255,255,255,0.15);
 }
 .icon-refresh.hero-refresh-icon { font-size: 34rpx; color: #fff; }
+
+/* 临近天气提示：未来 1-2 小时天气转变 */
+.hero-nearby {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  margin: -4rpx 0 8rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
+}
+.hero-nearby-rain { background: rgba(128, 186, 255, 0.26); }
+.hero-nearby-clear { background: rgba(255, 214, 128, 0.24); }
+.hero-nearby-icon { font-size: 22rpx; }
 
 /* 下一高低潮倒计时 */
 .hero-next-tide {
@@ -173,7 +230,7 @@
 }
 .hero-grid-item:last-child { border-right: none; }
 .hero-grid-icon { font-size: 26rpx; }
-.hero-grid-val  { font-size: 24rpx; font-weight: 700; }
+.hero-grid-val  { font-size: 24rpx; font-weight: 700; display: flex; align-items: baseline; justify-content: center; gap: 2rpx; }
 .hero-grid-label{ font-size: 20rpx; opacity: 0.75; }
 
 /* 出钓评分徽章 */
@@ -311,3 +368,13 @@
   background: rgba(255,255,255,0.3);
 }
 .ganhai-dot-on { background: #7fffb2; }
+
+/* 按压回弹过渡（组件内独立声明，变量继承自 page） */
+.hero-head,
+.metric-cell,
+.hdr-refresh,
+.sea-refresh,
+.weather-entry {
+  transition: transform var(--dur-press, 100ms) var(--ease-enter, ease),
+              opacity var(--dur-press, 100ms) var(--ease-enter, ease);
+}

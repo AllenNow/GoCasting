@@ -26,6 +26,7 @@
       wx:for="{{ daylight.golden }}"
       wx:key="key"
       class="golden-chip {{ goldenActive === item.key ? 'golden-chip-active' : '' }}"
+      hover-class="press"
       bindtap="onGoldenTap"
       data-key="{{ item.key }}"
     >
@@ -43,7 +44,7 @@
       <text class="sun-foot-label">月升 / 月落</text>
       <text class="sun-foot-val">{{ moonTimes ? moonTimes.rise + ' / ' + moonTimes.set : '-- / --' }}</text>
     </view>
-    <view wx:if="{{ goScoreReady }}" class="sun-foot-item sun-foot-tap" bindtap="onGoScore">
+    <view wx:if="{{ goScoreReady }}" class="sun-foot-item sun-foot-tap" hover-class="press" bindtap="onGoScore">
       <text class="sun-foot-label">出钓指数</text>
       <text class="sun-foot-val sun-foot-fish">{{ goScore }} 分 · {{ goScoreLevel }} <text class="sun-foot-more">详情 ›</text></text>
     </view>

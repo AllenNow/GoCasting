@@ -1,5 +1,7 @@
 // pages/competition/competition.js — 比赛列表
 var app = getApp();
+var pullRefresh = require('../../utils/pullRefresh');
+var perf = require('../../utils/perf');
 
 var STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -9,6 +11,12 @@ var STATUS_MAP = {
 
 Page({
   data: {
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
+    lowPerf: perf.isLowPerf(),
     competitions: [],
     filtered: [],
     loading: true,
@@ -64,7 +72,7 @@ Page({
     this.setData({ loading: true });
     
     var db = app.globalData.db;
-    db.collection('competitions')
+    return db.collection('competitions')
       .orderBy('date', 'desc')
       .limit(50)
       .get()
@@ -134,12 +142,14 @@ Page({
     wx.navigateTo({ url: '/pages/admin/competition-edit' });
   },
 
+  // 自定义下拉刷新（原生指示器已在 json 中关闭）
+  onPageScroll: function(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart: function(e) { pullRefresh.onTouchStart(this, e); },
+  onPullTouchMove: function(e) { pullRefresh.onTouchMove(this, e); },
+  onPullTouchEnd: function() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
+
   onPullDownRefresh: function() {
-    var that = this;
-    this.loadCompetitions();
-    setTimeout(function() {
-      wx.stopPullDownRefresh();
-    }, 1000);
+    return Promise.resolve(this.loadCompetitions());
   },
 
   onShareAppMessage: function() {

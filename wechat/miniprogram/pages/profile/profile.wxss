@@ -50,6 +50,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: transform 0.14s ease;
 }
 
 .avatar-btn::after {
@@ -61,7 +62,9 @@
   height: 140rpx;
   border-radius: 50%;
   border: 4rpx solid rgba(255,255,255,0.3);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
+.avatar-btn.press .avatar { box-shadow: 0 6rpx 18rpx rgba(0,0,0,0.18); }
 
 .avatar-placeholder {
   width: 140rpx;

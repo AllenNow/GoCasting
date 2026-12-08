@@ -2,8 +2,6 @@
   "navigationBarTitleText": "预报",
   "navigationBarBackgroundColor": "#1a7f5a",
   "navigationBarTextStyle": "white",
-  "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark",
   "usingComponents": {
     "day-fish": "/components/weather/day-fish/index",
     "week-best": "/components/weather/week-best/index"

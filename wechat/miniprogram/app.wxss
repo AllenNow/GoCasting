@@ -610,3 +610,209 @@ input.qty-input {
   color: #ffffff;
   border-color: var(--color-primary);
 }
+
+/* ════════════════════════════════════════════════════════
+   统一交互动效
+════════════════════════════════════════════════════════ */
+
+/* 按压反馈：卡片 / 按钮等独立可点元素，配合 hover-class="press" */
+.press {
+  opacity: 0.78;
+  transform: scale(0.97);
+  transition: transform var(--dur-press) var(--ease-enter), opacity var(--dur-press) var(--ease-enter);
+}
+
+/* 大块可点区域（整行、整条横幅）：只做透明度，避免缩放造成跳动 */
+.press-dim {
+  opacity: 0.76;
+  transition: opacity var(--dur-press) var(--ease-enter);
+}
+
+/* 页面内容入场：骨架屏切换为正式内容时使用 */
+.page-reveal {
+  animation: page-reveal-in var(--dur-enter) var(--ease-enter) backwards;
+}
+@keyframes page-reveal-in {
+  from { opacity: 0; transform: translateY(8rpx); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 潮汐曲线入场揭示：两套同效动画交替，切换日期时重新触发 */
+.curve-in-0 { animation: curve-reveal-a 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.curve-in-1 { animation: curve-reveal-b 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes curve-reveal-a {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.35; }
+  to   { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes curve-reveal-b {
+  from { clip-path: inset(0 100% 0 0); opacity: 0.35; }
+  to   { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+/* ════════════════════════════════════════════════════════
+   自定义下拉刷新：浪花 / 水滴指示器
+════════════════════════════════════════════════════════ */
+.pull-wave {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 12rpx;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.pull-wave-orb {
+  position: relative;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef8ff 0%, #cfe9ff 100%);
+  box-shadow: 0 4rpx 14rpx rgba(26, 127, 90, 0.18);
+  transition: box-shadow 0.2s ease;
+}
+.pull-wave-ready .pull-wave-orb {
+  box-shadow: 0 4rpx 20rpx rgba(26, 127, 90, 0.36);
+}
+
+.pull-wave-sea {
+  position: absolute;
+  left: -50%;
+  bottom: 0;
+  width: 200%;
+  height: 88%;
+}
+.pull-wave-layer {
+  position: absolute;
+  left: 0;
+  bottom: -22rpx;
+  width: 100%;
+  height: 44rpx;
+  border-radius: 45%;
+  background: rgba(74, 144, 217, 0.55);
+  animation: pull-wave-move 1.6s linear infinite;
+  animation-play-state: paused;
+}
+.pull-wave-layer2 {
+  bottom: -16rpx;
+  background: rgba(26, 127, 90, 0.45);
+  animation-duration: 2.1s;
+  animation-direction: reverse;
+}
+.pull-wave-ready .pull-wave-layer,
+.pull-wave-loading .pull-wave-layer {
+  animation-play-state: running;
+}
+@keyframes pull-wave-move {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-25%); }
+}
+
+.pull-drop {
+  position: absolute;
+  left: 50%;
+  top: 12rpx;
+  width: 12rpx;
+  height: 12rpx;
+  margin-left: -6rpx;
+  background: #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  animation: pull-drop-bob 1.1s ease-in-out infinite;
+  animation-play-state: paused;
+}
+.pull-wave-ready .pull-drop,
+.pull-wave-loading .pull-drop {
+  animation-play-state: running;
+}
+@keyframes pull-drop-bob {
+  0%, 100% { transform: rotate(-45deg) translateY(0); opacity: 0.9; }
+  50%      { transform: rotate(-45deg) translateY(5rpx); opacity: 0.55; }
+}
+
+.pull-wave-text {
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: #5d7a6d;
+  background: rgba(255, 255, 255, 0.88);
+  padding: 2rpx 14rpx;
+  border-radius: 100rpx;
+  box-shadow: 0 2rpx 8rpx rgba(26, 127, 90, 0.12);
+}
+
+/* 空状态入场 */
+.empty-in { animation: empty-in var(--dur-enter) var(--ease-enter); }
+@keyframes empty-in {
+  from { opacity: 0; transform: translateY(8rpx); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ════════════════════════════════════════════════════════
+   动效 token
+════════════════════════════════════════════════════════ */
+page {
+  --dur-press: 100ms;   /* 按压反馈 */
+  --dur-enter: 200ms;   /* 列表/内容入场 */
+  --dur-panel: 280ms;   /* 弹层/面板 */
+  --ease-enter: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ════════════════════════════════════════════════════════
+   低端机降级：关闭装饰性循环与批量入场动画
+   （由页面根节点 low-perf 类触发，press 按压反馈保留）
+════════════════════════════════════════════════════════ */
+.low-perf .page-reveal,
+.low-perf .empty-in,
+.low-perf .detail-in,
+.low-perf .place-item,
+.low-perf .competition-card,
+.low-perf .alert-toast,
+.low-perf .hour-col,
+.low-perf .score-seg-on,
+.low-perf .star-on,
+.low-perf .history-bar,
+.low-perf .curve-in-0,
+.low-perf .curve-in-1,
+.low-perf .wave-bar-in,
+.low-perf .sea-water-surface,
+.low-perf .skeleton-card,
+.low-perf .sk-circle {
+  animation: none !important;
+}
+.low-perf .tf-chip-today,
+.low-perf .locate-active-badge,
+.low-perf .empty-icon {
+  animation: none !important;
+}
+.low-perf .tf-chip,
+.low-perf .save-btn,
+.low-perf .avatar-btn,
+.low-perf .avatar {
+  transition: none !important;
+}
+.low-perf .pull-wave-layer,
+.low-perf .pull-drop {
+  animation: none !important;
+}
+
+/* 按压反馈回弹：transition 必须挂在基础类上，hover 类移除后仍能过渡 */
+.metric-cell,
+.hero-head,
+.warn-bar,
+.retry-btn,
+.error-action,
+.menu-item,
+.competition-card,
+.tf-chip,
+.fab,
+.day-item,
+.place-item,
+.src-help {
+  transition: transform var(--dur-press) var(--ease-enter), opacity var(--dur-press) var(--ease-enter);
+}

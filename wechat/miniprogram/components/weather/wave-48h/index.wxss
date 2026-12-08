@@ -60,6 +60,16 @@
   min-height: 4rpx;
   transition: height 0.4s ease;
 }
+
+/* 首次渲染：浪柱从底部依次生长 */
+.wave-bar-in {
+  transform-origin: bottom center;
+  animation: wave-bar-grow 0.5s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes wave-bar-grow {
+  from { transform: scaleY(0.08); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
 .wave-bar-wind  { background: #1a7f5a; opacity: 0.85; }
 .wave-bar-swell { background: #4a90d9; opacity: 0.65; }
 
@@ -76,3 +86,8 @@
 
 .wave-footer-note { margin-top: 2rpx; }
 .wave-note-text { font-size: 18rpx; color: #ccc; }
+
+/* 低端机：关闭浪柱逐个生长动画 */
+.low-perf .wave-bar-in {
+  animation: none !important;
+}

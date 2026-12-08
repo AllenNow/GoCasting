@@ -1,0 +1,44 @@
+:host {
+  display: inline-block;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.num-roll {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1;
+}
+
+/* 单个数字列：只露出一位数字，内部数字条位移切换 */
+.nr-col {
+  display: inline-block;
+  height: 1em;
+  overflow: hidden;
+}
+
+.nr-strip {
+  display: block;
+  transition-property: transform;
+  transition-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.nr-num {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+}
+
+.nr-char {
+  display: inline-block;
+  height: 1em;
+  line-height: 1;
+}
+
+/* 低端机降级：纯文本输出 */
+.nr-plain {
+  display: inline-block;
+  font: inherit;
+  color: inherit;
+}

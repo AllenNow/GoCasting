@@ -2,7 +2,6 @@
   "navigationBarTitleText": "今日",
   "navigationBarBackgroundColor": "#1a7f5a",
   "navigationBarTextStyle": "white",
-  "enablePullDownRefresh": true,
   "usingComponents": {
     "weather-hero": "/components/weather/weather-hero/index",
     "sun-card": "/components/weather/sun-card/index",

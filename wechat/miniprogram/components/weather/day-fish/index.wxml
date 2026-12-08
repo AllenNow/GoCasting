@@ -22,6 +22,7 @@
           <text
             wx:if="{{ !isPast }}"
             class="window-cal"
+            hover-class="press"
             catchtap="onAddWindow"
             data-idx="{{ index }}"
           >＋日历</text>

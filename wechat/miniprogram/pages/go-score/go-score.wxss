@@ -16,9 +16,9 @@
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 4rpx;
   margin-bottom: 12rpx;
 }
+.big-score-wrap .big-score-max { margin-left: 4rpx; }
 .big-score {
   font-size: 120rpx;
   font-weight: 800;
@@ -227,3 +227,42 @@
   min-height: 10rpx;
 }
 .history-date { font-size: 16rpx; color: #aaa; }
+
+/* 分数分段仪表 */
+.score-meter {
+  display: flex;
+  justify-content: center;
+  margin-top: 12rpx;
+}
+.score-seg { margin-right: 6rpx; }
+.score-seg:last-child { margin-right: 0; }
+.score-seg {
+  width: 28rpx;
+  height: 8rpx;
+  border-radius: 4rpx;
+  background: rgba(255, 255, 255, 0.25);
+}
+.score-seg-on {
+  animation: score-seg-in 0.3s ease-out backwards;
+}
+@keyframes score-seg-in {
+  from { transform: scaleX(0.2); opacity: 0.2; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+
+/* 因子星星逐颗弹出 */
+.star-on { animation: star-pop 0.3s ease-out backwards; }
+@keyframes star-pop {
+  from { transform: scale(0); }
+  to   { transform: scale(1); }
+}
+
+/* 历史评分柱从底部生长 */
+.history-bar {
+  transform-origin: bottom center;
+  animation: history-bar-grow 0.45s cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+@keyframes history-bar-grow {
+  from { transform: scaleY(0.08); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 1; }
+}

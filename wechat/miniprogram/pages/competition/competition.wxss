@@ -79,7 +79,11 @@
   gap: 16rpx;
 }
 
-.empty-icon { font-size: 80rpx; }
+.empty-icon { font-size: 80rpx; display: inline-block; animation: empty-icon-float 4s ease-in-out infinite; }
+@keyframes empty-icon-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8rpx); }
+}
 
 .empty-text {
   font-size: 32rpx;
@@ -104,6 +108,12 @@
   padding: 28rpx;
   margin-bottom: 16rpx;
   box-shadow: 0 2rpx 12rpx rgba(0,0,0,0.05);
+  animation: competition-card-in 0.28s ease-out backwards;
+}
+
+@keyframes competition-card-in {
+  from { opacity: 0; transform: translateY(12rpx); }
+  to   { opacity: 1; transform: none; }
 }
 
 .card-header {

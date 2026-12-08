@@ -1,5 +1,15 @@
 <!-- pages/weather-detail/weather-detail.wxml — 天气详情 -->
-<view class="page-bg">
+<import src="../../templates/pull-refresh.wxml" />
+<view
+  class="page-bg {{ lowPerf ? 'low-perf' : '' }}"
+  bindtouchstart="onPullTouchStart"
+  bindtouchmove="onPullTouchMove"
+  bindtouchend="onPullTouchEnd"
+  bindtouchcancel="onPullTouchEnd"
+>
+
+  <!-- 自定义下拉刷新指示器：浪花 + 水滴 -->
+  <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
 
   <!-- 加载状态 -->
   <view wx:if="{{ loading && !current }}" class="loading-full">
@@ -7,24 +17,27 @@
     <text class="loading-text">正在汇总天气数据…</text>
   </view>
 
-  <block wx:else>
+  <view wx:else class="page-reveal">
 
-    <view wx:if="{{ errorMsg }}" class="error-bar">
+    <view wx:if="{{ errorMsg || errorClosing }}" class="error-bar {{ errorClosing ? 'error-bar-out' : '' }}">
       <text class="error-icon">⚠️</text>
       <text class="error-text">{{ errorMsg }}</text>
     </view>
 
     <!-- ═══════════ 实况 ═══════════ -->
     <view class="hero">
+      <!-- 全屏天气动画（与首页实况卡一致） -->
+      <canvas type="2d" id="heroSkyCanvas" class="hero-sky-canvas"></canvas>
+
       <view class="hero-top">
-        <view class="hero-place" bindtap="switchCity">
+        <view class="hero-place" hover-class="press" bindtap="switchCity">
           <text class="hero-place-icon">📍</text>
           <text class="hero-place-name">{{ city }}</text>
           <text class="hero-place-switch">切换</text>
         </view>
         <view class="hero-actions">
           <text class="hero-age">更新 {{ weatherAgeText }}</text>
-          <view class="hero-refresh" bindtap="refresh">
+          <view class="hero-refresh" hover-class="press" bindtap="refresh">
             <view class="icon-refresh hero-refresh-icon {{ refreshing ? 'is-spinning' : '' }}"></view>
           </view>
         </view>
@@ -32,7 +45,7 @@
 
       <view class="hero-main">
         <view class="hero-temp-row">
-          <text class="hero-temp">{{ current && current.temp != null ? current.temp : '--' }}</text>
+          <view class="hero-temp"><num-roll value="{{ current ? current.temp : null }}" duration="520" /></view>
           <text class="hero-deg">°C</text>
         </view>
         <view class="hero-desc-wrap">
@@ -85,7 +98,7 @@
     </view>
 
     <!-- ═══════════ 未来 24 小时 ═══════════ -->
-    <view class="section-card">
+    <view class="section-card detail-in ds-2">
       <view class="section-header">
         <text class="section-title">未来 24 小时</text>
         <text class="section-sub">{{ astro ? '日出 ' + astro.sunrise + ' · 日落 ' + astro.sunset : hourly.length + ' 个整点' }}</text>
@@ -94,10 +107,10 @@
           show-scrollbar="{{ false }}" bindscroll="onHourScroll">
         <view class="hour-track" style="width: {{ hourCurve.width }}rpx;">
           <view class="hour-chart" style="height: {{ hourCurve.height }}rpx;">
-            <image class="hour-chart-img" src="{{ hourCurve.src }}" mode="scaleToFill"
+            <image class="hour-chart-img curve-in-{{ hourAnimKey }}" src="{{ hourCurve.src }}" mode="scaleToFill"
                 style="width: {{ hourCurve.width }}rpx; height: {{ hourCurve.height }}rpx;" />
             <view wx:for="{{ hourCurve.items }}" wx:key="key" class="hour-col {{ item.isNow ? 'hour-col-now' : '' }}"
-                style="left: {{ item.colX }}rpx; width: {{ hourCurve.cellW }}rpx;">
+                style="left: {{ item.colX }}rpx; width: {{ hourCurve.cellW }}rpx; animation-delay: {{ index * 22 }}ms;">
               <text wx:if="{{ index !== hourTipIndex && item.temp != null }}" class="hour-temp"
                   style="top: {{ item.y - 34 }}rpx;">{{ item.temp }}°</text>
               <text class="hour-icon">{{ item.icon }}</text>
@@ -116,12 +129,12 @@
     </view>
 
     <!-- ═══════════ 未来 7 天 ═══════════ -->
-    <view class="section-card">
+    <view class="section-card detail-in ds-3">
       <view class="section-header">
         <text class="section-title">{{ dailyTitle }}</text>
         <text class="section-sub">{{ dailySub }}</text>
       </view>
-      <view wx:for="{{ daily }}" wx:key="date" class="day-item {{ expandedDay === index ? 'day-item-open' : '' }}" bindtap="toggleDay" data-idx="{{ index }}">
+      <view wx:for="{{ daily }}" wx:key="dateStr" class="day-item {{ expandedDay === index ? 'day-item-open' : '' }}" hover-class="press-dim" bindtap="toggleDay" data-idx="{{ index }}">
         <view class="day-main">
           <view class="day-date">
             <text class="day-name">{{ item.date }}</text>
@@ -154,7 +167,8 @@
           <text class="day-badge">🌬 {{ item.windText || '--' }}</text>
         </view>
 
-        <view wx:if="{{ expandedDay === index }}" class="day-detail">
+        <view class="day-detail-collapse {{ expandedDay === index ? 'day-detail-collapse-open' : '' }}">
+          <view class="day-detail">
           <view class="dd-cell"><text class="dd-label">日出</text><text class="dd-val">{{ item.sunrise || '--' }}</text></view>
           <view class="dd-cell"><text class="dd-label">日落</text><text class="dd-val">{{ item.sunset || '--' }}</text></view>
           <view class="dd-cell"><text class="dd-label">月升</text><text class="dd-val">{{ item.moonrise || '--' }}</text></view>
@@ -166,13 +180,14 @@
           <view class="dd-cell"><text class="dd-label">风速</text><text class="dd-val">{{ item.windSpeedDay != null ? item.windSpeedDay + ' km/h' : '--' }}</text></view>
           <view class="dd-cell"><text class="dd-label">月相</text><text class="dd-val">{{ item.moonPhase || '--' }}</text></view>
           <view class="dd-cell"><text class="dd-label">紫外线</text><text class="dd-val">{{ item.uvIndex != null ? item.uvIndex + (item.uvLabel ? ' · ' + item.uvLabel : '') : '--' }}</text></view>
+          </view>
         </view>
       </view>
-      <text wx:if="{{ !daily.length }}" class="empty-line">7 天预报暂不可用</text>
+      <text wx:if="{{ !daily.length }}" class="empty-line empty-in">7 天预报暂不可用</text>
     </view>
 
     <!-- ═══════════ 天文与生活 ═══════════ -->
-    <view class="section-card" wx:if="{{ astro || moonInfo || fishing }}">
+    <view class="section-card detail-in ds-4" wx:if="{{ astro || moonInfo || fishing }}">
       <view class="section-header">
         <text class="section-title">天文与生活</text>
         <text class="section-sub">{{ astro && astro.dayLength !== '--' ? '日照 ' + astro.dayLength : '' }}</text>
@@ -249,7 +264,7 @@
       <text wx:if="{{ !warnings.length && !extraFailed }}" class="empty-line">当前无生效中的天气预警</text>
       <view wx:if="{{ extraFailed }}" class="extra-retry-row">
         <text class="extra-retry-text">天文/指数/预警有部分未获取</text>
-        <text class="extra-retry-btn" bindtap="retryExtra">重新获取</text>
+        <text class="extra-retry-btn" hover-class="press" bindtap="retryExtra">重新获取</text>
       </view>
     </view>
 
@@ -259,5 +274,5 @@
       <text class="data-note-time">实况 {{ weatherAgeText }}</text>
     </view>
 
-  </block>
+  </view>
 </view>

@@ -1,11 +1,15 @@
 // 顶部实况卡：地点 / 潮汐状态 / 四格数据 / 今日洞察
 // 数据全部由页面传入，交互仅向上抛出事件
+
+const SkyScene = require('../../../utils/skyScene');
+
 Component({
   properties: {
     activePlace: { type: Object, value: null },
     city: { type: String, value: '' },
     isLocating: { type: Boolean, value: false },
     weather: { type: Object, value: null },
+    nearbyTip: { type: Object, value: null },
     currentData: { type: Object, value: null },
     seaLevelDatum: { type: String, value: 'msl' },
     fishScore: { type: null, value: null },
@@ -18,6 +22,7 @@ Component({
     todayBestWindows: { type: Array, value: [] },
     todayGrade: { type: Object, value: null },
     moonInfo: { type: Object, value: null },
+    moonTimes: { type: Object, value: null },
     tideTypeInfo: { type: Object, value: null },
     tideRange: { type: null, value: null },
     pressureNow: { type: null, value: null },
@@ -25,9 +30,97 @@ Component({
     gangHaiScore: { type: Number, value: 0 },
     tideConfidence: { type: Object, value: null },
     tideMeta: { type: Object, value: null },
+    daylight: { type: Object, value: null },
+  },
+
+  data: {
+    skyDebug: false,
+    skyDebugLabel: '动画:自动',
+  },
+
+  observers: {
+    'weather, daylight, moonTimes'() {
+      if (!this._scene) return;
+      // 天气、日出日落或月出月落变化时，需要同步重算昼夜与月亮状态
+      this._scene.refreshIfChanged();
+      this._updateDebugLabel();
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      if (this._skyIO) { this._skyIO.disconnect(); this._skyIO = null; }
+      if (this._scene) this._scene.destroy();
+    },
+  },
+
+  pageLifetimes: {
+    hide() { if (this._scene) this._scene.pause(); },
+    show() { if (this._scene) this._scene.resume(); },
+  },
+
+  ready() {
+    // 全屏天气动画（雨 / 雷雨 / 雪 / 云雾 / 晴昼 / 晴夜）
+    this._scene = new SkyScene(this, {
+      selector: '#heroSkyCanvas',
+      getDesc: () => (this.data.weather && this.data.weather.desc) || '',
+      getSun: () => {
+        const dl = this.data.daylight || {};
+        return { rise: dl.sunrise, set: dl.sunset };
+      },
+      getMoon: () => {
+        const mt = this.data.moonTimes || {};
+        return { rise: mt.rise, set: mt.set };
+      },
+      onChange: () => this._updateDebugLabel(),
+    });
+    // 仅在开发版 / 体验版显示调试开关
+    try {
+      const info = wx.getAccountInfoSync();
+      const env = info && info.miniProgram ? info.miniProgram.envVersion : 'develop';
+      if (env !== 'release') {
+        this.setData({ skyDebug: true });
+        this._updateDebugLabel();
+      }
+    } catch (e) { /* 忽略 */ }
+    this._scene.init();
+    // 实况卡滚出视口后暂停 Canvas，减少后台绘制
+    try {
+      this._skyIO = this.createIntersectionObserver({ thresholds: [0] });
+      this._skyIO.relativeToViewport().observe('.hero-card', (res) => {
+        if (this._scene) this._scene.setVisible(res.intersectionRatio > 0);
+      });
+    } catch (e) { /* 低版本基础库忽略 */ }
   },
 
   methods: {
+    // 调试开关文案：动画模式 + 当前昼夜状态
+    _updateDebugLabel() {
+      if (!this._scene || !this.data.skyDebug) return;
+      this.setData({ skyDebugLabel: this._scene.label() });
+    },
+
+    // 调试：点击循环切换 自动 → 雨 → 雷雨 → 雪 → 云雾 → 晴
+    onCycleSky() {
+      if (!this._scene) return;
+      this._scene.cycleMode();
+      this._updateDebugLabel();
+      wx.showToast({ title: this._scene.label(), icon: 'none', duration: 900 });
+    },
+
+    // 调试：长按强制夜/昼（自动 → 强制夜 → 强制昼 → 自动）
+    onToggleSkyNight() {
+      if (!this._scene) return;
+      this._scene.toggleNight();
+      this._updateDebugLabel();
+      const f = this._scene.forceNight;
+      wx.showToast({
+        title: f === true ? '强制夜间' : f === false ? '强制白天' : '跟随时间',
+        icon: 'none',
+        duration: 900,
+      });
+    },
+
     onOpenPlace() { this.triggerEvent('openplace'); },
     onRefreshFast() { this.triggerEvent('refreshfast'); },
     onOpenDetail() { this.triggerEvent('opendetail'); },

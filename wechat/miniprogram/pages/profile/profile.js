@@ -1,9 +1,11 @@
 // pages/profile/profile.js — 个人中心 (ES5 兼容版)
 var app = getApp();
 var goScoreService = require('../../utils/goScoreService');
+var perf = require('../../utils/perf');
 
 Page({
   data: {
+    lowPerf: perf.isLowPerf(),
     userInfo: null,
     role: 'viewer', // 'super_admin' | 'competition_admin' | 'viewer'
     permissions: {},

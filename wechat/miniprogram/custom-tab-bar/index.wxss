@@ -1,4 +1,11 @@
 /* custom-tab-bar/index.wxss */
+/* 组件默认样式隔离，这里单独声明按压反馈 */
+.press {
+  opacity: 0.78;
+  transform: scale(0.97);
+  transition: transform 90ms ease, opacity 90ms ease;
+}
+
 .tab-bar {
   position: fixed;
   bottom: 0;
@@ -28,6 +35,28 @@
   justify-content: center;
   gap: 4rpx;
   padding-top: 10rpx;
+  position: relative;
+  z-index: 1;
+}
+
+/* 选中指示条：随 tab 切换平滑滑动 */
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  width: 25%;
+  height: 4rpx;
+  z-index: 0;
+  pointer-events: none;
+  transition: left 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.tab-indicator::after {
+  content: '';
+  display: block;
+  width: 48rpx;
+  height: 4rpx;
+  margin: 0 auto;
+  border-radius: 0 0 4rpx 4rpx;
+  background: #1a7f5a;
 }
 
 .tab-icon {
@@ -35,20 +64,45 @@
   line-height: 1;
   filter: grayscale(100%);
   opacity: 0.5;
+  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
 }
 
 .tab-bar-item--active .tab-icon {
   filter: none;
   opacity: 1;
+  transform: translateY(-2rpx) scale(1.12);
+  animation: tab-icon-pop 0.3s ease-out;
+}
+
+@keyframes tab-icon-pop {
+  0%   { transform: translateY(0) scale(0.9); }
+  60%  { transform: translateY(-3rpx) scale(1.16); }
+  100% { transform: translateY(-2rpx) scale(1.12); }
 }
 
 .tab-label {
   font-size: 20rpx;
   color: #999999;
   line-height: 1;
+  transition: color 0.2s ease;
 }
 
 .tab-bar-item--active .tab-label {
   color: #1a7f5a;
   font-weight: 600;
+}
+
+/* 低端机降级：关闭指示条滑动与图标弹跳 */
+.tab-bar.low-perf .tab-icon,
+.tab-bar.low-perf .tab-label,
+.tab-bar.low-perf .tab-indicator {
+  transition: none;
+}
+.tab-bar.low-perf .tab-bar-item--active .tab-icon {
+  animation: none;
+}
+
+/* 按压回弹过渡 */
+.tab-bar-item {
+  transition: transform 100ms ease, opacity 100ms ease;
 }

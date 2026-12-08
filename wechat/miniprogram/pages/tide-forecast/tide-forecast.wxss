@@ -248,7 +248,7 @@
 }
 
 .tf-dot-wind { background: #1a7f5a; }
-.tf-dot-swell { background: #7fc3aa; }
+.tf-dot-swell { background: #4a90d9; }
 
 .tf-legend-sst { color: #b3b9b5; }
 
@@ -258,4 +258,150 @@
   line-height: 1.6;
   color: #a7aeaa;
   text-align: center;
+}
+
+/* 日期卡片交互过渡 */
+.tf-chip {
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+              box-shadow 0.2s ease, transform 0.2s ease;
+}
+.tf-chip-active {
+  transform: scale(1.02);
+}
+
+/* 今天（未选中）：低频呼吸光晕，提示当前日期 */
+.tf-chip-today {
+  animation: tf-chip-breathe 3.4s ease-in-out infinite;
+}
+@keyframes tf-chip-breathe {
+  0%, 100% { box-shadow: 0 2rpx 12rpx rgba(26, 127, 90, 0.16); }
+  50%      { box-shadow: 0 4rpx 20rpx rgba(26, 127, 90, 0.34); }
+}
+
+/* ═══════════ 地点标识 ═══════════ */
+.tf-place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28rpx 12rpx;
+}
+.tf-place-name {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+.tf-place-switch {
+  font-size: 24rpx;
+  color: var(--color-primary);
+}
+
+/* ═══════════ 高低潮时刻表 ═══════════ */
+.tf-tide-events {
+  display: flex;
+  flex-wrap: wrap;
+  padding-top: 12rpx;
+}
+.tf-event {
+  display: flex;
+  align-items: baseline;
+  margin: 8rpx 12rpx 0 0;
+  padding: 8rpx 16rpx;
+  border-radius: 12rpx;
+  background: #f2f7f5;
+}
+.tf-event.is-high { background: #e9f5ef; }
+.tf-event.is-low  { background: #eef3f8; }
+.tf-event-icon {
+  font-size: 18rpx;
+  margin-right: 6rpx;
+}
+.tf-event.is-high .tf-event-icon { color: var(--color-primary); }
+.tf-event.is-low  .tf-event-icon { color: #4a90d9; }
+.tf-event-time {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-right: 8rpx;
+}
+.tf-event-level {
+  font-size: 22rpx;
+  color: #5c6b66;
+}
+
+/* ═══════════ 错误重试 / 曲线提示 ═══════════ */
+.error-retry {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+.chart-hint {
+  font-size: 20rpx;
+  color: #8a9a93;
+  margin-left: 10rpx;
+}
+
+/* ═══════════ 图表可读性提升 ═══════════ */
+.chart-extreme-icon,
+.chart-extreme-time { font-size: 22rpx; }
+.chart-extreme-val { font-size: 22rpx; color: #666; }
+.yaxis-label,
+.xaxis-label { font-size: 22rpx; color: #666; }
+
+/* ═══════════ 加载骨架屏 ═══════════ */
+.tf-skeleton { padding: 24rpx; }
+.tf-skeleton .skeleton-card {
+  width: 100%;
+  border-radius: 20rpx;
+}
+
+/* ═══════════ 浪况柱 0 基线 ═══════════ */
+.wave-bar-group {
+  border-bottom: 2rpx solid rgba(26, 127, 90, 0.15);
+  padding-bottom: 2rpx;
+}
+
+/* ═══════════ 逐小时浪况「现在」竖线 ═══════════ */
+.wave-scroll-inner { position: relative; }
+.wave-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2rpx;
+  margin-left: -1rpx;
+  background: rgba(232, 85, 85, 0.6);
+  z-index: 3;
+  pointer-events: none;
+}
+.wave-now::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2rpx;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(232, 85, 85, 0.75) 0,
+    rgba(232, 85, 85, 0.75) 6rpx,
+    transparent 6rpx,
+    transparent 12rpx
+  );
+}
+.wave-now-dot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 10rpx;
+  height: 10rpx;
+  margin-left: -5rpx;
+  border-radius: 50%;
+  background: #e85555;
+}
+.wave-now-hint {
+  font-size: 20rpx;
+  color: #e85555;
+  margin-left: auto;
+  margin-right: 12rpx;
 }

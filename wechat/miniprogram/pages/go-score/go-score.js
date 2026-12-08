@@ -1,5 +1,7 @@
 // pages/go-score/go-score.js — 出钓指数详情（统一数据服务）
 const service = require('../../utils/goScoreService');
+const perf = require('../../utils/perf');
+const pullRefresh = require('../../utils/pullRefresh');
 
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -10,6 +12,7 @@ function fmtTime(ts) {
 
 Page({
   data: {
+    lowPerf: perf.isLowPerf(),
     loading: true,
     today: '',
     currentScore: 0,
@@ -23,6 +26,11 @@ Page({
     updatedAtText: '',
     sourceText: '',
     history: [],
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
   },
 
   onLoad() {
@@ -42,8 +50,14 @@ Page({
   },
 
   onPullDownRefresh() {
-    this.loadScore(true).finally(() => wx.stopPullDownRefresh());
+    return this.loadScore(true);
   },
+
+  // 自定义下拉刷新（原生指示器已在 json 中关闭）
+  onPageScroll(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart(e) { pullRefresh.onTouchStart(this, e); },
+  onPullTouchMove(e) { pullRefresh.onTouchMove(this, e); },
+  onPullTouchEnd() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
 
   async loadScore(force) {
     const firstLoad = this.data.loading;

@@ -2,7 +2,10 @@
 const apiCache = require('../../utils/apiCache');
 const fishScore = require('../../utils/fishScore');
 const tideUtils = require('../../utils/tideUtils');
-const { buildCurveSvg } = require('../../utils/tideChart');
+const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
+const savedPlaces = require('../../utils/savedPlaces');
+const pullRefresh = require('../../utils/pullRefresh');
+const perf = require('../../utils/perf');
 
 // 定位不可用时的兜底地点（与潮汐首页保持一致）
 const DEFAULT_PLACE = { name: '厦门市', lat: 24.4798, lon: 118.0894 };
@@ -155,6 +158,12 @@ function buildWeekBestDays(allDays, atmosByDay) {
 
 Page({
   data: {
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
+    lowPerf: perf.isLowPerf(),
     loading: true,
     errorMsg: '',
     days: [],
@@ -167,10 +176,14 @@ Page({
     summary: null,
     dayChartPoints: [],
     dayCurveSrc: '',
+    curveAnimKey: 0,
     dayExtremePoints: [],
     dayChartAxisMin: 0,
     dayChartAxisMax: 6,
     dayCurrentPointX: -1,
+    seaLevelY: null,
+    seaWaveAmp: 12,
+    seaWaveDur: 3,
     tideSource: '',
     bestWindows: [],
     heatmap: [],
@@ -180,10 +193,12 @@ Page({
     probePointY: 0,
     probeTooltip: null,
     refreshedAt: '',
+    placeLabel: DEFAULT_PLACE.name,
   },
 
   onLoad() {
     this._geo = this._resolveGeo();
+    this.setData({ placeLabel: this._placeLabel(this._geo) });
     this._atmos = {};
     this.load(false);
   },
@@ -192,12 +207,17 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().init();
     }
+    // 开启「转发给好友 / 分享到朋友圈」菜单
+    wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this._chartRect = null;
     // 首页切换了地点：同步重新加载
     const geo = this._resolveGeo();
     if (this._geo && (geo.lat !== this._geo.lat || geo.lon !== this._geo.lon)) {
       this._geo = geo;
-      this.setData({ days: [], selectedIdx: 0, day: null, summary: null, dayChartPoints: [] });
+      this.setData({
+        placeLabel: this._placeLabel(geo),
+        days: [], selectedIdx: 0, day: null, summary: null, dayChartPoints: [],
+      });
       this.load(true);
       return;
     }
@@ -210,13 +230,67 @@ Page({
       apiCache.remove(apiCache.geoKey('weather', lat, lon));
       apiCache.remove(apiCache.geoKey('atmos', lat, lon));
     }
-    this.load(true).finally(() => wx.stopPullDownRefresh());
+    return this.load(true);
+  },
+
+  // 自定义下拉刷新（原生指示器已在 json 中关闭）
+  onPageScroll(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart(e) {
+    pullRefresh.onTouchStart(this, e);
+    const t = e.touches && e.touches[0];
+    this._swipeStart = t ? { x: t.clientX, y: t.clientY } : null;
+    this._swipeFired = false;
+    // 日期条与曲线区自身有横向交互，不参与左右滑动切日
+    const ds = (e.target && e.target.dataset) || {};
+    this._swipeBlocked = ds.idx !== undefined || !!ds.noSwipe;
+  },
+  onPullTouchMove(e) {
+    pullRefresh.onTouchMove(this, e);
+    if (!this._swipeStart || this._swipeFired || this._swipeBlocked) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    const dx = t.clientX - this._swipeStart.x;
+    const dy = t.clientY - this._swipeStart.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    this._swipeFired = true;
+    if (dx < 0) this.nextDay(); else this.prevDay();
+  },
+  onPullTouchEnd() {
+    pullRefresh.onTouchEnd(this, this.onPullDownRefresh);
+    this._swipeStart = null;
+    this._swipeFired = false;
+    this._swipeBlocked = false;
   },
 
   _resolveGeo() {
     const g = wx.getStorageSync('lastGeo');
     if (g && g.lat != null && g.lon != null) return { lat: g.lat, lon: g.lon };
     return { lat: DEFAULT_PLACE.lat, lon: DEFAULT_PLACE.lon };
+  },
+
+  // 当前地点名称：优先匹配收藏地点，其次判断是否默认兜底地点
+  _placeLabel(geo) {
+    if (!geo) return DEFAULT_PLACE.name;
+    try {
+      const hit = savedPlaces.getAll().find(p =>
+        p && p.lat != null && p.lon != null &&
+        Math.abs(p.lat - geo.lat) < 0.01 && Math.abs(p.lon - geo.lon) < 0.01);
+      if (hit && hit.name) return hit.name;
+    } catch (e) { /* 忽略 */ }
+    if (Math.abs(geo.lat - DEFAULT_PLACE.lat) < 0.02 && Math.abs(geo.lon - DEFAULT_PLACE.lon) < 0.02) {
+      return `${DEFAULT_PLACE.name}（默认）`;
+    }
+    return '当前地点';
+  },
+
+  // 跳转今日页切换地点
+  goToLocation() {
+    wx.switchTab({ url: '/pages/weather/weather' });
+  },
+
+  onRetry() {
+    this.setData({ errorMsg: '' });
+    this.load(true);
   },
 
   async load(force) {
@@ -303,6 +377,8 @@ Page({
           wDesc: w ? w.desc : '',
           wHigh: w && w.tempHigh != null ? w.tempHigh : null,
           wLow:  w && w.tempLow  != null ? w.tempLow  : null,
+          isToday: d.date === todayStr,
+          isPast: d.date < todayStr,
         });
       });
 
@@ -314,6 +390,7 @@ Page({
         weekBestDays: buildWeekBestDays(days.filter(d => d.date >= todayStr), this._atmos),
         weatherByDate: byDate,
         refreshedAt: this._nowText(),
+        errorMsg: '',
       });
 
       // 默认选中今天（历史日期仅在用户主动切换时展示）
@@ -386,6 +463,11 @@ Page({
     const tideChart = day.tideChart || [];
     const extremes  = day.extremes  || [];
     const hourly    = day.hourly    || [];
+    // 浪况柱按当日最大值归一，避免小浪时柱体全挤在底部
+    const waveVals = hourly
+      .map(h => Math.max(h.waveHeight || 0, h.swellHeight || 0))
+      .filter(v => v > 0);
+    const waveBarMax = waveVals.length ? Math.max(1, Math.ceil(Math.max(...waveVals))) : 1;
 
     const { points, axisMin, axisMax } = buildChartPoints(tideChart);
     const hasTide = points.length > 0;
@@ -406,9 +488,18 @@ Page({
 
     // 今天才显示"现在"游标
     const nowHour = new Date().getHours();
+    // 逐小时浪况图的"现在"竖线位置（仅今天）
+    const nowWaveLeft = (day.isToday && hourly.length)
+      ? parseFloat((((Math.min(nowHour, hourly.length - 1) + 0.5) / hourly.length) * 100).toFixed(2))
+      : -1;
     const dayCurrentPointX = day.isToday
       ? parseFloat((CHART_X_PAD + (Math.min(nowHour, 23) / 23) * (100 - CHART_X_PAD * 2)).toFixed(1))
       : -1;
+    // 海面波浪：仅今天显示，振幅/周期随当前浪高变化
+    const todayHourly = day.hourly || [];
+    const nowWave = todayHourly[Math.min(nowHour, 23)];
+    const seaWave = seaWaveSpec(nowWave ? nowWave.waveHeight : (day.waveHeightMax || null));
+    const seaLevelY = hasTide && dayCurrentPointX >= 0 ? yAtX(points, dayCurrentPointX) : null;
 
     // 天气 / 日月 / 海况概览
     const w = this.data.weatherByDate[day.date] || null;
@@ -421,7 +512,7 @@ Page({
     const summary = {
       dateTitle: day.isToday ? `今天 · ${day.weekLabel}` : `${day.dateLabel} ${day.weekLabel}`,
       fullDate: day.date,
-      weatherIcon: w ? w.icon : '🌤️',
+      weatherIcon: w ? (w.icon || '') : '',
       weatherDesc: w ? (w.desc || '—') : '暂无预报',
       hasWeather: !!w,
       tempText: w && w.tempHigh != null && w.tempLow != null
@@ -442,6 +533,12 @@ Page({
       tideType: day.tideTypeLabel || '—',
       tideTypeClass: day.tideTypeLabel === '大潮' ? 'big' : day.tideTypeLabel === '小潮' ? 'small' : 'mid',
       tideSource: day.tideSource || 'model',
+      // 高低潮时刻表：直接满足「几点涨/落潮」的查询需求
+      tideEvents: (extremes || []).map(e => ({
+        type: e.type,
+        timeStr: e.timeStr,
+        level: e.level,
+      })),
     };
 
     // 鱼口评分
@@ -456,14 +553,20 @@ Page({
       dayHasTide: hasTide,
       dayChartPoints: points,
       dayCurveSrc,
+      curveAnimKey: dayCurveSrc !== this.data.dayCurveSrc ? (this.data.curveAnimKey === 0 ? 1 : 0) : this.data.curveAnimKey,
       dayExtremePoints: extremePoints,
       dayChartAxisMin: axisMin,
       dayChartAxisMax: axisMax,
       dayCurrentPointX,
+      seaLevelY,
+      seaWaveAmp: seaWave.amp,
+      seaWaveDur: seaWave.dur,
       tideSource: day.tideSource || 'model',
       bestWindows: bestWindows || [],
       heatmap: heatmap || [],
       dayGrade: dayGrade || null,
+      waveBarMax,
+      nowWaveLeft,
       probeVisible: false,
       probeTooltip: null,
     });
@@ -472,6 +575,11 @@ Page({
 
   // ── 图表探针（按压滑动查看任意时刻潮高）──────────────────
   onChartTouchStart(e) {
+    // 记录探针开始前的海面高度，松手后复位
+    this._probeBaseY = this.data.seaLevelY;
+    this._chartDragging = false;
+    const t = (e.touches && e.touches[0]) || null;
+    this._chartStart = t ? { x: t.clientX, y: t.clientY } : null;
     if (this._chartRect) {
       this._updateProbe(e);
       return;
@@ -488,10 +596,29 @@ Page({
 
   onChartTouchMove(e) {
     if (!this._chartRect) return;
+    const t = (e.touches && e.touches[0]) || null;
+    if (!t || !this._chartStart) return;
+    const dx = Math.abs(t.clientX - this._chartStart.x);
+    const dy = Math.abs(t.clientY - this._chartStart.y);
+    // 纵向滑动优先交给页面滚动，横向位移明确后才接管探针
+    if (!this._chartDragging) {
+      if (dy > 8 && dy > dx) return;
+      if (dx < 6) return;
+      this._chartDragging = true;
+    }
     this._updateProbe(e);
   },
 
-  onChartTouchEnd() {},
+  onChartTouchEnd() {
+    this._chartDragging = false;
+    this._chartStart = null;
+    if (!this.data.probeVisible) return;
+    this.setData({
+      probeVisible: false,
+      probeTooltip: null,
+      seaLevelY: this._probeBaseY != null ? this._probeBaseY : this.data.seaLevelY,
+    });
+  },
 
   _updateProbe(e) {
     const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
@@ -516,6 +643,8 @@ Page({
       probeVisible: true,
       probeX: best.x,
       probePointY: best.y,
+      // 海水填充跟随拖动值
+      seaLevelY: best.y,
       probeTooltip: { timeStr: best.timeStr, level: best.level, tideState: state },
     });
   },
@@ -548,5 +677,22 @@ Page({
       success: () => wx.showToast({ title: '已加入手机日历', icon: 'none' }),
       fail: () => wx.showToast({ title: '添加失败，请检查日历权限', icon: 'none' }),
     });
+  },
+
+  onShareAppMessage() {
+    const { selectedDate, day } = this.data;
+    const tide = day && day.tideTypeLabel ? ` · ${day.tideTypeLabel}` : '';
+    return {
+      title: `${selectedDate || '未来 7 天'}潮汐与海况${tide}`,
+      path: '/pages/tide-forecast/tide-forecast',
+    };
+  },
+
+  onShareTimeline() {
+    const { selectedDate, day } = this.data;
+    const tide = day && day.tideTypeLabel ? ` · ${day.tideTypeLabel}` : '';
+    return {
+      title: `${selectedDate || '未来 7 天'}潮汐与海况${tide}`,
+    };
   },
 });

@@ -1,5 +1,15 @@
 <!-- pages/go-score/go-score.wxml -->
-<view class="page-container">
+<import src="../../templates/pull-refresh.wxml" />
+<view
+  class="page-container {{ lowPerf ? 'low-perf' : '' }}"
+  bindtouchstart="onPullTouchStart"
+  bindtouchmove="onPullTouchMove"
+  bindtouchend="onPullTouchEnd"
+  bindtouchcancel="onPullTouchEnd"
+>
+
+  <!-- 自定义下拉刷新指示器：浪花 + 水滴 -->
+  <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
 
   <!-- 顶部大分数卡片 -->
   <view class="score-hero">
@@ -10,8 +20,16 @@
     </view>
     <view wx:else class="hero-content">
       <view class="big-score-wrap">
-        <text class="big-score" style="color:{{ scoreColor }}">{{ currentScore }}</text>
+        <num-roll class="big-score" style="color:{{ scoreColor }};" value="{{ currentScore }}" duration="560" />
         <text class="big-score-max">/10</text>
+      </view>
+      <view class="score-meter">
+        <view
+          wx:for="{{ [1,2,3,4,5,6,7,8,9,10] }}"
+          wx:key="*this"
+          class="score-seg {{ currentScore >= item ? 'score-seg-on' : '' }}"
+          style="animation-delay: {{ index * 45 }}ms; background: {{ currentScore >= item ? scoreColor : '' }};"
+        ></view>
       </view>
       <text class="score-level" style="color:{{ scoreColor }}">{{ scoreLevel }}</text>
       <text wx:if="{{ updatedAtText }}" class="score-updated">更新于 {{ updatedAtText }} · {{ sourceText }}</text>
@@ -28,7 +46,7 @@
         <text class="factor-label">{{ item.label }}<text class="factor-weight"> {{ item.weight }}</text></text>
         <text class="factor-desc">{{ item.desc }}</text>
         <view class="stars-row">
-          <view wx:for="{{ [1,2,3] }}" wx:for-item="s" wx:key="s" class="star {{ s <= item.stars ? 'star-on' : 'star-off' }}"></view>
+          <view wx:for="{{ [1,2,3] }}" wx:for-item="s" wx:for-index="si" wx:key="s" class="star {{ s <= item.stars ? 'star-on' : 'star-off' }}" style="animation-delay: {{ index * 80 + si * 50 }}ms;"></view>
         </view>
       </view>
     </view>
@@ -41,7 +59,7 @@
       <view wx:for="{{ history }}" wx:key="date" class="history-col">
         <text class="history-score">{{ item.score }}</text>
         <view class="history-bar {{ item.score >= 8 ? 'bar-great' : item.score >= 6 ? 'bar-good' : item.score >= 4 ? 'bar-ok' : 'bar-bad' }}"
-          style="height:{{ 10 + item.score * 6 }}rpx;"></view>
+          style="height:{{ 10 + item.score * 6 }}rpx; animation-delay: {{ index * 50 }}ms;"></view>
         <text class="history-date">{{ item.label }}</text>
       </view>
     </view>

@@ -3,6 +3,9 @@
 // 数据优先读客户端缓存，缺失再调云函数；下拉或点刷新可强制更新
 
 const apiCache = require('../../utils/apiCache');
+const SkyScene = require('../../utils/skyScene');
+const pullRefresh = require('../../utils/pullRefresh');
+const perf = require('../../utils/perf');
 
 const DEFAULT_PLACE = { lat: 24.4798, lon: 118.0894, city: '厦门市' };
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -232,12 +235,20 @@ Page({
   data: {
     loading: true,
     refreshing: false,
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
+    lowPerf: perf.isLowPerf(),
     errorMsg: '',
+    errorClosing: false,
     city: '',
 
     current: null,        // 实况
     hourly: [],           // 未来 24 小时
     hourCurve: null,      // 温度曲线（SVG + 每列坐标）
+    hourAnimKey: 0,       // 24 小时曲线入场动画交替键
     hourTip: null,        // 跟随滚动的提示气泡
     hourTipIndex: 0,
     daily: [],            // 未来 7 天
@@ -267,8 +278,63 @@ Page({
     this.loadAll(false);
   },
 
+  onReady() {
+    // 实况卡天气动画：与首页共用同一套 Canvas 场景
+    this._skyScene = new SkyScene(this, {
+      selector: '#heroSkyCanvas',
+      getDesc: () => (this.data.current && this.data.current.desc) || '',
+      getSun: () => {
+        const a = this.data.astro || {};
+        return { rise: a.sunrise, set: a.sunset };
+      },
+      getMoon: () => {
+        const m = this.data.moonInfo || {};
+        return { rise: m.rise, set: m.set };
+      },
+    });
+    this._skyScene.init();
+    // 实况卡滚出视口后暂停 Canvas
+    try {
+      this._skyIO = wx.createIntersectionObserver(this, { thresholds: [0] });
+      this._skyIO.relativeToViewport().observe('.hero-card', (res) => {
+        this._skyScene.setVisible(res.intersectionRatio > 0);
+      });
+    } catch (e) { /* 低版本基础库忽略 */ }
+  },
+
+  onShow() {
+    if (this._skyScene) this._skyScene.resume();
+  },
+
+  onHide() {
+    if (this._skyScene) this._skyScene.pause();
+  },
+
+  onUnload() {
+    if (this._skyIO) { this._skyIO.disconnect(); this._skyIO = null; }
+    if (this._skyScene) this._skyScene.destroy();
+    clearTimeout(this._errTimer);
+    clearTimeout(this._scrollTimer);
+  },
+
+  // 自定义下拉刷新（原生指示器已在 json 中关闭）
+  onPageScroll(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart(e) { pullRefresh.onTouchStart(this, e); },
+  onPullTouchMove(e) { pullRefresh.onTouchMove(this, e); },
+  onPullTouchEnd() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
+
+  // 错误条退场：先播放收起动画再清空
+  _clearError() {
+    if (!this.data.errorMsg || this.data.errorClosing) return;
+    this.setData({ errorClosing: true });
+    clearTimeout(this._errTimer);
+    this._errTimer = setTimeout(() => {
+      if (this.data.errorClosing) this.setData({ errorMsg: '', errorClosing: false });
+    }, 220);
+  },
+
   onPullDownRefresh() {
-    this.loadAll(true).finally(() => wx.stopPullDownRefresh());
+    return this.loadAll(true).finally(() => wx.stopPullDownRefresh());
   },
 
   refresh() {
@@ -386,7 +452,8 @@ Page({
   // ══════════════════════════════════════════════════════════
   async loadAll(force) {
     const { lat, lon } = this._coords;
-    this.setData({ refreshing: !!force, errorMsg: '' });
+    this.setData({ refreshing: !!force, errorClosing: false });
+    this._clearError();
 
     const keys = {
       weather: apiCache.geoKey('weather', lat, lon),
@@ -517,11 +584,11 @@ Page({
 
       if (!weather && !atmos) {
         if (prevRaw) {
-          this.setData({ errorMsg: '刷新失败，当前显示上次数据' });
+          this.setData({ errorMsg: '刷新失败，当前显示上次数据', errorClosing: false });
         } else {
           this._raw = { weather, atmos, extra };
           this._render();
-          this.setData({ errorMsg: '天气数据加载失败，请下拉刷新重试' });
+          this.setData({ errorMsg: '天气数据加载失败，请下拉刷新重试', errorClosing: false });
         }
       } else {
         this._raw = { weather, atmos, extra };
@@ -531,7 +598,7 @@ Page({
       if (extraFailed) this.setData({ extraFailed: true });
     } catch (e) {
       console.warn('[weather-detail] 加载失败:', e && (e.errMsg || e.message));
-      if (!this.data.current) this.setData({ errorMsg: '天气数据加载失败，请下拉刷新重试' });
+      if (!this.data.current) this.setData({ errorMsg: '天气数据加载失败，请下拉刷新重试', errorClosing: false });
     } finally {
       this.setData({ loading: false, refreshing: false });
     }
@@ -671,6 +738,9 @@ Page({
       current,
       hourly,
       hourCurve,
+      hourAnimKey: hourCurve && (!this.data.hourCurve || hourCurve.src !== this.data.hourCurve.src)
+        ? (this.data.hourAnimKey === 0 ? 1 : 0)
+        : this.data.hourAnimKey,
       hourTip: hourTipOf(hourCurve, 0),
       hourTipIndex: 0,
       daily,
@@ -684,7 +754,13 @@ Page({
       extraFailed,
       sourceBrief,
       weatherAgeText: ageText(this._times.weather || this._times.atmos),
-      errorMsg: '',
+      errorClosing: false,
+    });
+    this._clearError();
+
+    // 实况卡渲染完成后再校准天气动画（画布此时才存在）
+    wx.nextTick(() => {
+      if (this._skyScene) this._skyScene.refreshIfChanged();
     });
   },
 });

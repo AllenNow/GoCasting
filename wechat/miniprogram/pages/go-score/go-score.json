@@ -2,5 +2,8 @@
   "navigationBarTitleText": "今日出钓指数",
   "navigationBarBackgroundColor": "#1a7f5a",
   "navigationBarTextStyle": "white",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "num-roll": "/components/num-roll/index"
+  }
 }

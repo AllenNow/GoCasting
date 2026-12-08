@@ -1,0 +1,16 @@
+<view class="num-roll">
+  <text wx:if="{{ lowPerf }}" class="nr-plain">{{ text }}</text>
+  <block wx:else>
+    <block wx:for="{{ chars }}" wx:key="key">
+      <text wx:if="{{ !item.isNum }}" class="nr-char">{{ item.ch }}</text>
+      <view wx:else class="nr-col">
+        <view
+          class="nr-strip"
+          style="transform: translateY(-{{ item.digit }}em); transition-duration: {{ duration }}ms;"
+        >
+          <text wx:for="{{ digits }}" wx:key="*this" class="nr-num">{{ item }}</text>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

@@ -1,5 +1,5 @@
 <!-- pages/profile/profile.wxml — 个人中心 -->
-<view class="page-container">
+<view class="page-container {{ lowPerf ? 'low-perf' : '' }}">
 
   <!-- 用户信息头部 -->
   <view class="profile-header">
@@ -12,7 +12,7 @@
     </view>
 
     <!-- 头像 -->
-    <button class="avatar-btn" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+    <button class="avatar-btn" hover-class="press" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
       <image wx:if="{{ userInfo && userInfo.avatarUrl }}" class="avatar" src="{{ userInfo.avatarUrl }}" mode="aspectFill" />
       <view wx:else class="avatar-placeholder">🎣</view>
     </button>
@@ -33,13 +33,13 @@
   </view>
 
   <!-- 今日出钓指数（与首页/评分页同源） -->
-  <view class="card score-entry-card" bindtap="goGoScore">
+  <view class="card score-entry-card" hover-class="press" bindtap="goGoScore">
     <view class="se-left">
       <text class="se-label">今日出钓指数</text>
       <text class="se-sub">{{ scoreSub }}</text>
     </view>
     <view class="se-right">
-      <text class="se-score" style="color:{{ scoreColor }}">{{ scoreReady ? todayScore : '--' }}</text>
+      <num-roll class="se-score" style="color: {{ scoreColor }};" value="{{ scoreReady ? todayScore : null }}" duration="480" />
       <text class="se-max">/10</text>
       <text class="menu-arrow">›</text>
     </view>
@@ -48,19 +48,19 @@
   <!-- 功能入口 -->
   <view class="menu-section">
     <view class="card">
-      <view class="menu-item" bindtap="goPrivacyPolicy">
+      <view class="menu-item" hover-class="press-dim" bindtap="goPrivacyPolicy">
         <text class="menu-icon">🔒</text>
         <text class="menu-label">隐私政策</text>
         <text class="menu-arrow">›</text>
       </view>
-      <view class="menu-item" bindtap="goDisclaimer">
+      <view class="menu-item" hover-class="press-dim" bindtap="goDisclaimer">
         <text class="menu-icon">⚠️</text>
         <text class="menu-label">免责声明</text>
         <text class="menu-arrow">›</text>
       </view>
 
       <!-- 超级管理员：权限管理入口 -->
-      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" bindtap="goPermissionManage">
+      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goPermissionManage">
         <text class="menu-icon">⚙️</text>
         <text class="menu-label">权限管理</text>
         <view wx:if="{{ pendingCount > 0 }}" class="badge">{{ pendingCount }}</view>
@@ -68,14 +68,14 @@
       </view>
 
       <!-- 超级管理员：API 用量与费用入口 -->
-      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" bindtap="goApiUsage">
+      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goApiUsage">
         <text class="menu-icon">📈</text>
         <text class="menu-label">API 用量与费用</text>
         <text class="menu-arrow">›</text>
       </view>
 
       <!-- 分享（仅管理员） -->
-      <button wx:if="{{ role !== 'viewer' }}" class="menu-item" open-type="share">
+      <button wx:if="{{ role !== 'viewer' }}" class="menu-item" hover-class="press-dim" open-type="share">
         <text class="menu-icon">📤</text>
         <text class="menu-label">分享给钓友</text>
         <text class="menu-arrow">›</text>

@@ -1,0 +1,17 @@
+<!-- 自定义下拉刷新指示器模板：浪花 + 水滴 -->
+<template name="pull-refresh">
+  <view
+    wx:if="{{ visible }}"
+    class="pull-wave pull-wave-{{ state }}"
+    style="opacity: {{ opacity }}; transform: translateY({{ offset }}px);"
+  >
+    <view class="pull-wave-orb">
+      <view class="pull-wave-sea">
+        <view class="pull-wave-layer"></view>
+        <view class="pull-wave-layer pull-wave-layer2"></view>
+      </view>
+      <view class="pull-drop"></view>
+    </view>
+    <text class="pull-wave-text">{{ text }}</text>
+  </view>
+</template>

@@ -1,5 +1,15 @@
 <!-- pages/competition/competition.wxml — 比赛列表 -->
-<view class="page-container">
+<import src="../../templates/pull-refresh.wxml" />
+<view
+  class="page-container {{ lowPerf ? 'low-perf' : '' }}"
+  bindtouchstart="onPullTouchStart"
+  bindtouchmove="onPullTouchMove"
+  bindtouchend="onPullTouchEnd"
+  bindtouchcancel="onPullTouchEnd"
+>
+
+  <!-- 自定义下拉刷新指示器：浪花 + 水滴 -->
+  <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
 
   <!-- 顶部横幅 -->
   <view class="hero-banner">
@@ -13,6 +23,7 @@
       wx:for="{{ filters }}"
       wx:key="value"
       class="filter-tab {{ filterStatus === item.value ? 'filter-tab--active' : '' }}"
+      hover-class="press-dim"
       bindtap="onFilterTap"
       data-status="{{ item.value }}"
     >{{ item.label }}</view>
@@ -27,7 +38,7 @@
   </view>
 
   <!-- 空状态 -->
-  <view wx:elif="{{ filtered.length === 0 }}" class="empty-state">
+  <view wx:elif="{{ filtered.length === 0 }}" class="empty-state page-reveal">
     <text class="empty-icon">🏆</text>
     <text class="empty-text">暂无榜单</text>
     <text wx:if="{{ isAdmin }}" class="empty-sub">点击右下角「+」创建第一个榜单</text>
@@ -35,11 +46,13 @@
   </view>
 
   <!-- 比赛卡片列表 -->
-  <view wx:else class="competition-list">
+  <view wx:else class="competition-list page-reveal">
     <view
       wx:for="{{ filtered }}"
       wx:key="_id"
       class="competition-card"
+      hover-class="press"
+      style="animation-delay: {{ index * 40 }}ms;"
       bindtap="onCompetitionTap"
       data-id="{{ item._id }}"
     >
@@ -62,7 +75,7 @@
   </view>
 
   <!-- 管理员新建按钮（FAB） -->
-  <view wx:if="{{ isAdmin }}" class="fab-btn" bindtap="addCompetition">
+  <view wx:if="{{ isAdmin }}" class="fab-btn" hover-class="press" bindtap="addCompetition">
     <text class="fab-icon">＋</text>
   </view>
 

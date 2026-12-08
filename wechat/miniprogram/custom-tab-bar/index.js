@@ -1,6 +1,9 @@
 // custom-tab-bar/index.js (ES5 兼容版)
+var perf = require('../utils/perf');
+
 Component({
   data: {
+    lowPerf: perf.isLowPerf(),
     selected: 0,
     list: [
       {

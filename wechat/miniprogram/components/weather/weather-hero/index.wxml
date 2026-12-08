@@ -1,23 +1,38 @@
 <!-- 顶部实况卡 -->
 <view class="hero-card">
+  <!-- 全屏天气动画（雨 / 雷雨 / 雪 / 云雾 / 晴昼 / 晴夜），仅覆盖实况卡 -->
+  <canvas type="2d" id="heroSkyCanvas" class="hero-sky-canvas"></canvas>
+
+  <!-- 调试开关：仅开发/体验版可见，点击切换天气动画，长按切换昼夜 -->
+  <view wx:if="{{ skyDebug }}" class="hero-sky-debug" catchtap="onCycleSky" catchlongpress="onToggleSkyNight">{{ skyDebugLabel }}</view>
+
   <!-- 顶部：位置（可点击切换） + 当前天气 -->
   <view class="hero-header">
-    <view class="hero-location" bindtap="onOpenPlace">
+    <view class="hero-location" hover-class="press" bindtap="onOpenPlace">
       <text class="hero-location-icon">{{ activePlace ? activePlace.typeIcon : '📍' }}</text>
       <text class="hero-location-name">{{ city }}</text>
       <view wx:if="{{ isLocating }}" class="locating-spin"></view>
       <text wx:else class="hero-location-arrow">▾</text>
     </view>
     <view class="hero-header-right">
-      <view class="hero-refresh" catchtap="onRefreshFast">
+      <view class="hero-refresh" hover-class="press" catchtap="onRefreshFast">
         <view class="icon-refresh hero-refresh-icon {{ refreshingFast ? 'is-spinning' : '' }}"></view>
       </view>
-      <view class="hero-weather-mini" catchtap="onOpenDetail">
+      <view class="hero-weather-mini" hover-class="press" catchtap="onOpenDetail">
         <text class="hero-weather-desc">{{ weather ? weather.desc : '天气' }}</text>
-        <text wx:if="{{ weather }}" class="hero-weather-temp">{{ weather.temp }}°C</text>
+        <view wx:if="{{ weather }}" class="hero-weather-temp">
+          <num-roll value="{{ weather.temp }}" duration="320" />
+          <text class="hero-weather-unit">°C</text>
+        </view>
         <text class="hero-weather-arrow">›</text>
       </view>
     </view>
+  </view>
+
+  <!-- 临近天气提示：未来 1-2 小时天气转变 -->
+  <view wx:if="{{ nearbyTip }}" class="hero-nearby hero-nearby-{{ nearbyTip.type }}">
+    <text class="hero-nearby-icon">{{ nearbyTip.icon }}</text>
+    <text class="hero-nearby-text">{{ nearbyTip.text }}</text>
   </view>
 
   <!-- 核心：潮汐状态 + 潮高 -->
@@ -27,7 +42,7 @@
       <text class="hero-tide-label">{{ currentData.tideState.label }}</text>
     </view>
     <view class="hero-tide-height">
-      <text class="hero-height-num">{{ currentData.seaLevelMSL != null ? currentData.seaLevelMSL : '--' }}</text>
+      <num-roll class="hero-height-num" value="{{ currentData.seaLevelMSL }}" duration="520" />
       <text class="hero-height-unit">m</text>
     </view>
     <text class="hero-height-hint">当前潮高{{ seaLevelDatum === 'station' ? '（当地基准面）' : '（MSL）' }}</text>
@@ -35,24 +50,24 @@
 
   <!-- 四格数据 -->
   <view class="hero-grid">
-    <view class="hero-grid-item" bindtap="onTapMetric" data-key="wave">
+    <view class="hero-grid-item" hover-class="press-dim" bindtap="onTapMetric" data-key="wave">
       <text class="hero-grid-icon">🌊</text>
-      <text class="hero-grid-val">{{ currentData.waveHeight != null ? currentData.waveHeight + 'm' : '--' }}</text>
+      <view class="hero-grid-val"><num-roll value="{{ currentData.waveHeight }}" duration="420" /><text wx:if="{{ currentData.waveHeight != null }}">m</text></view>
       <text class="hero-grid-label">浪高 ›</text>
     </view>
-    <view class="hero-grid-item" bindtap="onTapMetric" data-key="sst">
+    <view class="hero-grid-item" hover-class="press-dim" bindtap="onTapMetric" data-key="sst">
       <text class="hero-grid-icon">🌡️</text>
-      <text class="hero-grid-val">{{ currentData.sst != null ? currentData.sst + '°C' : '--' }}</text>
+      <view class="hero-grid-val"><num-roll value="{{ currentData.sst }}" duration="420" /><text wx:if="{{ currentData.sst != null }}">°C</text></view>
       <text class="hero-grid-label">水温 ›</text>
     </view>
-    <view class="hero-grid-item" bindtap="onTapMetric" data-key="current">
+    <view class="hero-grid-item" hover-class="press-dim" bindtap="onTapMetric" data-key="current">
       <text class="hero-grid-icon">🌀</text>
-      <text class="hero-grid-val">{{ currentData.currentVelocity != null ? currentData.currentVelocity + 'km/h' : '--' }}</text>
+      <view class="hero-grid-val"><num-roll value="{{ currentData.currentVelocity }}" duration="420" /><text wx:if="{{ currentData.currentVelocity != null }}">km/h</text></view>
       <text class="hero-grid-label">洋流 ›</text>
     </view>
-    <view class="hero-grid-item" bindtap="onTapScore">
+    <view class="hero-grid-item" hover-class="press-dim" bindtap="onTapScore">
       <view class="fish-score-badge {{ fishScore == null ? 'score-na' : (fishScore >= 7 ? 'score-good' : fishScore >= 4 ? 'score-ok' : 'score-bad') }}">
-        <text class="fish-score-num">{{ fishScore == null ? '--' : fishScore }}</text>
+        <num-roll class="fish-score-num" value="{{ fishScore }}" duration="420" />
       </view>
       <text class="hero-grid-label">出钓指数 ›</text>
     </view>
@@ -69,7 +84,7 @@
     <text class="hero-update-text">实况 {{ weatherAgeText }}</text>
     <text class="hero-update-dot">·</text>
     <text class="hero-update-text">海况 {{ marineAgeText }}</text>
-    <view class="mini-refresh" catchtap="onRefreshMarine">
+    <view class="mini-refresh" hover-class="press" catchtap="onRefreshMarine">
       <view class="icon-refresh mini-refresh-icon {{ refreshingMarine ? 'is-spinning' : '' }}"></view>
     </view>
   </view>
