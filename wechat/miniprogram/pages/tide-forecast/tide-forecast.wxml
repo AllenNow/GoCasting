@@ -12,7 +12,7 @@
       <text class="error-text">{{ errorMsg }}</text>
     </view>
 
-    <!-- ═══════════ 日期切换（今天起 7 天） ═══════════ -->
+    <!-- ═══════════ 日期切换（过去 7 天 · 今天 · 未来 6 天） ═══════════ -->
     <scroll-view
       scroll-x
       class="calendar-scroll tf-date-scroll"
@@ -24,7 +24,7 @@
           wx:for="{{ days }}"
           wx:key="date"
           id="tf-day-{{ index }}"
-          class="tf-chip {{ selectedIdx === index ? 'tf-chip-active' : '' }}"
+          class="tf-chip {{ selectedIdx === index ? 'tf-chip-active' : '' }} {{ item.isPast && selectedIdx !== index ? 'tf-chip-past' : '' }} {{ item.isToday && selectedIdx !== index ? 'tf-chip-today' : '' }}"
           bindtap="selectDay"
           data-idx="{{ index }}"
         >
@@ -33,7 +33,7 @@
             <text wx:if="{{ !item.isToday }}" class="tf-chip-date">{{ item.dateLabel }}</text>
           </view>
           <view class="tf-chip-weather">
-            <text class="tf-chip-emoji">{{ item.wIcon || '🌤️' }}</text>
+            <text class="tf-chip-emoji">{{ item.wIcon || (item.isPast ? '' : '🌤️') }}</text>
             <text class="tf-chip-temp">{{ item.wHigh != null ? item.wHigh + '°' : '--' }}</text>
           </view>
           <text class="tf-chip-tide tf-tide-{{ item.tideTypeLabel === '大潮' ? 'big' : item.tideTypeLabel === '小潮' ? 'small' : 'mid' }}">{{ item.tideTypeLabel || '—' }}</text>
@@ -94,6 +94,11 @@
     </view>
 
     <!-- ═══════════ 潮汐曲线 ═══════════ -->
+    <view wx:if="{{ summary && !dayHasTide }}" class="section-card tf-empty-tide">
+      <text class="tf-empty-title">该日期暂无潮汐数据</text>
+      <text class="tf-empty-sub">历史日期只展示服务端已缓存的记录，可切换其他日期查看</text>
+    </view>
+
     <view wx:if="{{ dayChartPoints.length > 0 }}" class="section-card">
       <view class="section-header">
         <text class="section-title">🌊 潮汐曲线</text>
@@ -187,7 +192,7 @@
     <view wx:if="{{ bestWindows.length || heatmap.length }}" class="section-card">
       <day-fish
         windows="{{ bestWindows }}"
-        is-past="{{ false }}"
+        is-past="{{ day.isPast }}"
         heatmap="{{ heatmap }}"
         bind:addwindow="addTideWindowToCalendar"
       />

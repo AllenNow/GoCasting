@@ -92,6 +92,8 @@
       bind:refreshfast="refreshFast"
       bind:opendetail="openWeatherDetail"
       bind:refreshmarine="refreshMarine"
+      bind:tapscore="goGoScore"
+      bind:tapmetric="onMetricTap"
     />
 
     <!-- ═══════════════════════════════════════════════
@@ -304,10 +306,12 @@
     <!-- ═══════════════════════════════════════════════
          区块4：48小时浪况趋势（组件）
     ══════════════════════════════════════════════════ -->
-    <wave-48h
-      list="{{ hourlyForecast48h }}"
-      scale="{{ waveBarScale }}"
-    />
+    <view id="wave48h">
+      <wave-48h
+        list="{{ hourlyForecast48h }}"
+        scale="{{ waveBarScale }}"
+      />
+    </view>
 
     <!-- ═══════════════════════════════════════════════
          区块6：海洋环境详情（组件）
@@ -347,6 +351,29 @@
       </view>
     </view>
     <text class="grade-sheet-note">{{ gradeDetail.note }}</text>
+  </view>
+
+  <!-- ═══════════════════════════════════════════════════════════
+       指标说明弹层：浪高 / 水温 / 洋流
+  ════════════════════════════════════════════════════════════ -->
+  <view wx:if="{{ metricSheet }}" class="metric-mask" bindtap="closeMetricSheet"></view>
+  <view wx:if="{{ metricSheet }}" class="metric-sheet" catchtap="noop">
+    <view class="metric-sheet-head">
+      <text class="metric-sheet-title">{{ metricSheet.icon }} {{ metricSheet.title }}</text>
+      <text class="metric-sheet-close" bindtap="closeMetricSheet">✕</text>
+    </view>
+    <view class="metric-sheet-main">
+      <text class="metric-sheet-val">{{ metricSheet.value }}</text>
+      <text class="metric-sheet-unit">{{ metricSheet.unit }}</text>
+    </view>
+    <view class="metric-sheet-rows">
+      <view wx:for="{{ metricSheet.rows }}" wx:key="label" class="metric-row">
+        <text class="metric-row-label">{{ item.label }}</text>
+        <text class="metric-row-val">{{ item.value }}</text>
+      </view>
+    </view>
+    <text class="metric-sheet-note">{{ metricSheet.note }}</text>
+    <view wx:if="{{ metricSheet.action }}" class="metric-sheet-btn" bindtap="onMetricAction">{{ metricSheet.action }}</view>
   </view>
 
   <!-- ═══════════════════════════════════════════════════════════

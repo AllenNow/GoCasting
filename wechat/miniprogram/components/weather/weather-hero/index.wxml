@@ -35,26 +35,26 @@
 
   <!-- 四格数据 -->
   <view class="hero-grid">
-    <view class="hero-grid-item">
+    <view class="hero-grid-item" bindtap="onTapMetric" data-key="wave">
       <text class="hero-grid-icon">🌊</text>
       <text class="hero-grid-val">{{ currentData.waveHeight != null ? currentData.waveHeight + 'm' : '--' }}</text>
-      <text class="hero-grid-label">浪高</text>
+      <text class="hero-grid-label">浪高 ›</text>
     </view>
-    <view class="hero-grid-item">
+    <view class="hero-grid-item" bindtap="onTapMetric" data-key="sst">
       <text class="hero-grid-icon">🌡️</text>
       <text class="hero-grid-val">{{ currentData.sst != null ? currentData.sst + '°C' : '--' }}</text>
-      <text class="hero-grid-label">水温</text>
+      <text class="hero-grid-label">水温 ›</text>
     </view>
-    <view class="hero-grid-item">
+    <view class="hero-grid-item" bindtap="onTapMetric" data-key="current">
       <text class="hero-grid-icon">🌀</text>
       <text class="hero-grid-val">{{ currentData.currentVelocity != null ? currentData.currentVelocity + 'km/h' : '--' }}</text>
-      <text class="hero-grid-label">洋流</text>
+      <text class="hero-grid-label">洋流 ›</text>
     </view>
-    <view class="hero-grid-item">
+    <view class="hero-grid-item" bindtap="onTapScore">
       <view class="fish-score-badge {{ fishScore == null ? 'score-na' : (fishScore >= 7 ? 'score-good' : fishScore >= 4 ? 'score-ok' : 'score-bad') }}">
         <text class="fish-score-num">{{ fishScore == null ? '--' : fishScore }}</text>
       </view>
-      <text class="hero-grid-label">出钓指数</text>
+      <text class="hero-grid-label">出钓指数 ›</text>
     </view>
   </view>
 

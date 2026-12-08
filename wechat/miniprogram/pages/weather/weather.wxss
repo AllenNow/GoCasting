@@ -1236,6 +1236,64 @@
   color: #9aa5b1;
 }
 
+/* ── 指标说明弹层：浪高 / 水温 / 洋流 ───────────────────── */
+.metric-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  z-index: 998;
+}
+.metric-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  background: #fff;
+  border-radius: 32rpx 32rpx 0 0;
+  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  animation: grade-slide-up 0.22s ease-out;
+}
+.metric-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+.metric-sheet-title { font-size: 28rpx; font-weight: 700; color: #22332c; }
+.metric-sheet-close { font-size: 30rpx; color: #9aa5b1; padding: 4rpx 12rpx; }
+.metric-sheet-main { display: flex; align-items: baseline; gap: 8rpx; margin-bottom: 18rpx; }
+.metric-sheet-val { font-size: 56rpx; font-weight: 800; color: #1a7f5a; line-height: 1.1; }
+.metric-sheet-unit { font-size: 24rpx; color: #6b8a7c; font-weight: 600; }
+.metric-sheet-rows { display: flex; flex-direction: column; gap: 10rpx; }
+.metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 20rpx;
+  background: #f7faf8;
+  border-radius: 14rpx;
+}
+.metric-row-label { font-size: 22rpx; color: #4b6b5e; font-weight: 700; }
+.metric-row-val { font-size: 24rpx; color: #22332c; font-weight: 700; }
+.metric-sheet-note {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: #9aa5b1;
+}
+.metric-sheet-btn {
+  margin-top: 20rpx;
+  text-align: center;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1a7f5a;
+  background: #eef7f2;
+  border-radius: 100rpx;
+  padding: 18rpx 0;
+}
+
 /* ── 今日潮汐：高低潮时刻表 ─────────────────────────────── */
 .today-tide-extremes {
   display: flex;

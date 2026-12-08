@@ -32,5 +32,9 @@ Component({
     onRefreshFast() { this.triggerEvent('refreshfast'); },
     onOpenDetail() { this.triggerEvent('opendetail'); },
     onRefreshMarine() { this.triggerEvent('refreshmarine'); },
+    onTapScore() { this.triggerEvent('tapscore'); },
+    onTapMetric(e) {
+      this.triggerEvent('tapmetric', { key: (e.currentTarget.dataset || {}).key });
+    },
   },
 });

@@ -163,6 +163,7 @@ Page({
     weatherByDate: {},
     weekBestDays: [],
     day: null,
+    dayHasTide: false,
     summary: null,
     dayChartPoints: [],
     dayCurveSrc: '',
@@ -287,9 +288,9 @@ Page({
       const all = marine.allDays || [];
       const todayIdx = marine.todayIdx >= 0 ? marine.todayIdx : 0;
       const todayStr = (all[todayIdx] && all[todayIdx].date) || '';
-      // 只保留今天及未来 6 天
-      const future = all.filter(d => todayStr && d.date >= todayStr).slice(0, 7);
-      const annotated = tideUtils.annotateDayTideTypes(future);
+      // 过去 7 天 + 今天 + 未来 6 天：历史日期直接用服务端返回（或本地缓存）的数据，
+      // 没有潮汐记录时由 _applyDay 标记为空态，不额外请求
+      const annotated = tideUtils.annotateDayTideTypes(all);
 
       const forecast = (weather && weather.forecast) || [];
       const byDate = {};
@@ -309,13 +310,14 @@ Page({
       if (!this.data.days.length) this.setData({ loading: false, errorMsg: '' });
       this.setData({
         days,
-        weekBestDays: buildWeekBestDays(days, this._atmos),
+        // 推荐出钓日只看今天及未来
+        weekBestDays: buildWeekBestDays(days.filter(d => d.date >= todayStr), this._atmos),
         weatherByDate: byDate,
         refreshedAt: this._nowText(),
       });
 
-      // 保持当前选中的日期（刷新时不被重置回今天）
-      let idx = 0;
+      // 默认选中今天（历史日期仅在用户主动切换时展示）
+      let idx = Math.max(0, days.findIndex(d => d.date === todayStr));
       const cur = this.data.selectedDate;
       if (cur) {
         const ci = days.findIndex(d => d.date === cur);
@@ -386,12 +388,15 @@ Page({
     const hourly    = day.hourly    || [];
 
     const { points, axisMin, axisMax } = buildChartPoints(tideChart);
-    const dayCurveSrc = buildCurveSvg(points, {
-      width: CHART_W_RPX,
-      height: CHART_H_RPX,
-      strokeWidth: 3,
-    });
-    const extremePoints = markExtremePoints(points, extremes);
+    const hasTide = points.length > 0;
+    const dayCurveSrc = hasTide
+      ? buildCurveSvg(points, {
+        width: CHART_W_RPX,
+        height: CHART_H_RPX,
+        strokeWidth: 3,
+      })
+      : '';
+    const extremePoints = hasTide ? markExtremePoints(points, extremes) : [];
 
     const highs = extremes.filter(e => e.type === 'high').map(e => e.level).filter(Number.isFinite);
     const lows  = extremes.filter(e => e.type === 'low').map(e => e.level).filter(Number.isFinite);
@@ -448,6 +453,7 @@ Page({
       selectedDate: day.date,
       day,
       summary,
+      dayHasTide: hasTide,
       dayChartPoints: points,
       dayCurveSrc,
       dayExtremePoints: extremePoints,

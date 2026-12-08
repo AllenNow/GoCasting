@@ -35,6 +35,42 @@
   box-shadow: 0 4rpx 14rpx rgba(26, 127, 90, 0.28);
 }
 
+/* 历史日期：降低存在感，避免与今天/未来混淆 */
+.tf-chip-past {
+  background: #f7f9f8;
+  border-color: #eef2ef;
+  box-shadow: none;
+}
+.tf-chip-past .tf-chip-week,
+.tf-chip-past .tf-chip-temp {
+  color: #8a9a93;
+}
+
+/* 今天：未选中时也用绿色描边 + 浅底强调，避免在长日期条里被忽略 */
+.tf-chip-today {
+  border-color: #1a7f5a;
+  background: #eef7f2;
+  box-shadow: 0 2rpx 12rpx rgba(26, 127, 90, 0.16);
+}
+.tf-chip-today .tf-chip-week {
+  color: #1a7f5a;
+  font-weight: 700;
+}
+.tf-chip-today .tf-chip-tide {
+  color: #1a7f5a;
+}
+
+/* 该日期无潮汐数据 */
+.tf-empty-tide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  padding: 40rpx 24rpx;
+}
+.tf-empty-title { font-size: 26rpx; font-weight: 700; color: #5c6b63; }
+.tf-empty-sub { font-size: 21rpx; color: #9aa8a0; text-align: center; line-height: 1.5; }
+
 .tf-chip-head {
   display: flex;
   align-items: baseline;

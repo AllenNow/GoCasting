@@ -523,6 +523,7 @@ Page({
     goScoreLevel: '',
     goScoreLabel: '加载中…', // 等级 · 潮型，供海洋环境卡展示
     goScoreReady: false,
+    metricSheet: null,      // 顶部指标弹层：浪高 / 水温 / 洋流
     warnings: [],           // 天气预警
     warnExpanded: false,
     extraFailed: false,     // 扩展数据（天文/指数/预警）部分失败
@@ -1425,6 +1426,113 @@ Page({
   goGoScore() {
     wx.navigateTo({ url: '/pages/go-score/go-score' });
   },
+
+  // ── 顶部指标弹层：浪高 / 水温 / 洋流 ──────────────────────
+  onMetricTap(e) {
+    const key = (e.detail || {}).key;
+    const c = this.data.currentData || {};
+    const today = this.data.allDays[this.data.todayIdx] || {};
+    const tomorrow = this.data.allDays[this.data.todayIdx + 1] || {};
+    const hours = (today.hourly || []).concat(tomorrow.hourly || []);
+    const nowHour = new Date().getHours();
+
+    if (key === 'wave') {
+      const wh = c.waveHeight;
+      const level = wh == null ? '' : wh <= 0.5 ? '平静' : wh <= 1.0 ? '轻微' : wh <= 1.5 ? '中等' : '较大';
+      this.setData({
+        metricSheet: {
+          key,
+          icon: '🌊',
+          title: '浪高',
+          value: wh != null ? wh : '--',
+          unit: 'm',
+          rows: [
+            {
+              label: '风浪 / 涌浪',
+              value: `${c.windWaveHeight != null ? c.windWaveHeight + ' m' : '--'} / ${c.swellWaveHeight != null ? c.swellWaveHeight + ' m' : '--'}`,
+            },
+            { label: '周期', value: c.wavePeriod != null ? `${c.wavePeriod} s` : '--' },
+            { label: '浪向', value: c.waveDirectionStr || '--' },
+            { label: '浪况', value: level || '--' },
+          ],
+          note: wh == null
+            ? '暂无实时浪高数据。'
+            : (wh > 1.5
+              ? '浪高偏大，岸钓注意安全，优先选择背风、有遮挡的钓点。'
+              : '浪高适中，注意岸边湿滑与涌浪间歇，涉水务必穿救生衣。'),
+          action: '查看 48 小时浪况',
+        },
+      });
+      return;
+    }
+
+    if (key === 'sst') {
+      const sst = c.sst;
+      const later = hours[Math.min(nowHour + 12, hours.length - 1)];
+      const laterSst = later && later.sst != null ? later.sst : null;
+      const delta = sst != null && laterSst != null
+        ? Math.round((laterSst - sst) * 10) / 10
+        : null;
+      const range = sst == null ? '' : sst < 15 ? '偏冷' : sst <= 25 ? '适宜' : '偏暖';
+      this.setData({
+        metricSheet: {
+          key,
+          icon: '🌡️',
+          title: '水温',
+          value: sst != null ? sst : '--',
+          unit: '°C',
+          rows: [
+            { label: '12 小时后', value: laterSst != null ? `${laterSst} °C` : '--' },
+            { label: '变化', value: delta != null ? `${delta > 0 ? '+' : ''}${delta} °C` : '--' },
+            { label: '鱼口区间', value: range || '--' },
+          ],
+          note: sst == null
+            ? '暂无水温数据。'
+            : (range === '适宜'
+              ? '水温处于多数海鱼活跃区间，早晚窗口更容易有口。'
+              : range === '偏冷'
+                ? '水温偏低，鱼活性下降，建议放慢节奏、缩小饵型。'
+                : '水温偏高，鱼多在中下层或阴影处，注意调整泳层。'),
+        },
+      });
+      return;
+    }
+
+    if (key === 'current') {
+      const v = c.currentVelocity;
+      const level = v == null ? '' : v < 0.5 ? '缓' : v < 1.5 ? '适中' : '较强';
+      this.setData({
+        metricSheet: {
+          key,
+          icon: '🌀',
+          title: '洋流',
+          value: v != null ? v : '--',
+          unit: 'km/h',
+          rows: [
+            { label: '流向', value: c.currentDirectionStr || '--' },
+            { label: '流速', value: level || '--' },
+          ],
+          note: v == null
+            ? '暂无洋流数据。'
+            : (level === '较强'
+              ? '流速较快，饵料漂移明显，建议加重铅坠、缩短子线。'
+              : '流速适中，可顺着流向放饵，让饵自然漂移。'),
+        },
+      });
+    }
+  },
+
+  closeMetricSheet() {
+    this.setData({ metricSheet: null });
+  },
+
+  // 「查看 48 小时浪况」：关闭弹层并滚动到对应区块
+  onMetricAction() {
+    this.setData({ metricSheet: null });
+    wx.pageScrollTo({ selector: '#wave48h', offsetTop: -16, duration: 300 });
+  },
+
+  noop() {},
 
   // ── 今日节奏时间轴：点按查看该时刻潮高与鱼口 ──────────────
   onTimelineTouch(e) {
