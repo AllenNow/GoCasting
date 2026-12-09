@@ -51,6 +51,7 @@ async function getPermission(OPENID, compId) {
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
   const { action, competitionId, entry, entryId, competition, targetOpenid } = event;
+  console.log('[updateCompetition]', action, 'cv=', JSON.stringify(event._cv || null));
 
   try {
     // ===== 创建比赛 =====
@@ -84,6 +85,8 @@ exports.main = async (event) => {
         data: {
           name: competition.name,
           date: competition.date,
+          start_date: competition.start_date || competition.date || '',
+          end_date: competition.end_date || '',
           location: competition.location,
           description: competition.description,
           status: competition.status,

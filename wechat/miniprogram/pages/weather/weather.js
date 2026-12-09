@@ -833,11 +833,12 @@ Page({
     }
 
     if (weatherData) {
-      const city = displayCity || weatherData.city;
+      // 城市名兜底：天气数据可能来自旧缓存/缺字段响应，不能让已有的城市名被空值覆盖
+      const city = displayCity || weatherData.city || this.data.city || '当前位置';
       this.setData({ city, weather: weatherData.current, forecast: weatherData.forecast, weatherLoaded: true });
       this._refreshNearbyTip(atmosData ? atmosData.byDay : {});
     } else {
-      this.setData({ city: displayCity || '当前位置' });
+      this.setData({ city: displayCity || this.data.city || '当前位置' });
     }
 
     // 出钓指数：页面唯一来源，海况与实况都就绪后按当前坐标重算一次
@@ -1984,7 +1985,7 @@ Page({
       placePanel: false,
       searchResults: [],
       searchKeyword: '',
-      city: place.name,
+      city: place.name || '当前位置',
       keyboardHeight: 0,
       panelKeyboardStyle: '',
     });

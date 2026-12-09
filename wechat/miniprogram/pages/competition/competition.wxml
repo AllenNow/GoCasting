@@ -14,7 +14,7 @@
   <!-- 顶部横幅 -->
   <view class="hero-banner">
     <text class="hero-title">🏆 钓鱼榜单</text>
-    <text class="hero-sub">钓友记录与荣誉榜</text>
+    <text class="hero-sub">{{ heroSub }}</text>
   </view>
 
   <!-- 状态筛选 -->
@@ -22,11 +22,14 @@
     <view
       wx:for="{{ filters }}"
       wx:key="value"
-      class="filter-tab {{ filterStatus === item.value ? 'filter-tab--active' : '' }}"
+      class="filter-tab {{ filterStatus === item.value ? 'filter-tab--active' : '' }} {{ item.count === 0 ? 'filter-tab--empty' : '' }}"
       hover-class="press-dim"
       bindtap="onFilterTap"
       data-status="{{ item.value }}"
-    >{{ item.label }}</view>
+    >
+      <text>{{ item.label }}</text>
+      <text wx:if="{{ item.count }}" class="filter-count">{{ item.count }}</text>
+    </view>
   </view>
 
   <!-- 加载骨架 -->
@@ -40,9 +43,10 @@
   <!-- 空状态 -->
   <view wx:elif="{{ filtered.length === 0 }}" class="empty-state page-reveal">
     <text class="empty-icon">🏆</text>
-    <text class="empty-text">暂无榜单</text>
-    <text wx:if="{{ isAdmin }}" class="empty-sub">点击右下角「+」创建第一个榜单</text>
-    <text wx:else class="empty-sub">敬请期待</text>
+    <text class="empty-text">{{ counts.all === 0 ? '暂无榜单' : '这个状态下还没有榜单' }}</text>
+    <text wx:if="{{ counts.all === 0 && isAdmin }}" class="empty-sub">点击右下角「+」创建第一个榜单</text>
+    <text wx:elif="{{ counts.all === 0 }}" class="empty-sub">敬请期待</text>
+    <view wx:else class="empty-action" hover-class="press-dim" bindtap="onResetFilter">查看全部榜单</view>
   </view>
 
   <!-- 比赛卡片列表 -->
@@ -50,7 +54,7 @@
     <view
       wx:for="{{ filtered }}"
       wx:key="_id"
-      class="competition-card"
+      class="competition-card {{ item.derivedStatus === 'finished' ? 'competition-card--finished' : '' }}"
       hover-class="press"
       style="animation-delay: {{ index * 40 }}ms;"
       bindtap="onCompetitionTap"
@@ -58,13 +62,24 @@
     >
       <view class="card-header">
         <text class="card-name">{{ item.name }}</text>
-        <view class="status-badge" style="background:{{ item.statusColor }}">
-          {{ item.statusLabel }}
+        <view class="card-status">
+          <view class="status-badge" style="background:{{ item.statusColor }}">
+            {{ item.statusLabel }}
+          </view>
+          <text
+            wx:if="{{ item.timeHint }}"
+            class="status-hint status-hint--{{ item.derivedStatus }}"
+          >{{ item.timeHint }}</text>
         </view>
       </view>
       <view class="card-meta">
-        <text class="meta-item">📅 {{ item.date }}</text>
+        <text class="meta-item">📅 {{ item.periodText }}</text>
         <text wx:if="{{ item.location }}" class="meta-item">📍 {{ item.location }}</text>
+      </view>
+      <view wx:if="{{ item.championName }}" class="card-champion">
+        <text class="card-champion-medal">🥇</text>
+        <text class="card-champion-name">{{ item.championName }}</text>
+        <text wx:if="{{ item.championLength }}" class="card-champion-stat">{{ item.championLength }}</text>
       </view>
       <view wx:if="{{ item.description }}" class="card-desc">{{ item.description }}</view>
       <view class="card-footer">

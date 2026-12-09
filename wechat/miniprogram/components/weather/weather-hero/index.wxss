@@ -85,6 +85,9 @@
   font-weight: 600;
   opacity: 0.95;
   max-width: 300rpx;
+  /* 防止标题栏被右侧内容挤压时城市名缩到 0 宽（只剩图标和箭头） */
+  flex-shrink: 1;
+  min-width: 88rpx;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -1,0 +1,52 @@
+<!-- pages/admin/feedback-review.wxml — 榜单数据反馈审核 -->
+<view class="page-container">
+  <!-- Tab -->
+  <view class="tab-bar">
+    <view class="tab-item {{ tab === 'pending' ? 'active' : '' }}" bindtap="switchTab" data-tab="pending">
+      <text>待处理</text>
+      <view wx:if="{{ pendingCount > 0 }}" class="tab-badge">{{ pendingCount }}</view>
+    </view>
+    <view class="tab-item {{ tab === 'done' ? 'active' : '' }}" bindtap="switchTab" data-tab="done">
+      <text>已处理</text>
+    </view>
+  </view>
+
+  <view wx:if="{{ loading }}" class="empty">
+    <text class="empty-text">加载中…</text>
+  </view>
+
+  <view wx:elif="{{ list.length === 0 }}" class="empty">
+    <text class="empty-icon">{{ tab === 'pending' ? '📭' : '✅' }}</text>
+    <text class="empty-text">{{ tab === 'pending' ? '暂无待处理反馈' : '还没有处理记录' }}</text>
+  </view>
+
+  <view wx:else class="content">
+    <view wx:for="{{ list }}" wx:key="_id" class="fb-card">
+      <view class="fb-head">
+        <text class="fb-comp" bindtap="goCompetition" data-id="{{ item.competition_id }}">{{ item.competition_name }} ›</text>
+        <text class="fb-time">{{ item.createdText }}</text>
+      </view>
+
+      <view class="fb-entry">
+        <text class="fb-player">{{ item.entry_player_name }}</text>
+        <text wx:if="{{ item.entry_length_cm }}" class="fb-length">{{ item.entry_length_cm }} cm</text>
+      </view>
+
+      <view class="fb-reason">
+        <text class="fb-reason-tag">{{ item.reasonLabel }}</text>
+        <text wx:if="{{ item.reason_text }}" class="fb-reason-text">{{ item.reason_text }}</text>
+      </view>
+
+      <view wx:if="{{ tab === 'pending' }}" class="fb-actions">
+        <button class="fb-btn reject" data-id="{{ item._id }}" data-result="rejected" bindtap="review">驳回</button>
+        <button class="fb-btn approve" data-id="{{ item._id }}" data-result="approved" bindtap="review">属实待改</button>
+      </view>
+      <view wx:else class="fb-result">
+        <text class="fb-result-label {{ item.status === 'approved' ? 'ok' : 'no' }}">{{ item.status === 'approved' ? '已核实' : '已驳回' }}</text>
+        <text wx:if="{{ item.reviewedText }}" class="fb-result-time">{{ item.reviewedText }}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{ tab === 'pending' }}" class="fb-tip">核实后请进入榜单编辑修正数据</view>
+  </view>
+</view>

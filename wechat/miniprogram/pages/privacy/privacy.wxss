@@ -1,7 +1,7 @@
 /* pages/privacy/privacy.wxss — 隐私保护指引 */
 
 .policy-page {
-  padding-bottom: 40rpx;
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
 }
 
 .policy-head {

@@ -781,6 +781,7 @@ page {
 .low-perf .curve-in-1,
 .low-perf .wave-bar-in,
 .low-perf .sea-water-surface,
+.low-perf .sea-wave,
 .low-perf .skeleton-card,
 .low-perf .sk-circle {
   animation: none !important;

@@ -10,7 +10,7 @@
   <view class="hero-header">
     <view class="hero-location" hover-class="press" bindtap="onOpenPlace">
       <text class="hero-location-icon">{{ activePlace ? activePlace.typeIcon : '📍' }}</text>
-      <text class="hero-location-name">{{ city }}</text>
+      <text class="hero-location-name">{{ city || '当前位置' }}</text>
       <view wx:if="{{ isLocating }}" class="locating-spin"></view>
       <text wx:else class="hero-location-arrow">▾</text>
     </view>

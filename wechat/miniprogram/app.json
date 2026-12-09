@@ -9,6 +9,7 @@
     "pages/competition/competition-detail",
     "pages/admin/competition-edit",
     "pages/admin/api-usage",
+    "pages/admin/feedback-review",
     "pages/permission/manage",
     "pages/privacy/privacy",
     "pages/disclaimer/disclaimer"

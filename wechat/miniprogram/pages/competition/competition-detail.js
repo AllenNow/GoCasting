@@ -5,6 +5,7 @@ const {
   getFileSize,
   compressImageToLimit,
 } = require('../../utils/image');
+const pullRefresh = require('../../utils/pullRefresh');
 
 const STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -14,8 +15,78 @@ const STATUS_MAP = {
 
 const MEDAL = ['🥇', '🥈', '🥉'];
 
+function todayStr() {
+  var d = new Date();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return d.getFullYear() + '-' + m + '-' + day;
+}
+
+// 根据起止日期推导状态；结束时间缺失时沿用后台手选状态
+function deriveStatus(start, end, fallback) {
+  var t = todayStr();
+  if (start && t < start) return 'upcoming';
+  if (end) return t > end ? 'finished' : 'ongoing';
+  if (start && fallback === 'upcoming') return 'ongoing';
+  return fallback || 'ongoing';
+}
+
+function formatPeriod(start, end) {
+  if (!start) return '时间待定';
+  if (!end || end === start) return start;
+  return start + ' ~ ' + end;
+}
+
+function daysBetween(from, to) {
+  var a = new Date(from + 'T00:00:00');
+  var b = new Date(to + 'T00:00:00');
+  if (isNaN(a.getTime()) || isNaN(b.getTime())) return null;
+  return Math.round((b - a) / 86400000);
+}
+
+// 与列表页一致的时间紧迫感文案
+function timeHint(status, start, end) {
+  var t = todayStr();
+  if (status === 'ongoing' && end) {
+    var left = daysBetween(t, end);
+    if (left == null || left < 0) return '';
+    if (left === 0) return '今天结束';
+    if (left === 1) return '明天结束';
+    return '还剩 ' + left + ' 天';
+  }
+  if (status === 'upcoming' && start) {
+    var wait = daysBetween(t, start);
+    if (wait == null || wait < 0) return '';
+    if (wait === 0) return '今天开始';
+    if (wait === 1) return '明天开始';
+    return wait + ' 天后开始';
+  }
+  return '';
+}
+
+// 只保留可稳定加载的图片地址；本地临时路径（wxfile://、http://tmp/…）重进页面后必然失效
+function normalizePhoto(v) {
+  if (!v) return '';
+  v = String(v);
+  if (v.indexOf('cloud://') === 0) return v;
+  if (/^https:\/\//i.test(v)) return v;
+  return '';
+}
+
+// 图片预览字段：编辑面板用 _display 承载临时链接，表单仍保存原始 cloud:// fileID
+var PHOTO_DISPLAY_KEYS = {
+  catch_photo_url: 'catchPhotoDisplay',
+  spot_photo1_url: 'spotPhoto1Display',
+  spot_photo2_url: 'spotPhoto2Display',
+};
+
 Page({
   data: {
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
     competition: null,
     fixedSpecies: '',
     top3: [],
@@ -31,6 +102,19 @@ Page({
     editingEntryId: null,
     // 详情查看面板
     showDetailPanel: false,
+    // 数据纠错反馈
+    showFeedbackPanel: false,
+    feedbackEntry: null,
+    feedbackReason: '',
+    feedbackText: '',
+    feedbackSubmitting: false,
+    feedbackReasons: [
+      { value: 'wrong_length', label: '长度/重量有误' },
+      { value: 'wrong_player', label: '钓手信息有误' },
+      { value: 'wrong_photo', label: '鱼获图不对' },
+      { value: 'duplicate', label: '重复记录' },
+      { value: 'other', label: '其他问题' },
+    ],
     detailEntry: null,
     saving: false,
     entryForm: {
@@ -57,6 +141,10 @@ Page({
     catchPhotoTemp: '',
     spotPhoto1Temp: '',
     spotPhoto2Temp: '',
+    // 编辑面板图片预览地址（cloud:// 转临时链接或本地临时路径）
+    catchPhotoDisplay: '',
+    spotPhoto1Display: '',
+    spotPhoto2Display: '',
     // 潮水选择
     tideDirectionOptions: [
       { label: '涨潮', value: 'rising' },
@@ -86,15 +174,32 @@ Page({
       return;
     }
     this._id = id;
-    // 默认关闭分享，仅管理员在权限校验通过后开启
-    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+    // 榜单所有人可转发，用于拉新
+    wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this.loadCompetition(id);
   },
 
   onShow: function() {
-    if (this._id) {
-      this.checkCompetitionPermission();
-    }
+    if (!this._id) return;
+    this.checkCompetitionPermission();
+    // 从编辑页返回时静默刷新，避免停留在旧数据
+    if (this._shownOnce) this.loadCompetition(this._id, true);
+    this._shownOnce = true;
+  },
+
+  // 自定义下拉刷新（原生指示器已在 json 中关闭）
+  onPageScroll: function(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart: function(e) {
+    // 面板打开时手势属于面板内部滚动，不接管
+    if (this.data.showEntryPanel || this.data.showDetailPanel || this.data.showReviewPanel || this.data.showFeedbackPanel) return;
+    pullRefresh.onTouchStart(this, e);
+  },
+  onPullTouchMove: function(e) { pullRefresh.onTouchMove(this, e); },
+  onPullTouchEnd: function() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
+
+  onPullDownRefresh: function() {
+    if (!this._id) return Promise.resolve();
+    return Promise.resolve(this.loadCompetition(this._id, true));
   },
 
   checkCompetitionPermission: function() {
@@ -115,23 +220,19 @@ Page({
           isSuperAdmin: res.result.isSuperAdmin,
           isAdmin: res.result.canEdit
         });
-        if (res.result.canEdit) {
-          wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-        } else {
-          wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-        }
+        wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
       }
     }).catch(function(err) {
       console.error('checkCompetitionPermission error:', err);
     });
   },
 
-  loadCompetition: function(id) {
+  loadCompetition: function(id, silent) {
     var that = this;
-    this.setData({ loading: true });
+    if (!silent) this.setData({ loading: true });
     
     var db = app.globalData.db;
-    db.collection('competitions').doc(id).get().then(function(res) {
+    return db.collection('competitions').doc(id).get().then(function(res) {
       var competition = res.data;
       var competitionName = competition.name || '';
       var speciesText = (competition.target_species || '') + ' ' + competitionName;
@@ -158,10 +259,10 @@ Page({
           total_weight_g: e.total_weight_g,
           spot: e.spot,
           note: e.note,
-          photo_url: e.catch_photo_url || e.photo_url,
-          catch_photo_url: e.catch_photo_url || e.photo_url,
-          spot_photo1_url: e.spot_photo1_url,
-          spot_photo2_url: e.spot_photo2_url,
+          photo_url: normalizePhoto(e.catch_photo_url || e.photo_url),
+          catch_photo_url: normalizePhoto(e.catch_photo_url || e.photo_url),
+          spot_photo1_url: normalizePhoto(e.spot_photo1_url),
+          spot_photo2_url: normalizePhoto(e.spot_photo2_url),
           catch_date: e.catch_date,
           catch_time: e.catch_time,
           catchTimeDisplay: (function() {
@@ -193,7 +294,14 @@ Page({
       });
 
       competition.entries = sorted;
-      var statusInfo = STATUS_MAP[competition.status] || {};
+      var startDate = competition.start_date || competition.date || '';
+      var endDate = competition.end_date || '';
+      competition.startDate = startDate;
+      competition.endDate = endDate;
+      competition.periodText = formatPeriod(startDate, endDate);
+      competition.derivedStatus = deriveStatus(startDate, endDate, competition.status);
+      competition.timeHint = timeHint(competition.derivedStatus, startDate, endDate);
+      var statusInfo = STATUS_MAP[competition.derivedStatus] || {};
       competition.statusLabel = statusInfo.label || competition.status;
       competition.statusColor = statusInfo.color || '#999';
 
@@ -205,11 +313,61 @@ Page({
         loading: false,
       });
 
+      that._attachPhotoTempUrls(sorted);
+
       that.checkCompetitionPermission();
     }).catch(function(err) {
       console.error('加载比赛详情失败', err);
-      wx.showToast({ title: '加载失败', icon: 'error' });
+      if (!silent) wx.showToast({ title: '加载失败', icon: 'error' });
       that.setData({ loading: false });
+    });
+  },
+
+  // 批量把 cloud:// fileID 转成可稳定展示的临时 URL（仅内存缓存，不回写数据库）
+  _attachPhotoTempUrls: function(entries) {
+    var that = this;
+    // 每次加载重置：拿不到新链接时，分享卡片宁可不带图，也不用过期链接
+    that._photoTs = 0;
+    var ids = [];
+    (entries || []).forEach(function(e) {
+      ['catch_photo_url', 'spot_photo1_url', 'spot_photo2_url'].forEach(function(k) {
+        if (e[k] && String(e[k]).indexOf('cloud://') === 0) ids.push(e[k]);
+      });
+    });
+    if (!ids.length) return;
+    var uniq = Array.from(new Set(ids));
+    // getTempFileURL 单次最多 50 个 fileID，分批请求
+    var batches = [];
+    for (var s = 0; s < uniq.length; s += 50) batches.push(uniq.slice(s, s + 50));
+    Promise.all(batches.map(function(batch) {
+      return wx.cloud.getTempFileURL({ fileList: batch }).then(function(res) {
+        return res.fileList || [];
+      }).catch(function() { return []; });
+    })).then(function(list) {
+      var map = {};
+      list.forEach(function(fileList) {
+        fileList.forEach(function(f) {
+          if (f.status === 0 && f.tempFileURL) map[f.fileID] = f.tempFileURL;
+        });
+      });
+      var patch = {};
+      entries.forEach(function(e, i) {
+        var base = i < 3 ? 'top3[' + i + ']' : 'rest[' + (i - 3) + ']';
+        ['catch_photo_url', 'spot_photo1_url', 'spot_photo2_url'].forEach(function(k) {
+          var url = map[e[k]];
+          // 分享卡片与 <image> 只认 https，cloud:// 一律不落地成展示地址
+          if (!e[k] || !url || !/^https:\/\//i.test(url)) return;
+          patch[base + '.' + k + '_display'] = url;
+          // 榜单列表按 competition.entries 渲染，打开详情面板也取自这里，需同步
+          patch['competition.entries[' + i + '].' + k + '_display'] = url;
+        });
+      });
+      if (Object.keys(patch).length) {
+        that.setData(patch);
+        that._photoTs = Date.now();
+      }
+    }).catch(function(err) {
+      console.warn('鱼获图临时链接获取失败', err);
     });
   },
 
@@ -261,6 +419,9 @@ Page({
       catchPhotoTemp: '',
       spotPhoto1Temp: '',
       spotPhoto2Temp: '',
+      catchPhotoDisplay: '',
+      spotPhoto1Display: '',
+      spotPhoto2Display: '',
       entryForm: this._emptyForm(),
     });
   },
@@ -313,6 +474,49 @@ Page({
         spot_lon: entry.spot_lon ? String(entry.spot_lon) : '',
       },
     });
+    this._attachEntryFormPhotoUrls(entry);
+  },
+
+  // 编辑面板里的图片同样不能直接依赖 cloud:// 渲染，统一换成可展示地址
+  _attachEntryFormPhotoUrls: function(entry) {
+    var that = this;
+    Object.keys(PHOTO_DISPLAY_KEYS).forEach(function(k) {
+      var displayKey = PHOTO_DISPLAY_KEYS[k];
+      var raw = that.data.entryForm[k];
+      if (!raw) {
+        var clear = {};
+        clear[displayKey] = '';
+        that.setData(clear);
+        return;
+      }
+      // 列表阶段已换取过临时链接，直接复用
+      var cached = entry && entry[k + '_display'];
+      var init = {};
+      init[displayKey] = cached || (raw.indexOf('cloud://') === 0 ? '' : raw);
+      that.setData(init);
+      if (cached || raw.indexOf('cloud://') !== 0) return;
+      that._resolvePhotoUrl(raw).then(function(url) {
+        if (!url) return;
+        var patch = {};
+        patch[displayKey] = url;
+        that.setData(patch);
+      });
+    });
+  },
+
+  // 单个图片地址转可展示链接（cloud:// → 临时 URL）
+  _resolvePhotoUrl: function(url) {
+    if (!url) return Promise.resolve('');
+    var s = String(url);
+    if (s.indexOf('cloud://') !== 0) return Promise.resolve(s);
+    return wx.cloud.getTempFileURL({ fileList: [s] }).then(function(res) {
+      var f = (res.fileList || [])[0];
+      if (!f || f.status !== 0 || !f.tempFileURL) return '';
+      return /^https:\/\//i.test(f.tempFileURL) ? f.tempFileURL : '';
+    }).catch(function(err) {
+      console.warn('图片临时链接获取失败', err);
+      return '';
+    });
   },
 
   closeEntryPanel: function() {
@@ -357,12 +561,15 @@ Page({
     if (type === 'catch') {
       obj['catchPhotoTemp'] = path;
       obj['entryForm.catch_photo_url'] = path;
+      obj['catchPhotoDisplay'] = path;
     } else if (type === 'spot1') {
       obj['spotPhoto1Temp'] = path;
       obj['entryForm.spot_photo1_url'] = path;
+      obj['spotPhoto1Display'] = path;
     } else if (type === 'spot2') {
       obj['spotPhoto2Temp'] = path;
       obj['entryForm.spot_photo2_url'] = path;
+      obj['spotPhoto2Display'] = path;
     }
     this.setData(obj);
   },
@@ -373,73 +580,75 @@ Page({
     if (type === 'catch') {
       obj['catchPhotoTemp'] = '';
       obj['entryForm.catch_photo_url'] = '';
+      obj['catchPhotoDisplay'] = '';
     } else if (type === 'spot1') {
       obj['spotPhoto1Temp'] = '';
       obj['entryForm.spot_photo1_url'] = '';
+      obj['spotPhoto1Display'] = '';
     } else if (type === 'spot2') {
       obj['spotPhoto2Temp'] = '';
       obj['entryForm.spot_photo2_url'] = '';
+      obj['spotPhoto2Display'] = '';
     }
     this.setData(obj);
   },
 
-  removePhoto: function(e) {
-    var type = e.currentTarget.dataset.type;
-    var obj = {};
-    if (type === 'catch') {
-      obj['catchPhotoTemp'] = '';
-      obj['entryForm.catch_photo_url'] = '';
-    } else if (type === 'spot1') {
-      obj['spotPhoto1Temp'] = '';
-      obj['entryForm.spot_photo1_url'] = '';
-    } else if (type === 'spot2') {
-      obj['spotPhoto2Temp'] = '';
-      obj['entryForm.spot_photo2_url'] = '';
-    }
-    this.setData(obj);
-  },
-
-  // 上传单张图片到云存储
+  // 上传单张图片到云存储；失败必须 reject，避免把失败静默存成 null
   _uploadOne: function(tempPath) {
-    return new Promise(function(resolve) {
-      if (!tempPath || tempPath.indexOf('cloud://') === 0) {
-        resolve(tempPath || '');
-        return;
-      }
-      var ext = tempPath.split('.').pop() || 'jpg';
+    return new Promise(function(resolve, reject) {
+      if (!tempPath) { resolve(''); return; }
+      // 已经是云文件，直接复用，避免重复上传
+      if (tempPath.indexOf('cloud://') === 0) { resolve(tempPath); return; }
+      var parts = tempPath.split('.');
+      var ext = (parts[parts.length - 1] || 'jpg').split('?')[0];
+      if (!/^[a-zA-Z0-9]{2,5}$/.test(ext)) ext = 'jpg';
       var cloudPath = 'leaderboard_photos/' + Date.now() + '_' + Math.random().toString(36).slice(2) + '.' + ext;
       wx.cloud.uploadFile({
         cloudPath: cloudPath,
         filePath: tempPath,
-      }).then(function(res) { resolve(res.fileID); }).catch(function() { resolve(''); });
+      }).then(function(res) {
+        if (!res || !res.fileID) {
+          reject(new Error('uploadFile 未返回 fileID'));
+          return;
+        }
+        resolve(res.fileID);
+      }).catch(function(err) {
+        console.error('图片上传失败', err);
+        reject(err);
+      });
     });
   },
 
   // 上传所有图片，返回 {catch_photo_url, spot_photo1_url, spot_photo2_url}
   uploadAllPhotos: function() {
     var that = this;
-    var temps = [
-      this.data.catchPhotoTemp,
-      this.data.spotPhoto1Temp,
-      this.data.spotPhoto2Temp,
-    ];
-    return Promise.all([
-      this._uploadOne(this.data.catchPhotoTemp || this.data.entryForm.catch_photo_url),
-      this._uploadOne(this.data.spotPhoto1Temp || this.data.entryForm.spot_photo1_url),
-      this._uploadOne(this.data.spotPhoto2Temp || this.data.entryForm.spot_photo2_url),
-    ]).then(function(urls) {
-      // 记录本次新上传的文件，检测不通过时清理
-      that._uploadedFileIds = [];
-      temps.forEach(function(temp, i) {
-        if (temp && temp.indexOf('cloud://') !== 0 && urls[i]) {
-          that._uploadedFileIds.push(urls[i]);
+    that._uploadedFileIds = [];
+    function upload(path) {
+      return that._uploadOne(path).catch(function(err) {
+        var e = err || new Error('图片上传失败');
+        e.uploadFailed = true;
+        throw e;
+      }).then(function(url) {
+        // 记录本次新上传的文件，后续检测不通过或保存失败时清理
+        if (url && url.indexOf('cloud://') === 0 && path.indexOf('cloud://') !== 0) {
+          that._uploadedFileIds.push(url);
         }
+        return url;
       });
+    }
+    return Promise.all([
+      upload(this.data.catchPhotoTemp || this.data.entryForm.catch_photo_url),
+      upload(this.data.spotPhoto1Temp || this.data.entryForm.spot_photo1_url),
+      upload(this.data.spotPhoto2Temp || this.data.entryForm.spot_photo2_url),
+    ]).then(function(urls) {
       return {
-        catch_photo_url: urls[0] || null,
-        spot_photo1_url: urls[1] || null,
-        spot_photo2_url: urls[2] || null,
+        catch_photo_url: urls[0] || '',
+        spot_photo1_url: urls[1] || '',
+        spot_photo2_url: urls[2] || '',
       };
+    }).catch(function(err) {
+      // 部分图片上传失败时，已上传的也要清掉，避免云存储残留
+      return that._cleanupUploaded().then(function() { return Promise.reject(err); });
     });
   },
 
@@ -591,6 +800,13 @@ Page({
       wx.showLoading({ title: '上传图片…' });
       return that.uploadAllPhotos();
     }).then(function(photos) {
+      // 上传结果必须是云文件，否则入库后无法展示
+      if (!photos.catch_photo_url || photos.catch_photo_url.indexOf('cloud://') !== 0) {
+        wx.hideLoading();
+        that.setData({ saving: false });
+        wx.showToast({ title: '图片上传失败，请重试', icon: 'none' });
+        return Promise.reject({ handled: true });
+      }
       // 3. 图片内容安全检测
       return that._checkAllImages(photos).then(function(imgResult) {
         if (!imgResult.safe) {
@@ -647,6 +863,9 @@ Page({
           catchPhotoTemp: '',
           spotPhoto1Temp: '',
           spotPhoto2Temp: '',
+          catchPhotoDisplay: '',
+          spotPhoto1Display: '',
+          spotPhoto2Display: '',
         });
         that.loadCompetition(that._id);
       } else {
@@ -657,12 +876,16 @@ Page({
       that.setData({ saving: false });
       if (err && err.handled) return; // 检测不通过已提示
       console.error('保存失败', err);
-      wx.showToast({ title: '保存失败，请重试', icon: 'error' });
+      wx.showToast({
+        title: err && err.uploadFailed ? '图片上传失败，请重试' : '保存失败，请重试',
+        icon: 'none',
+      });
     });
   },
 
   // ===== 查看详情面板（所有用户）=====
   openEntryDetail: function(e) {
+    var that = this;
     var id = e.currentTarget.dataset.id;
     var entries = this.data.competition.entries || [];
     var entry = null;
@@ -672,14 +895,98 @@ Page({
     if (!entry) return;
 
     // 仅展示文字信息，不展示坐标与地图
+    var detailEntry = Object.assign({}, entry);
     this.setData({
       showDetailPanel: true,
-      detailEntry: Object.assign({}, entry),
+      detailEntry: detailEntry,
+    });
+
+    // 列表阶段的批量换链失败时，这里按条兜底再换一次
+    Object.keys(PHOTO_DISPLAY_KEYS).forEach(function(k) {
+      if (!detailEntry[k] || detailEntry[k + '_display']) return;
+      that._resolvePhotoUrl(detailEntry[k]).then(function(url) {
+        if (!url) return;
+        var patch = {};
+        patch['detailEntry.' + k + '_display'] = url;
+        that.setData(patch);
+      });
     });
   },
 
   closeDetailPanel: function() {
     this.setData({ showDetailPanel: false, detailEntry: null });
+  },
+
+  // ── 数据纠错反馈 ──────────────────────────────────────
+  openFeedbackPanel: function() {
+    var entry = this.data.detailEntry;
+    if (!entry) return;
+    this.setData({
+      showFeedbackPanel: true,
+      feedbackEntry: entry,
+      feedbackReason: '',
+      feedbackText: '',
+      feedbackSubmitting: false,
+    });
+  },
+
+  closeFeedbackPanel: function() {
+    if (this.data.feedbackSubmitting) return;
+    this.setData({ showFeedbackPanel: false });
+  },
+
+  onPickFeedbackReason: function(e) {
+    this.setData({ feedbackReason: e.currentTarget.dataset.value });
+  },
+
+  onFeedbackInput: function(e) {
+    this.setData({ feedbackText: e.detail.value });
+  },
+
+  submitFeedback: function() {
+    var that = this;
+    if (this.data.feedbackSubmitting) return;
+
+    var reason = this.data.feedbackReason;
+    if (!reason) {
+      wx.showToast({ title: '请选择问题类型', icon: 'none' });
+      return;
+    }
+
+    var entry = this.data.feedbackEntry || {};
+    var competition = this.data.competition || {};
+
+    this.setData({ feedbackSubmitting: true });
+    wx.showLoading({ title: '提交中', mask: true });
+
+    wx.cloud.callFunction({
+      name: 'competitionFeedback',
+      data: {
+        action: 'submit',
+        competitionId: this._id,
+        competitionName: competition.name || '',
+        entryId: entry.id,
+        entryPlayerName: entry.player_name || '',
+        entryLengthCm: entry.length_cm,
+        reasonType: reason,
+        reasonText: this.data.feedbackText,
+      },
+    }).then(function(res) {
+      var r = (res && res.result) || {};
+      wx.hideLoading();
+      that.setData({ feedbackSubmitting: false });
+      if (!r.success) {
+        wx.showToast({ title: r.error || '提交失败', icon: 'none' });
+        return;
+      }
+      that.setData({ showFeedbackPanel: false });
+      wx.showToast({ title: r.duplicate ? '已反馈过，等待处理' : '已提交，感谢反馈', icon: 'success' });
+    }).catch(function(err) {
+      console.error('提交反馈失败', err);
+      wx.hideLoading();
+      that.setData({ feedbackSubmitting: false });
+      wx.showToast({ title: '提交失败，请重试', icon: 'none' });
+    });
   },
 
   // 从详情面板进入编辑（管理员）
@@ -1036,7 +1343,7 @@ Page({
 
         ctx.font = '24px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        var subtitle = (competition.date || '') + ' · ' + (competition.location || '');
+        var subtitle = (competition.periodText || competition.date || '') + ' · ' + (competition.location || '');
         ctx.fillText(subtitle, W / 2, 100);
 
         ctx.font = '20px sans-serif';
@@ -1136,28 +1443,37 @@ Page({
       });
   },
 
+  // 分享卡片图：取第一条真正有图的记录；临时链接有效期约 2 小时，超 110 分钟不再使用，避免卡片图裂
+  _shareImage: function() {
+    if (!this._photoTs || Date.now() - this._photoTs > 110 * 60 * 1000) return '';
+    var entries = (this.data.competition && this.data.competition.entries) || [];
+    for (var i = 0; i < entries.length; i++) {
+      var url = entries[i].catch_photo_url_display;
+      if (url && /^https:\/\//i.test(url)) return url;
+    }
+    return '';
+  },
+
   onShareAppMessage: function() {
     var competition = this.data.competition;
+    var path = '/pages/competition/competition-detail?id=' + this._id;
     if (!competition) {
-      return {
-        title: '钓鱼榜单',
-        path: '/pages/competition/competition-detail?id=' + this._id,
-      };
+      return { title: '钓鱼榜单 · 看看本期排名', path: path };
     }
 
-    var entries = competition.entries || [];
-    var top1 = entries[0];
-    var entryCount = entries.length;
-
-    var title = competition.name;
+    var top1 = (competition.entries || [])[0];
+    var title = '🏆 ' + competition.name;
     if (top1 && top1.player_name) {
-      title = '🏆 ' + competition.name;
+      title += ' | 榜首 ' + top1.player_name + (top1.length_cm ? ' ' + top1.length_cm + 'cm' : '');
+    } else {
+      title += ' | 快来围观排名';
     }
 
-    return {
-      title: title,
-      path: '/pages/competition/competition-detail?id=' + this._id,
-    };
+    var payload = { title: title, path: path };
+    // 分享卡片用鱼获图（必须是 https 临时链接，cloud:// 不被分享卡片支持）
+    var img = this._shareImage();
+    if (img) payload.imageUrl = img;
+    return payload;
   },
 
   onShareTimeline: function() {
@@ -1169,20 +1485,16 @@ Page({
       };
     }
 
-    var entries = competition.entries || [];
-    var top1 = entries[0];
-
+    var top1 = (competition.entries || [])[0];
     var title = '🏆 ' + competition.name;
     if (top1 && top1.player_name) {
       title += ' | 榜首：' + top1.player_name;
-      if (top1.length_cm) {
-        title += ' ' + top1.length_cm + 'cm';
-      }
+      if (top1.length_cm) title += ' ' + top1.length_cm + 'cm';
     }
 
-    return {
-      title: title,
-      query: 'id=' + this._id,
-    };
+    var payload = { title: title, query: 'id=' + this._id };
+    var img = this._shareImage();
+    if (img) payload.imageUrl = img;
+    return payload;
   },
 });

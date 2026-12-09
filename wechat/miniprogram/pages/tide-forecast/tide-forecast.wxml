@@ -165,10 +165,11 @@
 
           <!-- 海水：从当前潮位（或拖动值）向下填充到图表底部 -->
           <view wx:if="{{ seaLevelY != null }}" class="sea-water" style="top: {{ seaLevelY }}%">
-            <view
-              class="sea-water-surface"
-              style="height: {{ seaWaveAmp * 1.8 }}rpx; background-size: {{ seaWaveAmp * 3.2 }}rpx 100%; animation-duration: {{ seaWaveDur }}s"
-            ></view>
+            <!-- 水面：远/近两层波形同向不同速漂移，叠加轻微起伏 -->
+            <view class="sea-water-surface" style="height: {{ seaWaveAmp * 3 }}rpx">
+              <view class="sea-wave sea-wave--far" style="animation-duration: {{ seaWaveDur * 2.1 }}s"></view>
+              <view class="sea-wave sea-wave--near" style="animation-duration: {{ seaWaveDur * 1.1 }}s"></view>
+            </view>
           </view>
 
           <view

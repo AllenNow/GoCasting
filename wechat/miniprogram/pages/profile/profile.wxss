@@ -114,6 +114,35 @@
   margin-top: 4rpx;
 }
 
+/* 资料完善引导 */
+.profile-guide {
+  display: flex;
+  align-items: center;
+  margin-top: 20rpx;
+  padding: 10rpx 10rpx 10rpx 20rpx;
+  background: rgba(255,255,255,0.16);
+  border-radius: 999rpx;
+  max-width: 620rpx;
+}
+
+.guide-text {
+  flex: 1;
+  font-size: 22rpx;
+  line-height: 1.4;
+  color: rgba(255,255,255,0.92);
+}
+
+.guide-close {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  padding: 8rpx 18rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(255,255,255,0.24);
+  border-radius: 999rpx;
+}
+
 /* ===== 菜单 ===== */
 .menu-section {
   padding: 24rpx;
@@ -226,7 +255,7 @@
 }
 
 .safe-bottom {
-  height: 40rpx;
+  height: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 /* ===== 渔获统计 ===== */

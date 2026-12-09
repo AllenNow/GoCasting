@@ -12,7 +12,7 @@
     </view>
 
     <!-- 头像 -->
-    <button class="avatar-btn" hover-class="press" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+    <button class="avatar-btn" hover-class="press" open-type="chooseAvatar" bindtap="onAvatarTap" bindchooseavatar="onChooseAvatar">
       <image wx:if="{{ userInfo && userInfo.avatarUrl }}" class="avatar" src="{{ userInfo.avatarUrl }}" mode="aspectFill" />
       <view wx:else class="avatar-placeholder">🎣</view>
     </button>
@@ -29,6 +29,12 @@
         placeholder-class="nickname-placeholder"
       />
       <text class="edit-hint">点击修改昵称</text>
+    </view>
+
+    <!-- 资料完善引导：首次进入且资料未完善时展示，可关闭 -->
+    <view wx:if="{{ showProfileGuide }}" class="profile-guide">
+      <text class="guide-text">点头像可用微信头像，点昵称可用微信昵称</text>
+      <view class="guide-close" hover-class="press-dim" catchtap="dismissProfileGuide">知道了</view>
     </view>
   </view>
 
@@ -56,6 +62,14 @@
       <view class="menu-item" hover-class="press-dim" bindtap="goDisclaimer">
         <text class="menu-icon">⚠️</text>
         <text class="menu-label">免责声明</text>
+        <text class="menu-arrow">›</text>
+      </view>
+
+      <!-- 赛事管理员 / 超管：榜单数据反馈审核 -->
+      <view wx:if="{{ role !== 'viewer' }}" class="menu-item" hover-class="press-dim" bindtap="goFeedbackReview">
+        <text class="menu-icon">🛠️</text>
+        <text class="menu-label">数据反馈审核</text>
+        <view wx:if="{{ feedbackCount > 0 }}" class="badge">{{ feedbackCount }}</view>
         <text class="menu-arrow">›</text>
       </view>
 
@@ -87,7 +101,7 @@
   <view class="about-section">
     <text class="about-title">GoCasting</text>
     <text class="about-desc">潮汐天气与钓鱼助手</text>
-    <text class="about-version">版本 1.1.0</text>
+    <text class="about-version">版本 2.0.1</text>
   </view>
 
   <view class="safe-bottom"></view>

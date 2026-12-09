@@ -4,6 +4,9 @@
 .page-bg {
   min-height: 100vh;
   background: #f0f4f8;
+  /* 自定义 TabBar 是 fixed 覆盖层，页面底部要留出它的高度，否则最后一块内容会被压住 */
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 /* ── 加载状态 ────────────────────────────────────────────── */
@@ -154,38 +157,63 @@
   right: 0;
   bottom: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(79, 195, 161, 0.26) 0%, rgba(26, 127, 90, 0.08) 100%);
-  border-top: 1rpx solid rgba(26, 127, 90, 0.22);
+  background: linear-gradient(180deg, rgba(79, 195, 161, 0.20) 0%, rgba(45, 158, 124, 0.13) 42%, rgba(26, 127, 90, 0.06) 100%);
   z-index: 1;
   pointer-events: none;
   transition: top 0.12s linear;
 }
+
+/* 水面容器：整体做很轻的上下起伏，像水面呼吸 */
 .sea-water-surface {
   position: absolute;
   left: 0;
+  right: 0;
   top: 0;
-  width: 200%;
-  background-image: radial-gradient(circle at 50% 100%, rgba(255, 255, 255, 0.42) 0 38%, rgba(255, 255, 255, 0) 41%);
-  background-repeat: repeat-x;
-  animation-name: sea-surface-breathe;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
+  animation: sea-surface-breathe 5.2s ease-in-out infinite alternate;
 }
-/* 像沙滩上的浪：向前推 → 退回去 → 再推，带一点起伏和明暗呼吸 */
+
+/* 两层波形：同向漂移、速度不同，形成前后景深 */
+.sea-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background-repeat: repeat-x;
+  background-position: 0 0;
+}
+
+.sea-wave--far {
+  opacity: 0.55;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='160'%20height='40'%20viewBox='0%200%20160%2040'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffffff'%20stop-opacity='0.34'/%3E%3Cstop%20offset='0.16'%20stop-color='%23ffffff'%20stop-opacity='0.20'/%3E%3Cstop%20offset='1'%20stop-color='%23ffffff'%20stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%208Q20%203%2040%208T80%208T120%208T160%208L160%2040L0%2040Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%208Q20%203%2040%208T80%208T120%208T160%208'%20fill='none'%20stroke='%23ffffff'%20stroke-opacity='0.5'%20stroke-width='1.8'/%3E%3C/svg%3E");
+  background-size: 132rpx 100%;
+  animation: sea-drift-far linear infinite;
+}
+
+.sea-wave--near {
+  opacity: 0.85;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='120'%20height='40'%20viewBox='0%200%20120%2040'%20preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23ffffff'%20stop-opacity='0.44'/%3E%3Cstop%20offset='0.14'%20stop-color='%23ffffff'%20stop-opacity='0.26'/%3E%3Cstop%20offset='1'%20stop-color='%23ffffff'%20stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d='M0%208Q15%202%2030%208T60%208T90%208T120%208L120%2040L0%2040Z'%20fill='url(%23g)'/%3E%3Cpath%20d='M0%208Q15%202%2030%208T60%208T90%208T120%208'%20fill='none'%20stroke='%23ffffff'%20stroke-opacity='0.68'%20stroke-width='2.2'/%3E%3C/svg%3E");
+  background-size: 92rpx 100%;
+  animation: sea-drift-near linear infinite;
+}
+
+/* 位移量 = 各自波形宽度，保证循环无跳变 */
+@keyframes sea-drift-far {
+  from { background-position: 0 0; }
+  to   { background-position: -132rpx 0; }
+}
+
+@keyframes sea-drift-near {
+  from { background-position: 0 0; }
+  to   { background-position: -92rpx 0; }
+}
+
+/* 极轻的上下起伏：幅度小于 3rpx，只做“活”的暗示 */
 @keyframes sea-surface-breathe {
-  0% {
-    transform: translateX(0) scaleY(0.82);
-    opacity: 0.55;
-  }
-  55% {
-    transform: translateX(-4.5%) scaleY(1.08);
-    opacity: 0.85;
-  }
-  100% {
-    transform: translateX(1.5%) scaleY(0.92);
-    opacity: 0.65;
-  }
+  from { transform: translateY(1rpx); }
+  to   { transform: translateY(-2rpx); }
 }
 
 /* 当前时刻游标 */
@@ -724,25 +752,29 @@
   position: fixed;
   inset: 0;
   background: rgba(0,0,0,0.45);
-  z-index: 100;
+  z-index: 1000;
 }
 
 /* 面板本体：默认藏在屏幕下方，open 时滑入 */
 .place-panel {
   position: fixed;
+  /* 关闭态贴底：配合 translateY(100%) 才能完全移出屏幕，不会在 TabBar 上方露出一条 */
   bottom: 0;
   left: 0;
   right: 0;
   background: #fff;
   border-radius: 32rpx 32rpx 0 0;
-  z-index: 101;
+  z-index: 1001;
   max-height: 82vh;
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
   transform: translateY(100%);
   transition: transform 0.3s cubic-bezier(0.32,0.72,0,1), bottom 0.2s ease, max-height 0.2s ease;
 }
 .place-panel-open {
+  /* 打开时贴底并盖住 TabBar，避免面板下方露出灰条 */
+  bottom: 0;
   transform: translateY(0);
 }
 
@@ -1265,14 +1297,15 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.42);
-  z-index: 998;
+  z-index: 1000;
 }
 .grade-sheet {
   position: fixed;
   left: 0;
   right: 0;
+  /* 贴底并盖住自定义 TabBar，避免面板与 Tab 栏之间露出灰条 */
   bottom: 0;
-  z-index: 999;
+  z-index: 1001;
   background: #fff;
   border-radius: 32rpx 32rpx 0 0;
   padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
@@ -1329,14 +1362,15 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.42);
-  z-index: 998;
+  z-index: 1000;
 }
 .metric-sheet {
   position: fixed;
   left: 0;
   right: 0;
+  /* 贴底并盖住自定义 TabBar，避免面板与 Tab 栏之间露出灰条 */
   bottom: 0;
-  z-index: 999;
+  z-index: 1001;
   background: #fff;
   border-radius: 32rpx 32rpx 0 0;
   padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));

@@ -4,6 +4,7 @@
   min-height: 100vh;
   background: #f4f6f4;
   padding: 24rpx;
+  padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

@@ -1,5 +1,15 @@
 <!-- pages/competition/competition-detail.wxml — 比赛详情 & 榜单 -->
-<view class="page-container">
+<import src="../../templates/pull-refresh.wxml" />
+<view
+  class="page-container"
+  bindtouchstart="onPullTouchStart"
+  bindtouchmove="onPullTouchMove"
+  bindtouchend="onPullTouchEnd"
+  bindtouchcancel="onPullTouchEnd"
+>
+
+  <!-- 自定义下拉刷新指示器：浪花 + 水滴 -->
+  <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
 
   <!-- 加载中 -->
   <view wx:if="{{ loading }}" class="loading-wrap">
@@ -12,21 +22,28 @@
     <view class="comp-header">
       <view class="comp-title-row">
         <text class="comp-title">{{ competition.name }}</text>
-        <view class="status-badge" style="background:{{ competition.statusColor }}">
-          {{ competition.statusLabel }}
+        <view class="comp-status">
+          <view class="status-badge" style="background:{{ competition.statusColor }}">
+            {{ competition.statusLabel }}
+          </view>
+          <text
+            wx:if="{{ competition.timeHint }}"
+            class="comp-time-hint comp-time-hint--{{ competition.derivedStatus }}"
+          >{{ competition.timeHint }}</text>
         </view>
       </view>
       <view class="comp-meta">
-        <text class="meta-item">📅 {{ competition.date }}</text>
+        <text class="meta-item">📅 {{ competition.periodText }}</text>
         <text wx:if="{{ competition.location }}" class="meta-item">📍 {{ competition.location }}</text>
+        <text wx:if="{{ competition.entries.length }}" class="meta-item">🎣 {{ competition.entries.length }} 条记录</text>
       </view>
       <text wx:if="{{ competition.description }}" class="comp-desc">{{ competition.description }}</text>
 
-      <!-- 管理员分享按钮 -->
-      <view wx:if="{{ canEdit }}" class="user-actions">
+      <!-- 分享按钮：所有用户都可用，榜单靠转发拉新 -->
+      <view class="user-actions">
         <button class="action-btn-secondary" open-type="share">
           <text class="btn-icon">📤</text>
-          <text class="btn-text">分享榜单</text>
+          <text class="btn-text">{{ canEdit ? '分享榜单' : '分享给钓友' }}</text>
         </button>
       </view>
 
@@ -70,7 +87,7 @@
         <text class="section-title">🏅 颁奖台</text>
         <view class="podium-row">
           <!-- 第2名（左侧，次高台）-->
-          <view wx:if="{{ top3.length >= 2 }}" class="podium-item podium-silver">
+          <view wx:if="{{ top3.length >= 2 }}" class="podium-item podium-silver" hover-class="press-dim" bindtap="openEntryDetail" data-id="{{ top3[1].id }}">
             <text class="podium-medal">🥈</text>
             <text class="podium-name">{{ top3[1].player_name }}</text>
             <text class="podium-stat">{{ top3[1].lengthDisplay }}</text>
@@ -79,7 +96,7 @@
             </view>
           </view>
           <!-- 第1名（中间，最高台）-->
-          <view class="podium-item podium-gold">
+          <view class="podium-item podium-gold" hover-class="press-dim" bindtap="openEntryDetail" data-id="{{ top3[0].id }}">
             <text class="podium-medal">🥇</text>
             <text class="podium-name">{{ top3[0].player_name }}</text>
             <text class="podium-stat podium-stat-gold">{{ top3[0].lengthDisplay }}</text>
@@ -88,7 +105,7 @@
             </view>
           </view>
           <!-- 第3名（右侧，最低台）-->
-          <view wx:if="{{ top3.length >= 3 }}" class="podium-item podium-bronze">
+          <view wx:if="{{ top3.length >= 3 }}" class="podium-item podium-bronze" hover-class="press-dim" bindtap="openEntryDetail" data-id="{{ top3[2].id }}">
             <text class="podium-medal">🥉</text>
             <text class="podium-name">{{ top3[2].player_name }}</text>
             <text class="podium-stat">{{ top3[2].lengthDisplay }}</text>
@@ -119,6 +136,15 @@
             data-id="{{ item.id }}"
           >
             <text class="entry-medal">{{ item.medal }}</text>
+            <!-- 鱼获缩略图：有图才占位，避免空框 -->
+            <image
+              wx:if="{{ item.catch_photo_url }}"
+              class="entry-thumb"
+              src="{{ item.catch_photo_url_display || item.catch_photo_url }}"
+              mode="aspectFill"
+              data-url="{{ item.catch_photo_url_display || item.catch_photo_url }}"
+              catchtap="previewImage"
+            />
             <view class="entry-info">
               <text class="entry-name">{{ item.player_name }}</text>
               <view class="entry-meta">
@@ -175,7 +201,7 @@
         <text class="form-label required">渔获尺寸图</text>
         <view class="photo-upload-area">
           <view wx:if="{{ entryForm.catch_photo_url }}" class="photo-preview-wrap" bindtap="choosePhoto" data-type="catch">
-            <image class="photo-preview" src="{{ entryForm.catch_photo_url }}" mode="aspectFill" />
+            <image class="photo-preview" src="{{ catchPhotoDisplay || entryForm.catch_photo_url }}" mode="aspectFill" />
             <view class="photo-remove-btn" catchtap="removePhoto" data-type="catch">✕</view>
           </view>
           <view wx:else class="photo-add-btn" bindtap="choosePhoto" data-type="catch">
@@ -190,7 +216,7 @@
         <text class="form-label">钓点环境图（选填）</text>
         <view class="photo-upload-area">
           <view wx:if="{{ entryForm.spot_photo1_url }}" class="photo-preview-wrap" bindtap="choosePhoto" data-type="spot1">
-            <image class="photo-preview" src="{{ entryForm.spot_photo1_url }}" mode="aspectFill" />
+            <image class="photo-preview" src="{{ spotPhoto1Display || entryForm.spot_photo1_url }}" mode="aspectFill" />
             <view class="photo-remove-btn" catchtap="removePhoto" data-type="spot1">✕</view>
           </view>
           <view wx:else class="photo-add-btn" bindtap="choosePhoto" data-type="spot1">
@@ -198,7 +224,7 @@
             <text class="photo-add-text">环境1</text>
           </view>
           <view wx:if="{{ entryForm.spot_photo2_url }}" class="photo-preview-wrap" bindtap="choosePhoto" data-type="spot2">
-            <image class="photo-preview" src="{{ entryForm.spot_photo2_url }}" mode="aspectFill" />
+            <image class="photo-preview" src="{{ spotPhoto2Display || entryForm.spot_photo2_url }}" mode="aspectFill" />
             <view class="photo-remove-btn" catchtap="removePhoto" data-type="spot2">✕</view>
           </view>
           <view wx:else class="photo-add-btn" bindtap="choosePhoto" data-type="spot2">
@@ -331,7 +357,11 @@
     <scroll-view scroll-y class="detail-scroll">
       <!-- 渔获尺寸图 -->
       <view wx:if="{{ detailEntry.catch_photo_url }}" class="detail-photo-main">
-        <image src="{{ detailEntry.catch_photo_url }}" mode="widthFix" class="detail-main-img" bindtap="previewImage" data-url="{{ detailEntry.catch_photo_url }}" />
+        <image src="{{ detailEntry.catch_photo_url_display || detailEntry.catch_photo_url }}" mode="widthFix" class="detail-main-img" bindtap="previewImage" data-url="{{ detailEntry.catch_photo_url_display || detailEntry.catch_photo_url }}" />
+      </view>
+      <view wx:else class="detail-photo-empty">
+        <text class="detail-photo-empty-icon">📷</text>
+        <text class="detail-photo-empty-text">该记录暂无鱼获图</text>
       </view>
 
       <!-- 核心数据 -->
@@ -375,12 +405,22 @@
       </view>
 
       <!-- 钓点环境图 -->
-      <view wx:if="{{ detailEntry.spot_photo1_url || detailEntry.spot_photo2_url }}" class="detail-env-section">
+      <view class="detail-env-section">
         <text class="detail-env-title">🏖️ 钓点环境</text>
-        <view class="detail-env-photos">
-          <image wx:if="{{ detailEntry.spot_photo1_url }}" src="{{ detailEntry.spot_photo1_url }}" mode="aspectFill" class="detail-env-img" bindtap="previewImage" data-url="{{ detailEntry.spot_photo1_url }}" />
-          <image wx:if="{{ detailEntry.spot_photo2_url }}" src="{{ detailEntry.spot_photo2_url }}" mode="aspectFill" class="detail-env-img" bindtap="previewImage" data-url="{{ detailEntry.spot_photo2_url }}" />
+        <view wx:if="{{ detailEntry.spot_photo1_url || detailEntry.spot_photo2_url }}" class="detail-env-photos">
+          <image wx:if="{{ detailEntry.spot_photo1_url }}" src="{{ detailEntry.spot_photo1_url_display || detailEntry.spot_photo1_url }}" mode="aspectFill" class="detail-env-img" bindtap="previewImage" data-url="{{ detailEntry.spot_photo1_url_display || detailEntry.spot_photo1_url }}" />
+          <image wx:if="{{ detailEntry.spot_photo2_url }}" src="{{ detailEntry.spot_photo2_url_display || detailEntry.spot_photo2_url }}" mode="aspectFill" class="detail-env-img" bindtap="previewImage" data-url="{{ detailEntry.spot_photo2_url_display || detailEntry.spot_photo2_url }}" />
         </view>
+        <view wx:else class="detail-photo-empty">
+          <text class="detail-photo-empty-icon">🏖️</text>
+          <text class="detail-photo-empty-text">该记录暂无钓点环境图</text>
+        </view>
+      </view>
+      <!-- 数据纠错入口 -->
+      <view class="detail-feedback-entry" hover-class="press-dim" bindtap="openFeedbackPanel">
+        <text class="detail-feedback-icon">⚠️</text>
+        <text class="detail-feedback-text">数据有误？反馈给赛事管理员</text>
+        <text class="menu-arrow">›</text>
       </view>
     </scroll-view>
 
@@ -391,6 +431,43 @@
         <view class="btn-outline detail-edit-btn" bindtap="editFromDetail">✏️ 编辑</view>
         <view class="btn-danger-outline detail-del-btn" bindtap="deleteFromDetail">🗑️ 删除</view>
       </block>
+    </view>
+  </view>
+
+  <!-- ═══ 数据错误反馈弹窗 ═══ -->
+  <view wx:if="{{ showFeedbackPanel }}" class="panel-overlay" bindtap="closeFeedbackPanel"></view>
+  <view class="entry-panel feedback-panel {{ showFeedbackPanel ? 'entry-panel--visible' : '' }}" wx:if="{{ showFeedbackPanel }}">
+    <view class="panel-handle"></view>
+    <view class="feedback-head">
+      <text class="feedback-title">⚠️ 反馈数据错误</text>
+      <text class="feedback-target">{{ feedbackEntry.player_name }} · {{ feedbackEntry.lengthDisplay }}</text>
+    </view>
+
+    <text class="feedback-label">问题类型</text>
+    <view class="feedback-reasons">
+      <view
+        wx:for="{{ feedbackReasons }}"
+        wx:key="value"
+        class="feedback-chip {{ feedbackReason === item.value ? 'feedback-chip--active' : '' }}"
+        hover-class="press-dim"
+        bindtap="onPickFeedbackReason"
+        data-value="{{ item.value }}"
+      >{{ item.label }}</view>
+    </view>
+
+    <text class="feedback-label">补充说明（选填）</text>
+    <textarea
+      class="feedback-textarea"
+      value="{{ feedbackText }}"
+      maxlength="200"
+      bindinput="onFeedbackInput"
+      placeholder="例如：实际长度是 28cm，榜单记录为 25cm"
+      placeholder-class="feedback-placeholder"
+    ></textarea>
+
+    <view class="panel-actions">
+      <view class="btn-outline panel-cancel-btn" bindtap="closeFeedbackPanel">取消</view>
+      <view class="btn-primary feedback-submit {{ feedbackSubmitting ? 'is-disabled' : '' }}" bindtap="submitFeedback">{{ feedbackSubmitting ? '提交中…' : '提交反馈' }}</view>
     </view>
   </view>
 

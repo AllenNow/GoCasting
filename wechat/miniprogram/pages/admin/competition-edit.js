@@ -11,6 +11,8 @@ Page({
     form: {
       name: '',
       date: '',
+      start_date: '',
+      end_date: '',
       location: '',
       description: '',
       status: 'upcoming',
@@ -72,7 +74,7 @@ Page({
     var month = String(now.getMonth() + 1).padStart(2, '0');
     var day = String(now.getDate()).padStart(2, '0');
     var today = now.getFullYear() + '-' + month + '-' + day;
-    this.setData({ 'form.date': today });
+    this.setData({ 'form.date': today, 'form.start_date': today });
 
     if (options.id) {
       this.setData({ isEdit: true, editId: options.id });
@@ -99,6 +101,8 @@ Page({
           form: {
             name: data.name || '',
             date: data.date || '',
+            start_date: data.start_date || data.date || '',
+            end_date: data.end_date || '',
             location: data.location || '',
             description: data.description || '',
             status: data.status || 'upcoming',
@@ -121,8 +125,12 @@ Page({
     this.setData(obj);
   },
 
-  onDateChange: function(e) {
-    this.setData({ 'form.date': e.detail.value });
+  onStartDateChange: function(e) {
+    this.setData({ 'form.start_date': e.detail.value, 'form.date': e.detail.value });
+  },
+
+  onEndDateChange: function(e) {
+    this.setData({ 'form.end_date': e.detail.value });
   },
 
   onStatusChange: function(e) {
@@ -143,8 +151,12 @@ Page({
       wx.showToast({ title: '请输入榜单名称', icon: 'none' }); 
       return;
     }
-    if (!form.date) {
-      wx.showToast({ title: '请选择榜单日期', icon: 'none' }); 
+    if (!form.start_date) {
+      wx.showToast({ title: '请选择开始日期', icon: 'none' }); 
+      return;
+    }
+    if (form.end_date && form.end_date < form.start_date) {
+      wx.showToast({ title: '结束日期不能早于开始日期', icon: 'none' });
       return;
     }
 
@@ -153,7 +165,9 @@ Page({
 
     var record = {
       name: form.name.trim(),
-      date: form.date,
+      date: form.start_date || form.date,
+      start_date: form.start_date || form.date,
+      end_date: form.end_date || '',
       location: form.location.trim(),
       description: form.description.trim(),
       status: form.status,

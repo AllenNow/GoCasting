@@ -18,6 +18,9 @@ exports.main = async (event, context) => {
     }
     
     let role = 'viewer';
+    // 最低可用版本：后台可在 admin_config 里改 min_version 动态收紧，无需发版
+    let minVersion = '2.0.1';
+    let updateTip = '';
     let permissions = {
       canCreateCompetition: false,
       canEditCompetition: false,
@@ -30,6 +33,8 @@ exports.main = async (event, context) => {
       const config = configRes.data[0];
       const superAdmins = config.super_admins || config.admins || [];
       const competitionAdmins = config.competition_admins || [];
+      minVersion = config.min_version || minVersion;
+      updateTip = config.update_tip || '';
 
       if (superAdmins.includes(OPENID)) {
         role = 'super_admin';
@@ -92,6 +97,8 @@ exports.main = async (event, context) => {
       permissions,
       applicationStatus,
       pendingCount,
+      minVersion,
+      updateTip,
       // 兼容旧版 checkAdmin
       isAdmin: role !== 'viewer'
     };

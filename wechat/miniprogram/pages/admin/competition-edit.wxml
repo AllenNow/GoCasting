@@ -15,12 +15,22 @@
       />
     </view>
 
-    <!-- 榜单日期 -->
+    <!-- 比赛起止日期 -->
     <view class="form-group">
-      <text class="form-label required">榜单日期 *</text>
-      <picker mode="date" value="{{ form.date }}" bindchange="onDateChange">
+      <text class="form-label required">开始日期 *</text>
+      <picker mode="date" value="{{ form.start_date }}" bindchange="onStartDateChange">
         <view class="picker-row">
-          <text class="picker-value">{{ form.date || '选择日期' }}</text>
+          <text class="picker-value">{{ form.start_date || '选择开始日期' }}</text>
+          <text class="picker-arrow">›</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">结束日期</text>
+      <picker mode="date" value="{{ form.end_date }}" bindchange="onEndDateChange">
+        <view class="picker-row">
+          <text class="picker-value">{{ form.end_date || '选择结束日期（可留空）' }}</text>
           <text class="picker-arrow">›</text>
         </view>
       </picker>

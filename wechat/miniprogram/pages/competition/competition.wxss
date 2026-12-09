@@ -3,7 +3,8 @@
 .page-container {
   min-height: 100vh;
   background: #f4f6f4;
-  padding-bottom: 160rpx;
+  /* 自定义 TabBar（100rpx + 安全区）之下再留 40rpx 呼吸空间 */
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 /* ===== 顶部横幅 ===== */
@@ -42,6 +43,26 @@
   color: #666;
   font-size: 26rpx;
   border: 2rpx solid #e0e0e0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+/* 该状态下没有榜单：淡化，弱化误点 */
+.filter-tab--empty {
+  color: #b5b5b5;
+  border-color: #ededed;
+}
+
+.filter-count {
+  font-size: 22rpx;
+  color: #9aa8a1;
+  min-width: 26rpx;
+  text-align: center;
+}
+
+.filter-tab--active .filter-count {
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .filter-tab--active {
@@ -97,6 +118,16 @@
   text-align: center;
 }
 
+/* 空状态里的操作入口 */
+.empty-action {
+  margin-top: 8rpx;
+  padding: 16rpx 44rpx;
+  border-radius: 40rpx;
+  background: #1a7f5a;
+  color: #fff;
+  font-size: 26rpx;
+}
+
 /* ===== 比赛卡片 ===== */
 .competition-list {
   padding: 16rpx 24rpx 0;
@@ -141,6 +172,29 @@
   font-weight: 600;
 }
 
+/* 状态 + 时间紧迫感提示，右对齐成一组 */
+.card-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6rpx;
+  flex-shrink: 0;
+}
+
+.status-hint {
+  font-size: 22rpx;
+  line-height: 1.2;
+  color: #d98324;
+}
+
+.status-hint--upcoming {
+  color: #4a90d9;
+}
+
+.status-hint--finished {
+  color: #b5b5b5;
+}
+
 .card-meta {
   display: flex;
   flex-wrap: wrap;
@@ -162,6 +216,46 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+/* 冠军预览行 */
+.card-champion {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 16rpx;
+  margin-bottom: 12rpx;
+  border-radius: 999rpx;
+  background: #fff8e6;
+  max-width: 100%;
+}
+
+.card-champion-medal {
+  font-size: 22rpx;
+}
+
+.card-champion-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #8a6d1f;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-champion-stat {
+  font-size: 22rpx;
+  color: #b08b2e;
+  flex-shrink: 0;
+}
+
+/* 已结束榜单轻降级，避免与进行中抢注意力 */
+.competition-card--finished {
+  opacity: 0.88;
+}
+
+.competition-card--finished .card-name {
+  color: #7a7a7a;
 }
 
 .card-footer {

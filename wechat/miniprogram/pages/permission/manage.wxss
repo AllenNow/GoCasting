@@ -3,6 +3,8 @@
 .page-container {
   min-height: 100vh;
   background: #f4f6f4;
+  /* 非 Tab 页也要给底部安全区留白，避免最后一张卡片被 Home 指示条压住 */
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 /* ===== Tab 栏 ===== */
