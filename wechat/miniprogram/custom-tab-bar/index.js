@@ -25,6 +25,12 @@ Component({
         iconActive: '🏆',
       },
       {
+        pagePath: 'pages/fishing-log/fishing-log',
+        text: '钓况',
+        icon:       '📓',
+        iconActive: '📖',
+      },
+      {
         pagePath: 'pages/profile/profile',
         text: '我的',
         icon:       '👤',

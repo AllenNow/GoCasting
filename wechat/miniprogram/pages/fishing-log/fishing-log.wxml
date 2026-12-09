@@ -1,0 +1,86 @@
+<!-- pages/fishing-log/fishing-log.wxml — 钓况实录列表 -->
+<import src="../../templates/pull-refresh.wxml" />
+<view
+  class="page-container {{ lowPerf ? 'low-perf' : '' }}"
+  bindtouchstart="onPullTouchStart"
+  bindtouchmove="onPullTouchMove"
+  bindtouchend="onPullTouchEnd"
+  bindtouchcancel="onPullTouchEnd"
+>
+
+  <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
+
+  <view class="hero-banner">
+    <text class="hero-title">🎣 钓况实录</text>
+    <text class="hero-sub">{{ heroSub }}</text>
+  </view>
+
+  <view class="source-note">
+    <text class="source-note-text">钓友供稿 · 管理员整理，含当日潮汐、海况与打法，可作出钓参照，仅供参考</text>
+  </view>
+
+  <view wx:if="{{ loading }}" class="skeleton-wrap">
+    <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="skeleton-card">
+      <view class="sk sk-title"></view>
+      <view class="sk sk-meta"></view>
+    </view>
+  </view>
+
+  <view wx:elif="{{ logs.length === 0 }}" class="empty-state page-reveal">
+    <text class="empty-icon">🎣</text>
+    <text class="empty-text">{{ emptyText }}</text>
+    <text class="empty-sub">{{ emptySub }}</text>
+    <text wx:if="{{ isAdmin }}" class="empty-hint">点击右下角「＋」录入第一条钓况</text>
+  </view>
+
+  <view wx:else class="log-list page-reveal">
+    <view
+      wx:for="{{ logs }}"
+      wx:key="_id"
+      class="log-card"
+      hover-class="press"
+      style="animation-delay: {{ index * 40 }}ms;"
+      bindtap="onCardTap"
+      data-id="{{ item._id }}"
+    >
+      <view class="log-card-top">
+        <text class="log-date">{{ item.dateText }}</text>
+        <view class="log-tags">
+          <text wx:if="{{ item.isDraft }}" class="log-tag log-tag--draft">草稿</text>
+          <text wx:if="{{ item.late }}" class="log-tag log-tag--late">补录</text>
+          <text wx:if="{{ item.tideType }}" class="log-tag log-tag--tide">{{ item.tideType }}</text>
+        </view>
+      </view>
+
+      <text class="log-place">{{ item.placeText }}</text>
+
+      <view class="log-result">
+        <text class="log-species">{{ item.speciesText }}</text>
+        <text wx:if="{{ item.countText }}" class="log-count">{{ item.countText }}</text>
+        <text wx:if="{{ item.distanceText }}" class="log-distance">{{ item.distanceText }}</text>
+      </view>
+
+      <view class="log-meta">
+        <text wx:if="{{ item.sessionText }}" class="log-meta-item">🕐 {{ item.sessionText }}</text>
+        <text wx:if="{{ item.envText }}" class="log-meta-item">{{ item.envText }}</text>
+      </view>
+
+      <view class="log-footer">
+        <text class="log-contributor">{{ item.contributor ? '钓友 ' + item.contributor : '钓友供稿' }}</text>
+        <text class="log-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="list-end">
+      <text class="list-end-text">钓友供稿 · 管理员整理，仅供参考</text>
+    </view>
+  </view>
+
+  <view wx:if="{{ isAdmin }}" class="fab-btn" hover-class="press" bindtap="addLog">
+    <text class="fab-icon">＋</text>
+  </view>
+
+  <view class="safe-bottom"></view>
+</view>
+
+<privacy-popup />

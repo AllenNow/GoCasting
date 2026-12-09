@@ -1,0 +1,138 @@
+// pages/fishing-log/fishing-log.js — 钓况实录列表
+var pullRefresh = require('../../utils/pullRefresh');
+var perf = require('../../utils/perf');
+
+var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function dateText(date) {
+  if (!date) return '';
+  var d = new Date(date + 'T12:00:00');
+  if (isNaN(d.getTime())) return date;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()];
+}
+
+Page({
+  data: {
+    pullVisible: false,
+    pullState: 'idle',
+    pullOffset: 0,
+    pullOpacity: 0,
+    pullText: '',
+    lowPerf: perf.isLowPerf(),
+    logs: [],
+    loading: true,
+    isAdmin: false,
+    heroSub: '钓友供稿 · 管理员整理，可作出钓参照',
+    emptyText: '暂无钓况实录',
+    emptySub: '钓友供稿经管理员整理后在此展示',
+  },
+
+  onLoad: function() {
+    wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
+  },
+
+  onShow: function() {
+    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
+      this.getTabBar().init();
+    }
+    this.loadLogs();
+  },
+
+  loadLogs: function() {
+    var that = this;
+    if (!this.data.logs.length) this.setData({ loading: true });
+    return wx.cloud.callFunction({
+      name: 'fishingLog',
+      data: { action: 'list', pageSize: 30 },
+    }).then(function(res) {
+      var result = res.result || {};
+      if (!result.success) {
+        wx.showToast({ title: result.error || '加载失败', icon: 'none' });
+        that.setData({ loading: false });
+        return;
+      }
+      var list = (result.data || []).map(function(item) { return that._toCard(item); });
+      that.setData({
+        logs: list,
+        loading: false,
+        isAdmin: !!result.isAdmin,
+        heroSub: list.length
+          ? '共 ' + list.length + ' 条钓况 · 钓友供稿，管理员整理'
+          : '钓友供稿 · 管理员整理，可作出钓参照',
+      });
+    }).catch(function(err) {
+      console.error('[fishing-log] 列表加载失败', err);
+      that.setData({ loading: false });
+      wx.showToast({ title: '加载失败', icon: 'error' });
+    });
+  },
+
+  _toCard: function(item) {
+    var s = item.summary || {};
+    var place = item.place || {};
+    var session = item.session || {};
+    var bits = [];
+    if (s.windDir) bits.push(s.windDir + (s.windSpeed != null ? ' ' + s.windSpeed + 'm/s' : ''));
+    if (s.waveMax != null) bits.push('浪 ' + s.waveMax + 'm');
+    if (s.waterTemp != null) bits.push('水温 ' + s.waterTemp + '°');
+
+    return {
+      _id: item._id,
+      dateText: dateText(item.date),
+      placeText: [place.city, place.name].filter(Boolean).join(' · ') || '未填写地点',
+      tideType: s.tideType || '',
+      sessionText: session.start && session.end ? session.start + '–' + session.end : '',
+      speciesText: s.species || '—',
+      countText: s.count ? s.count + ' 尾' : '',
+      distanceText: s.distance != null ? '最远 ' + s.distance + 'm' : '',
+      envText: bits.join(' · '),
+      isDraft: item.status !== 'published',
+      late: !!item.late_import,
+      contributor: (item.contributor && item.contributor.authorized && item.contributor.nickname)
+        ? item.contributor.nickname
+        : '',
+    };
+  },
+
+  onCardTap: function(e) {
+    var id = e.currentTarget.dataset.id;
+    wx.navigateTo({ url: '/pages/fishing-log/fishing-log-detail?id=' + id });
+  },
+
+  addLog: function() {
+    if (!this.data.isAdmin) {
+      wx.showToast({ title: '仅管理员可录入钓况', icon: 'none' });
+      return;
+    }
+    wx.navigateTo({ url: '/pages/admin/fishing-log-edit' });
+  },
+
+  // 自定义下拉刷新
+  onPageScroll: function(e) { pullRefresh.onPageScroll(this, e); },
+  onPullTouchStart: function(e) { pullRefresh.onTouchStart(this, e); },
+  onPullTouchMove: function(e) { pullRefresh.onTouchMove(this, e); },
+  onPullTouchEnd: function() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
+
+  onPullDownRefresh: function() {
+    return this.loadLogs();
+  },
+
+  _shareTitle: function() {
+    var first = (this.data.logs || [])[0];
+    if (!first) return '🎣 钓况实录 · 钓友实战记录';
+    var parts = ['🎣 ' + first.placeText];
+    if (first.speciesText && first.speciesText !== '—') {
+      parts.push(first.speciesText + (first.countText ? ' ' + first.countText : ''));
+    }
+    if (first.distanceText) parts.push(first.distanceText);
+    return parts.join(' · ');
+  },
+
+  onShareAppMessage: function() {
+    return { title: this._shareTitle(), path: '/pages/fishing-log/fishing-log' };
+  },
+
+  onShareTimeline: function() {
+    return { title: this._shareTitle() };
+  },
+});

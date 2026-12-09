@@ -1,0 +1,216 @@
+<!-- pages/fishing-log/fishing-log-detail.wxml — 钓况实录详情 -->
+<view class="page-container">
+
+  <view wx:if="{{ loading }}" class="state-wrap">
+    <text class="state-text">加载中…</text>
+  </view>
+
+  <view wx:elif="{{ errorMsg }}" class="state-wrap">
+    <text class="state-icon">🌊</text>
+    <text class="state-text">{{ errorMsg }}</text>
+  </view>
+
+  <block wx:else>
+    <!-- 头部 -->
+    <view class="head">
+      <view class="head-top">
+        <text class="head-date">{{ view.dateText }}</text>
+        <view class="head-tags">
+          <text wx:if="{{ view.isDraft }}" class="tag tag--draft">草稿</text>
+          <text wx:if="{{ view.late }}" class="tag tag--late">补录</text>
+          <text wx:if="{{ view.tideType }}" class="tag tag--tide">{{ view.tideType }}</text>
+        </view>
+      </view>
+      <text class="head-place">{{ view.placeText }}</text>
+      <view class="head-result">
+        <text class="head-species">{{ view.species }}</text>
+        <text wx:if="{{ view.countText }}" class="head-count">{{ view.countText }}</text>
+        <text wx:if="{{ view.distanceText }}" class="head-distance">最远 {{ view.distanceText }}</text>
+      </view>
+      <text class="head-source">钓友供稿 · 管理员整理</text>
+    </view>
+
+    <!-- 当日图表 -->
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">当日出钓时段</text>
+        <text class="card-hint">潮汐曲线与海况</text>
+      </view>
+
+      <view wx:if="{{ chart.hasTide }}" class="chart-wrap">
+        <view class="chart-yaxis">
+          <text class="yaxis-label">{{ chart.axisMax }}m</text>
+          <text class="yaxis-label">{{ chart.axisMin }}m</text>
+        </view>
+
+        <view class="chart-body">
+          <view class="grid" style="top: 25%"></view>
+          <view class="grid" style="top: 50%"></view>
+          <view class="grid" style="top: 75%"></view>
+
+          <view
+            wx:if="{{ sessionBand }}"
+            class="band band--session"
+            style="left: {{ sessionBand.left }}%; width: {{ sessionBand.width }}%"
+          ></view>
+
+          <view
+            wx:if="{{ biteBand }}"
+            class="band band--bite"
+            style="left: {{ biteBand.left }}%; width: {{ biteBand.width }}%"
+          ></view>
+
+          <view
+            wx:for="{{ chart.sunMarkers }}"
+            wx:key="type"
+            class="sun-mark"
+            style="left: {{ item.left }}%"
+          >
+            <view class="sun-line"></view>
+            <text class="sun-icon">{{ item.icon }}</text>
+            <text class="sun-time">{{ item.time }}</text>
+          </view>
+
+          <image class="curve-img" src="{{ chart.curveSrc }}" mode="scaleToFill" />
+
+          <view
+            wx:for="{{ chart.extremeMarks }}"
+            wx:key="timeStr"
+            class="extreme"
+            style="left: {{ item.left }}%; top: {{ item.y }}%"
+          >
+            <text class="extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
+            <text class="extreme-val">{{ item.level }}m</text>
+          </view>
+
+          <view class="xaxis">
+            <text
+              wx:for="{{ chart.hourTicks }}"
+              wx:key="label"
+              class="xaxis-label"
+              style="left: {{ item.left }}%"
+            >{{ item.label }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:else class="chart-empty">
+        <text class="chart-empty-text">该条记录缺少当日潮汐数据</text>
+      </view>
+
+      <!-- 浪高柱 -->
+      <view wx:if="{{ chart.waveBars.length }}" class="wave-block">
+        <view class="wave-strip">
+          <view wx:for="{{ chart.waveBars }}" wx:key="time" class="wave-col">
+            <view class="wave-bar" style="height: {{ item.h }}%"></view>
+          </view>
+        </view>
+        <text class="wave-caption">逐小时浪高（当日峰值 {{ chart.waveMax }}m）</text>
+      </view>
+
+      <!-- 图例 -->
+      <view class="legend">
+        <view class="legend-item">
+          <view class="legend-dot legend-dot--session"></view>
+          <text class="legend-text">垂钓时段</text>
+        </view>
+        <view wx:if="{{ biteBand }}" class="legend-item">
+          <view class="legend-dot legend-dot--bite"></view>
+          <text class="legend-text">开口窗口</text>
+        </view>
+        <view class="legend-item">
+          <text class="legend-text">🌅 日出 / 🌇 日落</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 环境与时段 -->
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">环境与时段</text>
+      </view>
+      <view class="kv-grid">
+        <view class="kv">
+          <text class="kv-label">出钓时段</text>
+          <text class="kv-val">{{ view.sessionText || '--' }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">开口窗口</text>
+          <text class="kv-val">{{ view.biteText || '--' }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">浪高峰值</text>
+          <text class="kv-val">{{ view.waveText }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">水温</text>
+          <text class="kv-val">{{ view.waterTempText }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">风况</text>
+          <text class="kv-val">{{ view.windText }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">气温</text>
+          <text class="kv-val">{{ view.airTempText }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">日出 / 日落</text>
+          <text class="kv-val">{{ view.sunText }}</text>
+        </view>
+        <view class="kv">
+          <text class="kv-label">潮型</text>
+          <text class="kv-val">{{ view.tideType || '--' }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 装备与打法 -->
+    <view wx:if="{{ view.gearRows.length }}" class="card">
+      <view class="card-head">
+        <text class="card-title">装备与打法</text>
+      </view>
+      <view class="gear-list">
+        <view wx:for="{{ view.gearRows }}" wx:key="label" class="gear-row">
+          <text class="gear-label">{{ item.label }}</text>
+          <text class="gear-val">{{ item.value }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 可复制要点 -->
+    <view wx:if="{{ view.copyPoints.length }}" class="card">
+      <view class="card-head">
+        <text class="card-title">可复制要点</text>
+        <text class="card-hint">照此打法可复现</text>
+      </view>
+      <view class="point-list">
+        <view wx:for="{{ view.copyPoints }}" wx:key="*this" class="point-item">
+          <text class="point-index">{{ index + 1 }}</text>
+          <text class="point-text">{{ item }}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 备注 -->
+    <view wx:if="{{ view.note }}" class="card">
+      <view class="card-head">
+        <text class="card-title">补充说明</text>
+      </view>
+      <text class="note-text">{{ view.note }}</text>
+    </view>
+
+    <!-- 免责与来源 -->
+    <view class="footer-note">
+      <text class="footer-text">钓友供稿 · 管理员整理，仅供参考。潮汐与海况存在误差，钓点信息不构成安全建议，请以现场情况为准。</text>
+      <text wx:if="{{ view.tideSource }}" class="footer-text footer-source">潮汐数据来源：{{ view.tideSource }}</text>
+    </view>
+
+    <view class="safe-bottom"></view>
+  </block>
+
+  <!-- 管理员编辑入口 -->
+  <view wx:if="{{ isAdmin && !loading && !errorMsg }}" class="edit-bar" bindtap="onEdit" hover-class="press">
+    <text class="edit-bar-text">编辑此钓况</text>
+  </view>
+</view>

@@ -1,7 +1,7 @@
 <!-- custom-tab-bar/index.wxml -->
 <view class="tab-bar {{ lowPerf ? 'low-perf' : '' }}">
   <view class="tab-bar-border"></view>
-  <view class="tab-indicator" style="left: {{ selected * 25 }}%;"></view>
+  <view class="tab-indicator" style="left: {{ selected * 20 }}%;"></view>
   <view
     wx:for="{{ list }}"
     wx:key="pagePath"

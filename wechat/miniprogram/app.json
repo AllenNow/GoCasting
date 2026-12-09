@@ -7,6 +7,9 @@
     "pages/go-score/go-score",
     "pages/competition/competition",
     "pages/competition/competition-detail",
+    "pages/fishing-log/fishing-log",
+    "pages/fishing-log/fishing-log-detail",
+    "pages/admin/fishing-log-edit",
     "pages/admin/competition-edit",
     "pages/admin/api-usage",
     "pages/admin/feedback-review",
@@ -32,6 +35,10 @@
       {
         "pagePath": "pages/competition/competition",
         "text": "榜单"
+      },
+      {
+        "pagePath": "pages/fishing-log/fishing-log",
+        "text": "钓况"
       },
       {
         "pagePath": "pages/profile/profile",

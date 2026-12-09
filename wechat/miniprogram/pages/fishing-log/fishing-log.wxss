@@ -1,0 +1,276 @@
+/* pages/fishing-log/fishing-log.wxss */
+
+.page-container {
+  min-height: 100vh;
+  background: #f4f6f4;
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+}
+
+.press {
+  transform: scale(0.985);
+  opacity: 0.9;
+  transition: transform 100ms ease, opacity 100ms ease;
+}
+
+/* ===== 顶部横幅 ===== */
+.hero-banner {
+  background: linear-gradient(135deg, #1a7f5a 0%, #0d5c42 100%);
+  padding: 44rpx 40rpx 36rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.hero-title {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #fff;
+}
+
+.hero-sub {
+  font-size: 24rpx;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+/* ===== 来源说明 ===== */
+.source-note {
+  margin: 20rpx 24rpx 4rpx;
+  padding: 16rpx 20rpx;
+  background: #fff8e6;
+  border: 1rpx solid #f2dfae;
+  border-radius: 16rpx;
+}
+
+.source-note-text {
+  font-size: 22rpx;
+  line-height: 1.6;
+  color: #8a6d3b;
+}
+
+/* ===== 骨架屏 ===== */
+.skeleton-wrap { padding: 16rpx 24rpx; }
+
+.skeleton-card {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 28rpx;
+  margin-bottom: 16rpx;
+}
+
+.sk {
+  background: #ececec;
+  border-radius: 8rpx;
+  margin-bottom: 16rpx;
+}
+
+.sk-title { height: 34rpx; width: 55%; }
+.sk-meta  { height: 24rpx; width: 78%; margin-bottom: 0; }
+
+/* ===== 空状态 ===== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 110rpx 40rpx;
+  gap: 14rpx;
+}
+
+.empty-icon {
+  font-size: 80rpx;
+  display: inline-block;
+  animation: empty-float 4s ease-in-out infinite;
+}
+
+@keyframes empty-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8rpx); }
+}
+
+.empty-text {
+  font-size: 32rpx;
+  color: #333;
+  font-weight: 600;
+}
+
+.empty-sub {
+  font-size: 26rpx;
+  color: #999;
+  text-align: center;
+}
+
+.empty-hint {
+  font-size: 24rpx;
+  color: #1a7f5a;
+  margin-top: 8rpx;
+}
+
+/* ===== 卡片列表 ===== */
+.log-list { padding: 16rpx 24rpx 0; }
+
+.log-card {
+  background: #fff;
+  border-radius: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  padding: 26rpx 28rpx;
+  margin-bottom: 18rpx;
+  opacity: 0;
+  animation: card-in 200ms ease-out forwards;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(12rpx); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.low-perf .log-card {
+  opacity: 1;
+  animation: none;
+}
+
+.log-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+
+.log-date {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1a7f5a;
+}
+
+.log-tags {
+  display: flex;
+  align-items: center;
+}
+
+.log-tag {
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 20rpx;
+  margin-left: 8rpx;
+  line-height: 1.6;
+}
+
+.log-tag--draft {
+  background: #fff3e0;
+  color: #b26a00;
+}
+
+.log-tag--late {
+  background: #eef1f6;
+  color: #5b6d8c;
+}
+
+.log-tag--tide {
+  background: #e6f4ef;
+  color: #1a7f5a;
+}
+
+.log-place {
+  display: block;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1a1a1a;
+  margin-bottom: 12rpx;
+}
+
+.log-result {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 10rpx;
+}
+
+.log-species {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #0d5c42;
+  margin-right: 12rpx;
+}
+
+.log-count {
+  font-size: 26rpx;
+  color: #1a7f5a;
+  margin-right: 16rpx;
+}
+
+.log-distance {
+  font-size: 24rpx;
+  color: #f0a500;
+  font-weight: 600;
+}
+
+.log-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 12rpx;
+}
+
+.log-meta-item {
+  font-size: 23rpx;
+  color: #777;
+  margin-right: 20rpx;
+  line-height: 1.7;
+}
+
+.log-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #f0f3f0;
+}
+
+.log-contributor {
+  font-size: 22rpx;
+  color: #9aa8a1;
+}
+
+.log-arrow {
+  font-size: 34rpx;
+  color: #c8d3cd;
+  line-height: 1;
+}
+
+.list-end {
+  padding: 20rpx 0 10rpx;
+  text-align: center;
+}
+
+.list-end-text {
+  font-size: 21rpx;
+  color: #b0bbb5;
+}
+
+/* ===== 管理员新建按钮 ===== */
+.fab-btn {
+  position: fixed;
+  right: 36rpx;
+  bottom: calc(160rpx + env(safe-area-inset-bottom));
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: #1a7f5a;
+  box-shadow: 0 6rpx 20rpx rgba(26, 127, 90, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 998;
+}
+
+.fab-icon {
+  font-size: 52rpx;
+  color: #fff;
+  line-height: 1;
+  margin-top: -4rpx;
+}
+
+.page-reveal {
+  animation: page-in 200ms ease-out;
+}
+
+@keyframes page-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}

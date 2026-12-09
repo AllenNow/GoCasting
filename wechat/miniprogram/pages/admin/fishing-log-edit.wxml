@@ -1,0 +1,292 @@
+<!-- pages/admin/fishing-log-edit.wxml — 管理员录入 / 编辑钓况实录 -->
+<view class="page-container" wx:if="{{ authorized }}">
+
+  <view class="tips">
+    <text class="tips-title">录入规则</text>
+    <text class="tips-line">1. 钓友出钓结束后 24 小时内提交，潮汐与天气才能准确对应当天。</text>
+    <text class="tips-line">2. 保存时会把当日 24 小时潮汐、海况、天气与日出日落一起冻结，之后不再变动。</text>
+  </view>
+
+  <!-- 基本信息 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">基本信息</text>
+    </view>
+
+    <view class="row">
+      <text class="row-label">出钓日期</text>
+      <picker mode="date" value="{{ form.date }}" end="{{ today }}" bindchange="onDateChange">
+        <view class="picker-val">{{ form.date || '请选择' }}</view>
+      </picker>
+    </view>
+
+    <view class="row">
+      <text class="row-label">城市</text>
+      <input class="row-input" value="{{ form.city }}" data-field="city" bindinput="onFieldInput" placeholder="如 厦门市" placeholder-class="ph" />
+    </view>
+
+    <view class="row">
+      <text class="row-label">沙滩名称</text>
+      <input class="row-input" value="{{ form.placeName }}" data-field="placeName" bindinput="onFieldInput" placeholder="如 白城沙滩（不公开精确坐标）" placeholder-class="ph" />
+    </view>
+
+    <view class="row row--action" hover-class="press" bindtap="onPickLocation">
+      <text class="row-action">在地图上选点获取坐标</text>
+    </view>
+  </view>
+
+  <!-- 时段 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">时段</text>
+    </view>
+
+    <view class="row">
+      <text class="row-label">出钓开始</text>
+      <picker mode="time" value="{{ form.sessionStart }}" data-field="sessionStart" bindchange="onTimeChange">
+        <view class="picker-val">{{ form.sessionStart || '请选择' }}</view>
+      </picker>
+    </view>
+
+    <view class="row">
+      <text class="row-label">出钓结束</text>
+      <picker mode="time" value="{{ form.sessionEnd }}" data-field="sessionEnd" bindchange="onTimeChange">
+        <view class="picker-val">{{ form.sessionEnd || '请选择' }}</view>
+      </picker>
+    </view>
+
+    <view class="row">
+      <text class="row-label">开口开始</text>
+      <picker mode="time" value="{{ form.biteStart }}" data-field="biteStart" bindchange="onTimeChange">
+        <view class="picker-val">{{ form.biteStart || '选填' }}</view>
+      </picker>
+    </view>
+
+    <view class="row">
+      <text class="row-label">开口结束</text>
+      <picker mode="time" value="{{ form.biteEnd }}" data-field="biteEnd" bindchange="onTimeChange">
+        <view class="picker-val">{{ form.biteEnd || '选填' }}</view>
+      </picker>
+    </view>
+
+    <view wx:if="{{ timeWarn }}" class="time-warn time-warn--{{ timeWarnLevel || 'ok' }}">{{ timeWarn }}</view>
+  </view>
+
+  <!-- 当日数据 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">当日潮汐与海况</text>
+      <text class="card-hint">{{ envState === 'ready' ? '系统已自动获取' : '' }}</text>
+    </view>
+
+    <view wx:if="{{ envState === 'loading' }}" class="env-state">正在获取当日 24 小时数据…</view>
+
+    <view wx:elif="{{ envState === 'error' }}" class="env-state env-state--error" bindtap="loadEnv">
+      {{ envError }}，点击重试
+    </view>
+
+    <view wx:elif="{{ envState === 'empty' }}" class="env-state env-state--empty">{{ envTip }}</view>
+
+    <block wx:elif="{{ envState === 'ready' }}">
+      <view class="env-grid">
+        <view class="env-cell">
+          <text class="env-label">潮型</text>
+          <text class="env-val">{{ summary.tideType }}</text>
+        </view>
+        <view class="env-cell">
+          <text class="env-label">浪高峰值</text>
+          <text class="env-val">{{ summary.waveMax }} m</text>
+        </view>
+        <view class="env-cell">
+          <text class="env-label">平均水温</text>
+          <text class="env-val">{{ summary.waterTemp }} °C</text>
+        </view>
+        <view class="env-cell">
+          <text class="env-label">风况</text>
+          <text class="env-val">{{ summary.windText }}</text>
+        </view>
+      </view>
+      <view class="env-sun">🌅 日出 / 日落 {{ summary.sunText }}</view>
+
+      <view wx:if="{{ chart.hasTide }}" class="chart-wrap">
+        <view class="chart-yaxis">
+          <text class="yaxis-label">{{ chart.axisMax }}m</text>
+          <text class="yaxis-label">{{ chart.axisMin }}m</text>
+        </view>
+
+        <view class="chart-body">
+          <view class="grid" style="top: 25%"></view>
+          <view class="grid" style="top: 50%"></view>
+          <view class="grid" style="top: 75%"></view>
+
+          <view
+            wx:if="{{ sessionBand }}"
+            class="band band--session"
+            style="left: {{ sessionBand.left }}%; width: {{ sessionBand.width }}%"
+          ></view>
+
+          <view
+            wx:if="{{ biteBand }}"
+            class="band band--bite"
+            style="left: {{ biteBand.left }}%; width: {{ biteBand.width }}%"
+          ></view>
+
+          <view wx:for="{{ chart.sunMarkers }}" wx:key="type" class="sun-mark" style="left: {{ item.left }}%">
+            <view class="sun-line"></view>
+            <text class="sun-icon">{{ item.icon }}</text>
+            <text class="sun-time">{{ item.time }}</text>
+          </view>
+
+          <image class="curve-img" src="{{ chart.curveSrc }}" mode="scaleToFill" />
+
+          <view
+            wx:for="{{ chart.extremeMarks }}"
+            wx:key="timeStr"
+            class="extreme"
+            style="left: {{ item.left }}%; top: {{ item.y }}%"
+          >
+            <text class="extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
+            <text class="extreme-val">{{ item.level }}m</text>
+          </view>
+
+          <view class="xaxis">
+            <text
+              wx:for="{{ chart.hourTicks }}"
+              wx:key="label"
+              class="xaxis-label"
+              style="left: {{ item.left }}%"
+            >{{ item.label }}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{ chart.waveBars.length }}" class="wave-strip">
+        <view wx:for="{{ chart.waveBars }}" wx:key="time" class="wave-col">
+          <view class="wave-bar" style="height: {{ item.h }}%"></view>
+        </view>
+      </view>
+      <text class="chart-note">浅绿色为出钓时段，橙色为开口窗口，竖线为日出日落</text>
+    </block>
+  </view>
+
+  <!-- 装备与打法 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">装备与打法</text>
+      <text class="card-hint">决定可复制性</text>
+    </view>
+
+    <view class="row">
+      <text class="row-label">鱼竿</text>
+      <input class="row-input" value="{{ form.rod }}" data-field="rod" bindinput="onFieldInput" placeholder="如 3.9m 并继 4 号" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">渔轮</text>
+      <input class="row-input" value="{{ form.reel }}" data-field="reel" bindinput="onFieldInput" placeholder="如 4000 型纺车轮" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">线组</text>
+      <input class="row-input" value="{{ form.line }}" data-field="line" bindinput="onFieldInput" placeholder="如 0.6 号 PE + 3 号前导" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">铅重</text>
+      <input class="row-input" value="{{ form.lead }}" data-field="lead" bindinput="onFieldInput" placeholder="如 30g" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">抛投方式</text>
+      <picker mode="selector" range="{{ castStyles }}" bindchange="onCastStyleChange">
+        <view class="picker-val">{{ form.castStyle }}</view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- 结果 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">鱼获与抛投</text>
+    </view>
+
+    <view class="row">
+      <text class="row-label">鱼种</text>
+      <input class="row-input" value="{{ form.species }}" data-field="species" bindinput="onFieldInput" placeholder="如 沙尖鱼" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">尾数</text>
+      <input class="row-input" type="number" value="{{ form.count }}" data-field="count" bindinput="onFieldInput" placeholder="如 5" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">最大个体</text>
+      <input class="row-input" type="digit" value="{{ form.maxSize }}" data-field="maxSize" bindinput="onFieldInput" placeholder="单位 cm（选填）" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">最远抛投</text>
+      <input class="row-input" type="digit" value="{{ form.maxDistance }}" data-field="maxDistance" bindinput="onFieldInput" placeholder="单位 m（选填）" placeholder-class="ph" />
+    </view>
+  </view>
+
+  <!-- 要点与备注 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">可复制要点</text>
+      <text class="card-hint">每行一条</text>
+    </view>
+    <textarea
+      class="textarea"
+      value="{{ form.points }}"
+      data-field="points"
+      bindinput="onFieldInput"
+      maxlength="400"
+      placeholder="例：平潮后 40 分钟开始开口&#10;例：逆风侧抛压线，落点比顺风近 15m"
+      placeholder-class="ph"
+      auto-height
+    />
+  </view>
+
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">补充说明</text>
+    </view>
+    <textarea
+      class="textarea"
+      value="{{ form.note }}"
+      data-field="note"
+      bindinput="onFieldInput"
+      maxlength="500"
+      placeholder="饵料、天气变化、特殊情况等（选填）"
+      placeholder-class="ph"
+      auto-height
+    />
+  </view>
+
+  <!-- 供稿人 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">供稿信息</text>
+    </view>
+    <view class="row">
+      <text class="row-label">钓友昵称</text>
+      <input class="row-input" value="{{ form.nickname }}" data-field="nickname" bindinput="onFieldInput" placeholder="选填，需本人同意" placeholder-class="ph" />
+    </view>
+    <view class="row">
+      <text class="row-label">已获展示授权</text>
+      <switch checked="{{ form.authorized }}" color="#1a7f5a" data-field="authorized" bindchange="onFieldInput" />
+    </view>
+  </view>
+
+  <view wx:if="{{ isEdit && isSuperAdmin }}" class="danger-zone" hover-class="press" bindtap="onRemove">
+    <text class="danger-text">删除这条钓况</text>
+  </view>
+
+  <view class="bottom-space"></view>
+  <view class="safe-bottom"></view>
+
+  <!-- 底部操作 -->
+  <view class="action-bar">
+    <view class="btn-draft" hover-class="press" bindtap="onSaveDraft">
+      <text class="btn-draft-text">{{ isEdit ? '保存修改' : '保存草稿' }}</text>
+    </view>
+    <view wx:if="{{ isSuperAdmin }}" class="btn-publish" hover-class="press" bindtap="onPublish">
+      <text class="btn-publish-text">保存并发布</text>
+    </view>
+  </view>
+</view>
