@@ -1,5 +1,6 @@
 // pages/gear/gear-detail.js — 系列详情页
 const app = getApp();
+const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 
 // 定位级别（依据官方产品线排序，仅作品级参考，不展示价格）
 const TIER_LABELS = {
@@ -25,6 +26,7 @@ Page({
 
     // 页面状态
     loading: true,
+    singlePage: false,
     isAdmin: false,
 
     // 描述展开
@@ -52,6 +54,11 @@ Page({
   },
 
   onLoad(options) {
+    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    if (isSinglePageMode()) {
+      this.setData({ singlePage: true, loading: false });
+      return;
+    }
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this.setData({ isAdmin: app.globalData.role === 'super_admin' });
     if (options.id) {
@@ -137,6 +144,11 @@ Page({
         compareModels: [],
       });
     } catch (err) {
+      // 单页模式下取不到云端数据，转为「前往小程序」引导而非报错
+      if (isSinglePageError(err)) {
+        this.setData({ singlePage: true, loading: false });
+        return;
+      }
       console.error('加载系列详情失败', err);
       wx.showToast({ title: '加载失败', icon: 'error' });
       this.setData({ loading: false });

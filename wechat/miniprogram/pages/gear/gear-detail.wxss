@@ -1007,3 +1007,24 @@
   border: 2rpx solid var(--color-border);
   font-size: 26rpx;
 }
+
+/* 单页模式引导 */
+.single-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 160rpx 48rpx;
+}
+.single-guide-icon {
+  font-size: 80rpx;
+  margin-bottom: 20rpx;
+}
+.single-guide-title {
+  font-size: 28rpx;
+  color: #999;
+}
+.single-guide-hint {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #bbb;
+}

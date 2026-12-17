@@ -11,8 +11,15 @@
   <!-- 自定义下拉刷新指示器：浪花 + 水滴 -->
   <template is="pull-refresh" data="{{ visible: pullVisible, state: pullState, opacity: pullOpacity, offset: pullOffset, text: pullText }}" />
 
+  <!-- 单页模式：云开发不可用，引导用户前往小程序 -->
+  <view wx:if="{{ singlePage }}" class="single-guide">
+    <text class="single-guide-icon">📱</text>
+    <text class="single-guide-title">完整榜单需在小程序内查看</text>
+    <text class="single-guide-hint">点击底部「前往小程序」即可加载</text>
+  </view>
+
   <!-- 加载中 -->
-  <view wx:if="{{ loading }}" class="loading-wrap">
+  <view wx:elif="{{ loading }}" class="loading-wrap">
     <text>加载中…</text>
   </view>
 

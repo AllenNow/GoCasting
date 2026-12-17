@@ -6,6 +6,7 @@ const {
   compressImageToLimit,
 } = require('../../utils/image');
 const pullRefresh = require('../../utils/pullRefresh');
+const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 
 const STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -92,6 +93,7 @@ Page({
     top3: [],
     rest: [],
     loading: true,
+    singlePage: false,
     isAdmin: false,
     canEdit: false,
     canDelete: false,
@@ -167,6 +169,11 @@ Page({
   },
 
   onLoad: function(options) {
+    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    if (isSinglePageMode()) {
+      this.setData({ singlePage: true, loading: false });
+      return;
+    }
     var id = options.id;
     if (!id) {
       wx.showToast({ title: '参数错误', icon: 'error' });
@@ -317,6 +324,11 @@ Page({
 
       that.checkCompetitionPermission();
     }).catch(function(err) {
+      // 单页模式下取不到云端数据，转为「前往小程序」引导而非报错
+      if (isSinglePageError(err)) {
+        that.setData({ singlePage: true, loading: false });
+        return;
+      }
       console.error('加载比赛详情失败', err);
       if (!silent) wx.showToast({ title: '加载失败', icon: 'error' });
       that.setData({ loading: false });

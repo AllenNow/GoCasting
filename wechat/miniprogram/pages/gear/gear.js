@@ -3,6 +3,7 @@ const app = getApp();
 const LINE_GUIDE = require('../../utils/lineGuide');
 const { fetchGuideOverrides, mergeGuide } = require('../../utils/guideImages');
 const { BRAND_OPTIONS, brandBadgeChar, brandBadgeClass } = require('../../utils/gearBrands');
+const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 const ROD_TYPE_OPTIONS = [
   { label: '全部', value: '' },
   { label: '振出', value: 'telescopic' },
@@ -47,6 +48,7 @@ Page({
 
     // UI 状态
     loading: true,
+    singlePage: false,
     seeded: true,
     showTypePill: true, // 默认渔竿，显示类型筛选
     showFilterSheet: false,
@@ -57,12 +59,18 @@ Page({
   _searchTimer: null,
 
   onLoad() {
+    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    if (isSinglePageMode()) {
+      this.setData({ singlePage: true, loading: false });
+      return;
+    }
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this.setData({ isSuperAdmin: app.globalData.role === 'super_admin' });
     this.loadData();
   },
 
   onShow() {
+    if (this.data.singlePage) return;
     // 数据初始化按钮仅超级管理员可见
     this.setData({ isSuperAdmin: app.globalData.role === 'super_admin' });
     // 自定义 tabBar 高亮
@@ -77,6 +85,10 @@ Page({
   },
 
   onPullDownRefresh() {
+    if (this.data.singlePage) {
+      wx.stopPullDownRefresh();
+      return;
+    }
     this.loadData().finally(() => wx.stopPullDownRefresh());
   },
 
@@ -175,6 +187,11 @@ Page({
       });
       this.applyFilters();
     } catch (err) {
+      // 单页模式下取不到云端数据，转为「前往小程序」引导而非报错
+      if (isSinglePageError(err)) {
+        this.setData({ singlePage: true, loading: false });
+        return;
+      }
       console.error('加载装备系列失败', err);
       this.setData({ loading: false, seeded: false });
     }

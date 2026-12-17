@@ -250,7 +250,14 @@
   </view>
 </view>
 
+<!-- 单页模式：云开发不可用，引导用户前往小程序 -->
+<view wx:if="{{singlePage}}" class="single-guide">
+  <text class="single-guide-icon">📱</text>
+  <text class="single-guide-title">完整装备参数需在小程序内查看</text>
+  <text class="single-guide-hint">点击底部「前往小程序」即可加载</text>
+</view>
+
 <!-- 加载状态 -->
-<view wx:if="{{loading}}" class="loading-wrap">
+<view wx:elif="{{loading}}" class="loading-wrap">
   <text>加载中…</text>
 </view>

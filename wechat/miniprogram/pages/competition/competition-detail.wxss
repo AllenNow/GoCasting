@@ -14,6 +14,27 @@
   font-size: 28rpx;
 }
 
+/* 单页模式引导 */
+.single-guide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 160rpx 48rpx;
+}
+.single-guide-icon {
+  font-size: 80rpx;
+  margin-bottom: 20rpx;
+}
+.single-guide-title {
+  font-size: 28rpx;
+  color: #999;
+}
+.single-guide-hint {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: #bbb;
+}
+
 /* ===== 顶部信息（压缩版）===== */
 .comp-header {
   background: linear-gradient(135deg, #1a7f5a 0%, #0d5c42 100%);

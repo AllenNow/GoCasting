@@ -19,7 +19,14 @@
     <text class="source-note-text">钓友供稿 · 管理员整理，含当日潮汐、海况与打法，可作出钓参照，仅供参考</text>
   </view>
 
-  <view wx:if="{{ loading }}" class="skeleton-wrap">
+  <!-- 单页模式：云开发不可用，引导用户前往小程序 -->
+  <view wx:if="{{ singlePage }}" class="empty-state page-reveal">
+    <text class="empty-icon">📱</text>
+    <text class="empty-text">完整钓况需在小程序内查看</text>
+    <text class="empty-sub">点击底部「前往小程序」即可加载</text>
+  </view>
+
+  <view wx:elif="{{ loading }}" class="skeleton-wrap">
     <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="skeleton-card">
       <view class="sk sk-title"></view>
       <view class="sk sk-meta"></view>

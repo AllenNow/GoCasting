@@ -1,6 +1,7 @@
 // pages/fishing-log/fishing-log-detail.js — 钓况实录详情
 var chartUtil = require('../../utils/fishingLogChart');
 var sunUtil = require('../../utils/sun');
+var { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -15,6 +16,7 @@ Page({
   data: {
     loading: true,
     errorMsg: '',
+    singlePage: false,
     isAdmin: false,
     view: {},
     chart: {},
@@ -24,6 +26,11 @@ Page({
 
   onLoad: function(options) {
     this.id = options.id || '';
+    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    if (isSinglePageMode()) {
+      this.setData({ singlePage: true, loading: false });
+      return;
+    }
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (!this.id) {
       this.setData({ loading: false, errorMsg: '缺少钓况 ID' });
@@ -46,6 +53,11 @@ Page({
       }
       that._render(result.data, result.isAdmin);
     }).catch(function(err) {
+      // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
+      if (isSinglePageError(err)) {
+        that.setData({ loading: false, singlePage: true });
+        return;
+      }
       console.error('[fishing-log-detail] 加载失败', err);
       that.setData({ loading: false, errorMsg: '加载失败，请稍后重试' });
     });
@@ -59,6 +71,13 @@ Page({
     var summary = doc.summary || {};
     var place = doc.place || {};
     var chart = chartUtil.buildDayChart(env);
+
+    // 钓点坐标：仅当经纬度都有效时展示地图与导航入口
+    var lat = place.lat != null ? Number(place.lat) : null;
+    var lon = place.lon != null ? Number(place.lon) : null;
+    var hasGeo = lat != null && lon != null
+      && isFinite(lat) && isFinite(lon)
+      && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
     var sessionBand = chartUtil.bandOf(session.start, session.end);
     var biteBand = (bite.start && bite.end) ? chartUtil.bandOf(bite.start, bite.end) : null;
@@ -94,6 +113,14 @@ Page({
       view: {
         dateText: dateText(doc.date),
         placeText: [place.city, place.name].filter(Boolean).join(' · ') || '未填写地点',
+        placeName: place.name || '',
+        placeCity: place.city || '',
+        hasGeo: hasGeo,
+        latitude: hasGeo ? lat : 0,
+        longitude: hasGeo ? lon : 0,
+        mapMarkers: hasGeo
+          ? [{ id: 1, latitude: lat, longitude: lon, width: 28, height: 28 }]
+          : [],
         sessionText: session.start && session.end
           ? session.start + '–' + session.end + (sessionBand ? '（' + sunUtil.durationText(sessionBand.minutes) + '）' : '')
           : '',
@@ -124,6 +151,23 @@ Page({
 
   onEdit: function() {
     wx.navigateTo({ url: '/pages/admin/fishing-log-edit?id=' + this.id });
+  },
+
+  // 打开地图导航（地图卡片或「导航」按钮点击）
+  onNavigate: function() {
+    var v = this.data.view || {};
+    if (!v.hasGeo) return;
+    wx.openLocation({
+      latitude: v.latitude,
+      longitude: v.longitude,
+      name: v.placeName || v.placeText || '钓点',
+      address: v.placeText || '',
+      scale: 16,
+      fail: function(err) {
+        console.error('[fishing-log-detail] 打开地图失败', err);
+        wx.showToast({ title: '打开地图失败', icon: 'none' });
+      },
+    });
   },
 
   // 现场图片预览：cloud:// 需先换临时链接，支持左右滑动
@@ -164,6 +208,6 @@ Page({
   },
 
   onShareTimeline: function() {
-    return { title: this._shareTitle() };
+    return { title: this._shareTitle(), query: 'id=' + this.id };
   },
 });

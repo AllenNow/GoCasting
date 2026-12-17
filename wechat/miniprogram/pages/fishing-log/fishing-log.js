@@ -1,6 +1,7 @@
 // pages/fishing-log/fishing-log.js — 钓况实录列表
 var pullRefresh = require('../../utils/pullRefresh');
 var perf = require('../../utils/perf');
+var { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -21,6 +22,7 @@ Page({
     lowPerf: perf.isLowPerf(),
     logs: [],
     loading: true,
+    singlePage: false,
     isAdmin: false,
     heroSub: '钓友供稿 · 管理员整理，可作出钓参照',
     emptyText: '暂无钓况实录',
@@ -28,10 +30,16 @@ Page({
   },
 
   onLoad: function() {
+    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    if (isSinglePageMode()) {
+      this.setData({ singlePage: true, loading: false });
+      return;
+    }
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
   },
 
   onShow: function() {
+    if (this.data.singlePage) return;
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().init();
     }
@@ -61,6 +69,11 @@ Page({
           : '钓友供稿 · 管理员整理，可作出钓参照',
       });
     }).catch(function(err) {
+      // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
+      if (isSinglePageError(err)) {
+        that.setData({ loading: false, singlePage: true });
+        return;
+      }
       console.error('[fishing-log] 列表加载失败', err);
       that.setData({ loading: false });
       wx.showToast({ title: '加载失败', icon: 'error' });
@@ -114,6 +127,7 @@ Page({
   onPullTouchEnd: function() { pullRefresh.onTouchEnd(this, this.onPullDownRefresh); },
 
   onPullDownRefresh: function() {
+    if (this.data.singlePage) return Promise.resolve();
     return this.loadLogs();
   },
 
