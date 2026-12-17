@@ -2,10 +2,10 @@
 var chartUtil = require('../../utils/fishingLogChart');
 var sunUtil = require('../../utils/sun');
 var tideUtils = require('../../utils/tideUtils');
+var imageUtil = require('../../utils/image');
 
 var DEFAULT_LAT = 24.4798;
 var DEFAULT_LON = 118.0894;
-var CAST_STYLES = ['正抛', '侧抛', '过顶抛', '逆风压线', '其他'];
 var WIND_DIRS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
 
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -54,7 +54,6 @@ Page({
     editId: '',
     today: '',
     saving: false,
-    castStyles: CAST_STYLES,
     envState: 'idle',       // idle | loading | ready | error | empty
     envError: '',
     envTip: '',
@@ -74,11 +73,7 @@ Page({
       sessionEnd: '09:00',
       biteStart: '',
       biteEnd: '',
-      rod: '',
-      reel: '',
-      line: '',
-      lead: '',
-      castStyle: '侧抛',
+      castMin: '',
       species: '',
       count: '',
       maxSize: '',
@@ -88,10 +83,21 @@ Page({
       nickname: '',
       authorized: true,
     },
+    // 现场图片：一张鱼获、一张环境全景、一张垂钓位置
+    images: { catch: '', scene: '', spot: '' },
+    imageSlots: [
+      { field: 'catch', label: '鱼获图' },
+      { field: 'scene', label: '环境全景' },
+      { field: 'spot', label: '垂钓位置' },
+    ],
+    uploadingField: '',
   },
 
   onLoad: function(options) {
     var that = this;
+    // 已落库图片 / 本次新上传图片分开记录，退出或替换时只清理未保存的临时文件
+    this._savedImages = [];
+    this._uploadedIds = [];
     // 默认时段：结束时间取当前时刻，开始时间往前推 4 小时，避免一进页面就被判定为未来时间
     var endDefault = nowHHMM();
     this.setData({
@@ -154,15 +160,21 @@ Page({
         }
         var doc = result.data;
         var place = doc.place || {};
-        var gear = doc.gear || {};
         var r = doc.result || {};
         var session = doc.session || {};
         var bite = doc.bite_window || {};
         var contributor = doc.contributor || {};
+        var nextImages = {
+          catch: (doc.images && doc.images.catch) || '',
+          scene: (doc.images && doc.images.scene) || '',
+          spot: (doc.images && doc.images.spot) || '',
+        };
+        that._savedImages = [nextImages.catch, nextImages.scene, nextImages.spot].filter(Boolean);
 
         that.setData({
           isEdit: true,
           editId: id,
+          images: nextImages,
           form: {
             date: doc.date || todayStr(),
             city: place.city || '厦门市',
@@ -173,11 +185,7 @@ Page({
             sessionEnd: session.end || '09:00',
             biteStart: bite.start || '',
             biteEnd: bite.end || '',
-            rod: gear.rod || '',
-            reel: gear.reel || '',
-            line: gear.line || '',
-            lead: gear.lead || '',
-            castStyle: gear.cast_style || '侧抛',
+            castMin: r.cast_min != null ? String(r.cast_min) : '',
             species: r.species || '',
             count: r.count != null ? String(r.count) : '',
             maxSize: r.max_size != null ? String(r.max_size) : '',
@@ -227,11 +235,6 @@ Page({
     this._refreshBands();
   },
 
-  onCastStyleChange: function(e) {
-    var idx = Number(e.detail.value);
-    this.setData({ 'form.castStyle': CAST_STYLES[idx] || '侧抛' });
-  },
-
   onPickLocation: function() {
     var that = this;
     wx.chooseLocation({
@@ -248,6 +251,110 @@ Page({
         wx.showToast({ title: '选点失败，可手动填写沙滩名', icon: 'none' });
       },
     });
+  },
+
+  // ===== 现场图片：压缩 → 上传 → 内容安全检测 → 通过保留 =====
+  onChooseImage: async function(e) {
+    var field = e.currentTarget.dataset.field;
+    if (!field || this.data.uploadingField) return;
+
+    var tempPath = '';
+    try {
+      var res = await wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sourceType: ['album', 'camera'],
+        sizeType: ['compressed'],
+      });
+      var file = res.tempFiles && res.tempFiles[0];
+      tempPath = (file && file.tempFilePath) || '';
+    } catch (err) {
+      return; // 用户取消
+    }
+    if (!tempPath) return;
+
+    this.setData({ uploadingField: field });
+    wx.showLoading({ title: '处理图片…', mask: true });
+    var toast = null;
+    try {
+      // 1. 压缩到检测接口限制以内
+      var compressed = await imageUtil.compressImageToLimit(tempPath, imageUtil.MAX_IMAGE_BYTES);
+      var size = 0;
+      try { size = await imageUtil.getFileSize(compressed); } catch (err) {}
+      if (size > imageUtil.MAX_IMAGE_BYTES) {
+        toast = { title: '图片过大，请换一张', icon: 'none' };
+        return;
+      }
+
+      // 2. 上传到云存储（内容检测需要 fileID）
+      var extMatch = compressed.match(/\.(png|jpe?g)$/i);
+      var ext = extMatch ? extMatch[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg';
+      var cloudPath = 'fishing_logs/' + (this.data.editId || 'new') + '_' + field + '_' + Date.now() + '.' + ext;
+      var up = await wx.cloud.uploadFile({ cloudPath: cloudPath, filePath: compressed });
+      var fileID = up.fileID;
+      this._uploadedIds = (this._uploadedIds || []).concat(fileID);
+
+      // 3. 内容安全检测，不通过立即删除刚上传的文件
+      var check = await wx.cloud.callFunction({ name: 'checkImage', data: { fileID: fileID } });
+      var r = (check && check.result) || {};
+      if (!(r.safe === true && r.checked !== false)) {
+        await wx.cloud.deleteFile({ fileList: [fileID] }).catch(function() {});
+        this._uploadedIds = (this._uploadedIds || []).filter(function(id) { return id !== fileID; });
+        toast = { title: r.errMsg || '图片检测未通过', icon: 'none' };
+        return;
+      }
+
+      var prev = (this.data.images || {})[field] || '';
+      var patch = {};
+      patch['images.' + field] = fileID;
+      this.setData(patch);
+      // 被替换且尚未落库的临时文件直接清掉
+      if (prev && (this._savedImages || []).indexOf(prev) < 0) this._cleanupUploaded([prev]);
+      toast = { title: '图片已就绪', icon: 'success' };
+    } catch (err) {
+      console.error('[fishing-log-edit] 图片上传失败', err);
+      toast = { title: '图片上传失败', icon: 'error' };
+    } finally {
+      wx.hideLoading();
+      this.setData({ uploadingField: '' });
+      if (toast) wx.showToast(toast);
+    }
+  },
+
+  onPreviewImage: function(e) {
+    var fileID = e.currentTarget.dataset.src;
+    if (!fileID) return;
+    wx.cloud.getTempFileURL({ fileList: [fileID] }).then(function(res) {
+      var item = res.fileList && res.fileList[0];
+      if (item && item.tempFileURL) wx.previewImage({ urls: [item.tempFileURL] });
+    }).catch(function() {});
+  },
+
+  onRemoveImage: function(e) {
+    var field = e.currentTarget.dataset.field;
+    var cur = (this.data.images || {})[field] || '';
+    if (!field || !cur) return;
+    var patch = {};
+    patch['images.' + field] = '';
+    this.setData(patch);
+    if ((this._savedImages || []).indexOf(cur) < 0) this._cleanupUploaded([cur]);
+  },
+
+  _cleanupUploaded: function(list) {
+    if (!list || !list.length) return;
+    this._uploadedIds = (this._uploadedIds || []).filter(function(id) {
+      return list.indexOf(id) < 0;
+    });
+    wx.cloud.deleteFile({ fileList: list }).catch(function() {});
+  },
+
+  onUnload: function() {
+    // 未保存的上传文件不留在云存储
+    var saved = this._savedImages || [];
+    var leftovers = (this._uploadedIds || []).filter(function(id) {
+      return saved.indexOf(id) < 0;
+    });
+    if (leftovers.length) wx.cloud.deleteFile({ fileList: leftovers }).catch(function() {});
   },
 
   // ===== 拉取当日 24 小时潮汐 / 海况 / 天气 =====
@@ -456,23 +563,22 @@ Page({
       session: { start: form.sessionStart, end: form.sessionEnd },
       bite_window: { start: form.biteStart, end: form.biteEnd },
       environment: this._env,
-      gear: {
-        rod: form.rod.trim(),
-        reel: form.reel.trim(),
-        line: form.line.trim(),
-        lead: form.lead.trim(),
-        cast_style: form.castStyle,
-      },
       result: {
         species: form.species.trim(),
         count: form.count,
         max_size: form.maxSize,
+        cast_min: form.castMin,
         max_distance: form.maxDistance,
       },
       copy_points: String(form.points || '').split('\n').map(function(s) {
         return s.trim();
       }).filter(Boolean),
       note: form.note.trim(),
+      images: {
+        catch: this.data.images.catch || '',
+        scene: this.data.images.scene || '',
+        spot: this.data.images.spot || '',
+      },
       contributor: {
         nickname: form.nickname.trim(),
         authorized: !!form.authorized,
@@ -496,6 +602,11 @@ Page({
         wx.showToast({ title: result.error || '保存失败', icon: 'none' });
         return;
       }
+      // 已落库的图片不再作为临时文件清理
+      that._savedImages = [
+        that.data.images.catch, that.data.images.scene, that.data.images.spot,
+      ].filter(Boolean);
+      that._uploadedIds = [];
       wx.showToast({ title: publish ? '已发布' : '已保存', icon: 'success' });
       setTimeout(function() {
         if (that.data.isEdit) {

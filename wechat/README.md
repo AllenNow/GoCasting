@@ -83,6 +83,7 @@ QWEATHER_API_KEY=你的APIKey
 | `catch_logs` | **仅创建者读写** | 私有渔获记录 |
 | `gear_series` | 所有用户可读，仅管理员写 | 装备系列 |
 | `gear_models` | 所有用户可读，仅管理员写 | 装备型号 |
+| `gear_guide_images` | 仅云函数读写（`gearGuideMedia`） | 配件介绍配图与文案覆盖 |
 | `api_cache` | 仅管理员/云函数 | 第三方接口缓存 |
 | `api_usage_logs` | 仅管理员/云函数 | 接口调用日志 |
 
@@ -101,6 +102,7 @@ QWEATHER_API_KEY=你的APIKey
 - `getWeatherExtra`（和风天文/钓鱼指数/预警/分钟降水，新增；需单独配置和风凭据）
 - `searchPlace`（高德 POI / 城市搜索）
 - `seedGearData`（装备参考数据，仅超级管理员可执行）
+- `gearGuideMedia`（配件介绍配图与文案读写，超级管理员可编辑；集合在首次写入时自动创建）
 - `checkImage`、`checkText`（内容安全）
 - （暂不部署）`addOfficialSpot`：随钓点地图功能恢复时再上传，源码见 `_disabled/cloudfunctions`
 - 榜单相关：`checkPermission`、`submissionService`、`reviewPermission` 等

@@ -1,0 +1,200 @@
+/* pages/gear/line-guide/line-guide.wxss — 线组与配件介绍 */
+.guide-page {
+  min-height: 100vh;
+  padding: 20rpx;
+  box-sizing: border-box;
+  background: var(--color-bg);
+}
+
+/* 配图封面 */
+.guide-cover {
+  width: 100%;
+  height: 360rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  margin-bottom: 16rpx;
+  background: #eef2f0;
+}
+.guide-cover-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 头部：按品类给一层淡色调 */
+.guide-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  border: 1rpx solid rgba(0, 0, 0, 0.04);
+}
+.guide-tone-blue { background: linear-gradient(150deg, #eaf3ff, #dbeafe); }
+.guide-tone-teal { background: linear-gradient(150deg, #e7f7f3, #d5f0e9); }
+.guide-tone-green { background: linear-gradient(150deg, #ecf7ec, #dbf0dd); }
+.guide-tone-amber { background: linear-gradient(150deg, #fff6e6, #fdeccd); }
+.guide-tone-purple { background: linear-gradient(150deg, #f3eeff, #e8dffc); }
+.guide-tone-red { background: linear-gradient(150deg, #fff0ee, #fde0dc); }
+.guide-tone-cyan { background: linear-gradient(150deg, #eaf9fd, #d7f1f9); }
+.guide-tone-slate { background: linear-gradient(150deg, #f0f3f7, #e3e9f1); }
+
+.guide-hero-icon {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.guide-tone-blue .guide-hero-icon { color: #2f6fb5; }
+.guide-tone-teal .guide-hero-icon { color: #12866f; }
+.guide-tone-green .guide-hero-icon { color: #2f8f4f; }
+.guide-tone-amber .guide-hero-icon { color: #b47a2a; }
+.guide-tone-purple .guide-hero-icon { color: #6b4fc9; }
+.guide-tone-red .guide-hero-icon { color: #c2453a; }
+.guide-tone-cyan .guide-hero-icon { color: #1688a8; }
+.guide-tone-slate .guide-hero-icon { color: #55657a; }
+.guide-hero-main { flex: 1; min-width: 0; }
+.guide-hero-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+}
+.guide-hero-name {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #17251d;
+}
+.guide-hero-en {
+  font-size: 22rpx;
+  color: #7b8a81;
+  letter-spacing: 0.5rpx;
+}
+.guide-hero-tagline {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  line-height: 1.5;
+  color: #3c4a42;
+}
+.guide-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+.guide-tag {
+  padding: 4rpx 14rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 20rpx;
+  color: #4a5a51;
+}
+
+/* 速查卡 */
+.guide-card {
+  margin-top: 16rpx;
+  padding: 20rpx;
+  border-radius: 24rpx;
+  background: #fff;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
+}
+.guide-quick {
+  display: flex;
+  flex-wrap: wrap;
+}
+.guide-quick-cell {
+  width: 50%;
+  padding: 10rpx 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+  box-sizing: border-box;
+}
+.guide-quick-k {
+  font-size: 21rpx;
+  color: #8b988f;
+}
+.guide-quick-v {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1a2a1a;
+}
+
+/* 正文分段 */
+.guide-section + .guide-section {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid #f0f3f1;
+}
+.guide-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+.guide-section-bar {
+  width: 6rpx;
+  height: 26rpx;
+  border-radius: 3rpx;
+  background: var(--color-primary);
+}
+.guide-section-title {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #1a2a1a;
+}
+.guide-section-body {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  line-height: 1.75;
+  color: #4a5a51;
+}
+
+.guide-foot {
+  margin-top: 20rpx;
+  padding: 0 8rpx 40rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+  color: #98a39c;
+}
+
+/* 管理员配图操作栏 */
+.guide-admin-spacer { height: 140rpx; }
+.guide-admin-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  gap: 12rpx;
+  padding: 16rpx 20rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 -2rpx 16rpx rgba(0, 0, 0, 0.06);
+}
+.guide-admin-btn {
+  flex: 1;
+  text-align: center;
+  padding: 22rpx 0;
+  border-radius: 100rpx;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.guide-admin-ghost {
+  background: #fff;
+  color: var(--color-primary);
+  border: 2rpx solid #cfe3d9;
+}
+.guide-admin-danger {
+  background: #fff;
+  color: #c2453a;
+  border: 2rpx solid #f0d6d2;
+}

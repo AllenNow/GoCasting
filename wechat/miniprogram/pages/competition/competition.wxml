@@ -76,10 +76,16 @@
         <text class="meta-item">📅 {{ item.periodText }}</text>
         <text wx:if="{{ item.location }}" class="meta-item">📍 {{ item.location }}</text>
       </view>
-      <view wx:if="{{ item.championName }}" class="card-champion">
-        <text class="card-champion-medal">🥇</text>
-        <text class="card-champion-name">{{ item.championName }}</text>
-        <text wx:if="{{ item.championLength }}" class="card-champion-stat">{{ item.championLength }}</text>
+      <view wx:if="{{ item.podium.length }}" class="card-podium">
+        <view
+          wx:for="{{ item.podium }}"
+          wx:key="rank"
+          class="podium-row podium-row-{{ item.rank }}"
+        >
+          <text class="podium-medal">{{ item.medal }}</text>
+          <text class="podium-name">{{ item.name }}</text>
+          <text wx:if="{{ item.length }}" class="podium-stat">{{ item.length }}</text>
+        </view>
       </view>
       <view wx:if="{{ item.description }}" class="card-desc">{{ item.description }}</view>
       <view class="card-footer">

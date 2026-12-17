@@ -55,7 +55,6 @@ Page({
     var env = doc.environment || {};
     var session = doc.session || {};
     var bite = doc.bite_window || {};
-    var gear = doc.gear || {};
     var result = doc.result || {};
     var summary = doc.summary || {};
     var place = doc.place || {};
@@ -64,13 +63,27 @@ Page({
     var sessionBand = chartUtil.bandOf(session.start, session.end);
     var biteBand = (bite.start && bite.end) ? chartUtil.bandOf(bite.start, bite.end) : null;
 
-    var gearRows = [
-      { label: '鱼竿', value: gear.rod },
-      { label: '渔轮', value: gear.reel },
-      { label: '线组', value: gear.line },
-      { label: '铅重', value: gear.lead },
-      { label: '抛投', value: gear.cast_style },
-    ].filter(function(r) { return !!r.value; });
+    // 抛投距离范围（不再展示竿/轮/线组等装备明细）
+    var castMin = doc.result && doc.result.cast_min;
+    var castMax = doc.result && doc.result.max_distance;
+    var distText = '';
+    if (castMin && castMax) distText = castMin + '–' + castMax + ' m';
+    else if (castMax) distText = '最远 ' + castMax + ' m';
+    else if (castMin) distText = '最短 ' + castMin + ' m';
+
+    var gearRows = distText ? [{ label: '抛投距离', value: distText }] : [];
+
+    // 现场图片：鱼获 / 环境全景 / 垂钓位置，缺图自动跳过
+    var imgs = doc.images || {};
+    var gallery = [
+      { key: 'catch', label: '鱼获' },
+      { key: 'scene', label: '环境全景' },
+      { key: 'spot', label: '垂钓位置' },
+    ].map(function(it) {
+      return { key: it.key, label: it.label, fileID: imgs[it.key] || '' };
+    }).filter(function(it) {
+      return !!it.fileID;
+    });
 
     this.setData({
       loading: false,
@@ -98,6 +111,7 @@ Page({
         maxSizeText: result.max_size != null ? result.max_size + ' cm' : '',
         distanceText: result.max_distance != null ? result.max_distance + ' m' : '',
         gearRows: gearRows,
+        images: gallery,
         copyPoints: doc.copy_points || [],
         note: doc.note || '',
         contributor: doc.contributor || {},
@@ -110,6 +124,27 @@ Page({
 
   onEdit: function() {
     wx.navigateTo({ url: '/pages/admin/fishing-log-edit?id=' + this.id });
+  },
+
+  // 现场图片预览：cloud:// 需先换临时链接，支持左右滑动
+  onPreviewImage: function(e) {
+    var idx = Number(e.currentTarget.dataset.idx) || 0;
+    var list = (this.data.view && this.data.view.images) || [];
+    if (!list.length) return;
+    wx.cloud.getTempFileURL({
+      fileList: list.map(function(it) { return it.fileID; }),
+    }).then(function(res) {
+      var urls = (res.fileList || []).map(function(f) {
+        return f && f.tempFileURL;
+      }).filter(Boolean);
+      if (!urls.length) {
+        wx.showToast({ title: '图片加载失败', icon: 'none' });
+        return;
+      }
+      wx.previewImage({ current: urls[idx] || urls[0], urls: urls });
+    }).catch(function() {
+      wx.showToast({ title: '图片加载失败', icon: 'none' });
+    });
   },
 
   _shareTitle: function() {

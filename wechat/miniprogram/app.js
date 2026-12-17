@@ -11,6 +11,7 @@ const WRITE_FUNCTIONS = [
   'reviewPermission',
   'importShajianEntries',
   'seedGearData',
+  'gearModelService',
   'seedLeaderboard',
   'initAdminConfig',
   'migrateAdminConfig',

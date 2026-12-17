@@ -5,6 +5,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const { SERIES_DATA, SERIES_DATA_RODS } = require('./data/series');
 const { MODELS_DATA, MODELS_DATA_RODS, MODELS_DATA_SPIN_POWER, MODELS_DATA_AXELSPIN, MODELS_DATA_FLIEGEN, MODELS_DATA_SURF_LANDER_JOINT, MODELS_DATA_SURF_LANDER_TELE, MODELS_DATA_SURF_GAZER_CN, MODELS_DATA_SURF_CHASER_CN, MODELS_DATA_SPINJOY_CN, MODELS_DATA_ACTIVECAST_CN } = require('./data/models');
+const { SCENARIO_MAP } = require('./data/scenarios');
 
 // 合并渔轮 + 渔竿数据
 const ALL_SERIES = [...SERIES_DATA, ...SERIES_DATA_RODS];
@@ -64,8 +65,41 @@ exports.main = async (event, context) => {
       return count;
     }
 
-    const seriesCount = await batchAdd('gear_series', ALL_SERIES);
-    const modelCount  = await batchAdd('gear_models',  ALL_MODELS);
+    // 只保留参数与定位：剔除图片与价格字段，避免重新引入版权素材
+    function stripSeries(s) {
+      const out = Object.assign({}, s);
+      delete out.banner_image;
+      delete out.images;
+      delete out.price_min;
+      delete out.price_max;
+      out.scenario = SCENARIO_MAP[s.series_id] || [];
+      if (Array.isArray(out.technologies)) {
+        out.technologies = out.technologies.map(t => {
+          const c = Object.assign({}, t);
+          delete c.logo_url;
+          delete c.image_url;
+          return c;
+        });
+      }
+      if (Array.isArray(out.features)) {
+        out.features = out.features.map(f => {
+          const c = Object.assign({}, f);
+          delete c.image_url;
+          return c;
+        });
+      }
+      return out;
+    }
+    function stripModel(m) {
+      const out = Object.assign({}, m);
+      delete out.image;
+      delete out.model_image;
+      delete out.price_cn;
+      return out;
+    }
+
+    const seriesCount = await batchAdd('gear_series', ALL_SERIES.map(stripSeries));
+    const modelCount  = await batchAdd('gear_models',  ALL_MODELS.map(stripModel));
 
     return {
       success: true,

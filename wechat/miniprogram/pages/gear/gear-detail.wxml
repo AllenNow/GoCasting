@@ -1,0 +1,256 @@
+<!-- pages/gear/gear-detail.wxml — 系列详情页 -->
+<wxs module="fmt" src="./fmt.wxs"></wxs>
+
+<view class="detail-page" wx:if="{{!loading && series}}">
+
+  <!-- ===== A. 系列头部（有实拍图优先展示，否则纯文字） ===== -->
+  <view wx:if="{{series.image_fileid}}" class="hero-section hero-section-image">
+    <image class="hero-image" src="{{series.image_fileid}}" mode="aspectFill" bindtap="previewSeriesImage" />
+    <view class="hero-image-mask">
+      <text class="hero-brand-label">{{series.brand}}</text>
+      <text class="hero-series-name">{{series.series_name}}</text>
+    </view>
+  </view>
+
+  <view wx:else class="hero-section hero-section-text">
+    <view class="hero-text-inner">
+      <text class="hero-brand-label">{{series.brand}}</text>
+      <text class="hero-series-name">{{series.series_name}}</text>
+    </view>
+  </view>
+
+  <!-- ===== B. 系列信息头 ===== -->
+  <view class="info-header">
+    <view class="info-top-row">
+      <text class="info-brand">{{series.brand}}</text>
+    </view>
+    <text class="info-name">{{series.series_name}}</text>
+    <view class="info-tier-row">
+      <text wx:if="{{tierLabel}}" class="tier-badge tier-{{series.price_tier}}">{{tierLabel}}</text>
+      <text class="info-tier-hint">定位参考</text>
+    </view>
+    <text class="tier-note">定位级别（入门/进阶/中端/高阶/旗舰）依据官方产品线排序整理，仅作品级参考，不代表官方定价或品质评价。</text>
+
+    <!-- 品牌官网入口：仅复制链接，不在小程序内展示官方内容 -->
+    <view wx:if="{{series.official_url}}" class="official-link" hover-class="press-dim" bindtap="onCopyOfficialUrl">
+      <text class="official-link-text">前往品牌官网查看</text>
+      <text class="official-link-arrow">↗</text>
+    </view>
+    <text wx:if="{{series.official_url}}" class="official-link-note">链接指向品牌官方网站，内容由该网站提供</text>
+    <view class="info-meta-row">
+      <text class="info-meta">{{series.year ? series.year + '款' : ''}}</text>
+      <view class="info-market pill-market-{{series.market === 'CN' ? 'cn' : 'jdm'}}">
+        {{series.market === 'CN' ? '中国行货' : 'JDM'}}
+      </view>
+    </view>
+
+    <view wx:if="{{series.scenario.length > 0}}" class="scenario-row">
+      <text wx:for="{{series.scenario}}" wx:for-item="sc" wx:key="*this" class="scenario-tag">{{sc}}</text>
+    </view>
+
+    <!-- 描述 -->
+    <view wx:if="{{series.description}}" class="info-desc-wrap">
+      <view class="divider"></view>
+      <text class="info-desc {{descExpanded ? '' : 'desc-clamp'}}">{{series.description}}</text>
+      <text class="desc-toggle" bindtap="toggleDesc">{{descExpanded ? '收起 ▴' : '展开全文 ▾'}}</text>
+    </view>
+  </view>
+
+  <!-- ===== C. 详情 Tab 栏 ===== -->
+  <view class="detail-tab-bar">
+    <view wx:for="{{detailTabs}}" wx:key="*this"
+          class="detail-tab-item {{detailTab === index ? 'detail-tab-active' : ''}}"
+          bindtap="onDetailTabChange" data-idx="{{index}}">{{item}}</view>
+  </view>
+
+  <!-- ===== C1. 产品技术 ===== -->
+  <view wx:if="{{detailTab === 0}}" class="section tech-section">
+    <block wx:if="{{series.technologies && series.technologies.length > 0}}">
+      <!-- 技术 Logo 网格 -->
+      <view class="tech-grid">
+        <view wx:for="{{series.technologies}}" wx:key="tech_id"
+              class="tech-grid-item {{activeTechIdx === index ? 'tech-grid-active' : ''}}"
+              bindtap="onTechTap" data-idx="{{index}}">
+          <view class="tech-logo-box">
+            <text class="tech-logo-text">{{item.name}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 技术详情（纯文字） -->
+      <view class="tech-detail-card">
+        <view class="tech-detail-info">
+          <text class="tech-detail-name">{{series.technologies[activeTechIdx].name}}</text>
+          <text class="tech-detail-desc">{{series.technologies[activeTechIdx].description}}</text>
+        </view>
+      </view>
+    </block>
+    <view wx:else class="empty-state">
+      <text class="empty-text">暂无技术信息</text>
+    </view>
+  </view>
+
+  <!-- ===== C2. 产品阵容(渔轮) / 产品特性(渔竿) ===== -->
+  <view wx:if="{{detailTab === 1}}" class="section">
+    <!-- 渔轮：产品阵容 -->
+    <block wx:if="{{series.category === 'reel'}}">
+      <view class="section-title">产品阵容 · 规格</view>
+      <scroll-view class="lineup-scroll" scroll-x enable-flex>
+        <view wx:for="{{models}}" wx:key="_id" class="lineup-card">
+          <text class="lineup-model">{{item.model}}</text>
+          <view class="lineup-divider"></view>
+          <text class="lineup-spec-hint">查看规格参数</text>
+          <view class="lineup-btn" bindtap="onGoToSpec">规格对比 ></view>
+        </view>
+      </scroll-view>
+      <view wx:if="{{models.length === 0}}" class="empty-state">
+        <text class="empty-text">暂无型号数据</text>
+      </view>
+    </block>
+
+    <!-- 渔竿：产品特性 -->
+    <block wx:else>
+      <view class="section-title">产品特性</view>
+      <view wx:if="{{series.features && series.features.length > 0}}" class="feature-grid">
+        <view wx:for="{{series.features}}" wx:key="name" class="feature-item feature-item-text">
+          <text class="feature-name">{{item.name}}</text>
+        </view>
+      </view>
+      <view wx:else class="empty-state">
+        <text class="empty-text">暂无特性信息</text>
+      </view>
+    </block>
+  </view>
+
+  <!-- ===== C3. 产品规格 ===== -->
+  <view wx:if="{{detailTab === 2}}" class="section spec-section">
+    <view class="spec-title-row">
+      <view class="section-title">产品规格</view>
+      <view wx:if="{{models.length >= 2 && !specEditing && compareModels.length === 0}}"
+            class="spec-compare-btn" bindtap="toggleCompare">{{compareMode ? '取消对比' : '对比'}}</view>
+    </view>
+
+    <!-- 超管：规格编辑工具条 -->
+    <view wx:if="{{isAdmin && compareModels.length === 0}}" class="spec-admin-toolbar">
+      <view wx:if="{{!specEditing}}" class="spec-admin-btn spec-admin-primary" bindtap="startSpecEdit">编辑规格</view>
+      <block wx:else>
+        <view class="spec-admin-btn spec-admin-ghost" bindtap="cancelSpecEdit">取消</view>
+        <view class="spec-admin-btn spec-admin-add" bindtap="addModelRow">添加型号</view>
+        <view class="spec-admin-btn spec-admin-primary" bindtap="saveSpecEdit">{{savingSpec ? '保存中…' : '保存'}}</view>
+      </block>
+    </view>
+
+    <!-- 对比结果：已选 2-3 个型号并排 -->
+    <view wx:if="{{compareModels.length > 0}}" class="compare-wrap">
+      <scroll-view scroll-x class="compare-scroll">
+        <view class="compare-table">
+          <view class="compare-row compare-header">
+            <view class="compare-cell compare-label">型号</view>
+            <view wx:for="{{compareModels}}" wx:key="_id" class="compare-cell compare-col">{{item.model}}</view>
+          </view>
+          <block wx:for="{{specColumns}}" wx:for-item="col" wx:key="key">
+            <view wx:if="{{col.key !== 'model'}}" class="compare-row {{index % 2 === 1 ? 'compare-row-alt' : ''}}">
+              <view class="compare-cell compare-label">{{col.label}}</view>
+              <view wx:for="{{compareModels}}" wx:for-item="m" wx:key="_id" class="compare-cell">{{fmt.cellValue(m, col.key)}}</view>
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+      <view class="compare-close" bindtap="closeCompare">关闭对比</view>
+    </view>
+
+    <!-- 对比选择：勾选 2-3 个型号 -->
+    <view wx:elif="{{compareMode && !specEditing}}" class="compare-select">
+      <view wx:for="{{models}}" wx:key="_id"
+            class="compare-select-item {{item._checked ? 'compare-select-active' : ''}}"
+            bindtap="onToggleCompareModel" data-id="{{item._id}}">
+        <text class="compare-select-name">{{item.model}}</text>
+        <text class="compare-select-check">{{item._checked ? '✓' : ''}}</text>
+      </view>
+      <view class="compare-select-bar">
+        <text class="compare-select-count">已选 {{compareIds.length}}/3</text>
+        <view class="compare-select-start {{compareIds.length >= 2 ? '' : 'compare-select-disabled'}}" bindtap="startCompare">开始对比</view>
+      </view>
+    </view>
+
+    <!-- 查看模式：横向规格表 -->
+    <block wx:elif="{{!specEditing}}">
+      <view wx:if="{{models.length > 0}}" class="spec-table-wrap">
+        <!-- 右侧渐变阴影提示 -->
+        <view class="spec-scroll-hint"></view>
+
+        <scroll-view class="spec-table-scroll" scroll-x>
+          <view class="spec-table">
+            <!-- 表头 -->
+            <view class="spec-row spec-header">
+              <view wx:for="{{specColumns}}" wx:key="key"
+                    class="spec-cell {{item.sticky ? 'spec-cell-sticky spec-header-sticky' : ''}}">
+                {{item.label}}
+              </view>
+            </view>
+            <!-- 数据行 -->
+            <view wx:for="{{models}}" wx:for-item="model" wx:key="_id"
+                  class="spec-row {{index % 2 === 1 ? 'spec-row-alt' : ''}}">
+              <view wx:for="{{specColumns}}" wx:for-item="col" wx:key="key"
+                    class="spec-cell {{col.sticky ? 'spec-cell-sticky' : ''}}">
+                {{fmt.cellValue(model, col.key)}}
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <view wx:else class="empty-state">
+        <text class="empty-text">暂无规格数据</text>
+      </view>
+    </block>
+
+    <!-- 编辑模式：竖向表单 -->
+    <view wx:else class="spec-edit-list">
+      <view wx:if="{{editModels.length === 0}}" class="empty-state">
+        <text class="empty-text">点击「添加型号」开始录入</text>
+      </view>
+      <view wx:for="{{editModels}}" wx:for-item="m" wx:for-index="mi" wx:key="_key" class="spec-edit-card">
+        <view class="spec-edit-head">
+          <text class="spec-edit-no">型号 {{mi + 1}}</text>
+          <text class="spec-edit-del" bindtap="removeModelRow" data-idx="{{mi}}">删除</text>
+        </view>
+        <view class="spec-edit-fields">
+          <view wx:for="{{specColumns}}" wx:for-item="col" wx:key="key" class="spec-edit-field">
+            <text class="spec-edit-label">{{col.label}}</text>
+            <input class="spec-edit-input" value="{{fmt.editValue(m, col.key)}}"
+                   bindinput="onSpecInput" data-idx="{{mi}}" data-field="{{col.key}}"
+                   placeholder="-" placeholder-class="spec-edit-placeholder" />
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 补充资料 -->
+    <view wx:if="{{series.documents && series.documents.length > 0}}" class="docs-section">
+      <view class="divider"></view>
+      <view wx:for="{{series.documents}}" wx:key="title"
+            class="doc-row" bindtap="onDocTap" data-doc="{{item}}">
+        <text class="doc-icon">{{item.type === 'pdf' ? '📄' : '🔗'}}</text>
+        <text class="doc-title">{{item.title}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="safe-bottom"></view>
+
+  <view class="data-disclaimer">
+    <text>装备参数与定位整理自公开资料，与各品牌方无隶属或授权关系；仅供参考，请以官方渠道为准。本小程序不提供购买或交易服务。</text>
+  </view>
+
+  <!-- 管理员编辑入口 -->
+  <view wx:if="{{isAdmin && series}}" class="edit-bar-spacer"></view>
+  <view wx:if="{{isAdmin && series}}" class="edit-bar" hover-class="press-dim" bindtap="goEdit">
+    <text class="edit-bar-text">编辑此系列</text>
+  </view>
+</view>
+
+<!-- 加载状态 -->
+<view wx:if="{{loading}}" class="loading-wrap">
+  <text>加载中…</text>
+</view>

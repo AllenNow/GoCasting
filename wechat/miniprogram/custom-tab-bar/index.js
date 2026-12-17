@@ -8,15 +8,15 @@ Component({
     list: [
       {
         pagePath: 'pages/weather/weather',
-        text: '今日',
+        text: '潮汐天气',
         icon:       '🌊',
         iconActive: '🌊',
       },
       {
-        pagePath: 'pages/tide-forecast/tide-forecast',
-        text: '预报',
-        icon:       '🌤️',
-        iconActive: '🌤️',
+        pagePath: 'pages/gear/gear',
+        text: '装备',
+        icon:       '🎣',
+        iconActive: '🎣',
       },
       {
         pagePath: 'pages/competition/competition',

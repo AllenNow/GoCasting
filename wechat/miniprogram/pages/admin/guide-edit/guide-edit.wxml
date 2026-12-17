@@ -1,0 +1,71 @@
+<!-- pages/admin/guide-edit/guide-edit.wxml — 超级管理员编辑配件介绍内容 -->
+<view class="page-container">
+
+  <view class="form-body">
+
+    <view class="tip-card">
+      <text class="tip-text">这些内容会覆盖内置的「{{defaultName}}」介绍；恢复内置内容可随时还原。</text>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">名称 <text class="required">*</text></text>
+      <input class="form-input" value="{{form.name}}"
+             bindinput="onInput" data-field="name"
+             placeholder-class="input-placeholder" placeholder="如：竿架" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">英文名</text>
+      <input class="form-input" value="{{form.en}}"
+             bindinput="onInput" data-field="en"
+             placeholder-class="input-placeholder" placeholder="如：Rod Stand" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">一句话简介</text>
+      <input class="form-input" value="{{form.tagline}}"
+             bindinput="onInput" data-field="tagline"
+             placeholder-class="input-placeholder" placeholder="显示在名称下方，如：把竿支稳，等鱼的时候解放双手" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">标签</text>
+      <text class="form-hint">用中文逗号或顿号分隔，最多 10 个</text>
+      <input class="form-input" value="{{form.tagsText}}"
+             bindinput="onInput" data-field="tagsText"
+             placeholder-class="input-placeholder" placeholder="岸边，远投，解放双手" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">速查信息</text>
+      <text class="form-hint">左侧项目名、右侧内容；两栏都留空则整行不展示</text>
+      <view class="pair-row" wx:for="{{form.quick}}" wx:key="index">
+        <input class="form-input pair-key" value="{{item.k}}"
+               data-idx="{{index}}" data-field="k" bindinput="onQuickInput"
+               placeholder-class="input-placeholder" placeholder="项目" />
+        <input class="form-input pair-val" value="{{item.v}}"
+               data-idx="{{index}}" data-field="v" bindinput="onQuickInput"
+               placeholder-class="input-placeholder" placeholder="内容" />
+      </view>
+    </view>
+
+    <view class="form-group" wx:for="{{form.sections}}" wx:key="index" wx:for-item="sec" wx:for-index="idx">
+      <text class="form-label">正文 {{idx + 1}}</text>
+      <input class="form-input section-title" value="{{sec.title}}"
+             data-idx="{{idx}}" data-field="title" bindinput="onSectionInput"
+             placeholder-class="input-placeholder" placeholder="小标题，如：怎么选" />
+      <textarea class="form-textarea section-body" value="{{sec.body}}"
+                data-idx="{{idx}}" data-field="body" bindinput="onSectionInput"
+                placeholder="正文内容" maxlength="3000" auto-height />
+    </view>
+
+    <view class="submit-btn {{saving ? 'btn-disabled' : ''}}" bindtap="submit">
+      {{saving ? '保存中…' : '保存修改'}}
+    </view>
+
+    <view class="reset-btn" bindtap="resetToDefault">恢复内置默认内容</view>
+
+  </view>
+
+  <view class="safe-bottom"></view>
+</view>

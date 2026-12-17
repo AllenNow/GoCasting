@@ -3,7 +3,7 @@
   <view
     wx:if="{{ visible }}"
     class="pull-wave pull-wave-{{ state }}"
-    style="opacity: {{ opacity }}; transform: translateY({{ offset }}px);"
+    style="opacity: {{ opacity }}; transform: translateY({{ offset }}px); {{ top ? 'top: ' + top + 'px;' : '' }}"
   >
     <view class="pull-wave-orb">
       <view class="pull-wave-sea">

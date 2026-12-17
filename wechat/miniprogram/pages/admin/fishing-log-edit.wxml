@@ -169,34 +169,20 @@
     </block>
   </view>
 
-  <!-- 装备与打法 -->
+  <!-- 抛投距离 -->
   <view class="card">
     <view class="card-head">
-      <text class="card-title">装备与打法</text>
+      <text class="card-title">抛投距离范围</text>
       <text class="card-hint">决定可复制性</text>
     </view>
 
     <view class="row">
-      <text class="row-label">鱼竿</text>
-      <input class="row-input" value="{{ form.rod }}" data-field="rod" bindinput="onFieldInput" placeholder="如 3.9m 并继 4 号" placeholder-class="ph" />
+      <text class="row-label">最短</text>
+      <input class="row-input" type="digit" value="{{ form.castMin }}" data-field="castMin" bindinput="onFieldInput" placeholder="单位 m（选填）" placeholder-class="ph" />
     </view>
     <view class="row">
-      <text class="row-label">渔轮</text>
-      <input class="row-input" value="{{ form.reel }}" data-field="reel" bindinput="onFieldInput" placeholder="如 4000 型纺车轮" placeholder-class="ph" />
-    </view>
-    <view class="row">
-      <text class="row-label">线组</text>
-      <input class="row-input" value="{{ form.line }}" data-field="line" bindinput="onFieldInput" placeholder="如 0.6 号 PE + 3 号前导" placeholder-class="ph" />
-    </view>
-    <view class="row">
-      <text class="row-label">铅重</text>
-      <input class="row-input" value="{{ form.lead }}" data-field="lead" bindinput="onFieldInput" placeholder="如 30g" placeholder-class="ph" />
-    </view>
-    <view class="row">
-      <text class="row-label">抛投方式</text>
-      <picker mode="selector" range="{{ castStyles }}" bindchange="onCastStyleChange">
-        <view class="picker-val">{{ form.castStyle }}</view>
-      </picker>
+      <text class="row-label">最远</text>
+      <input class="row-input" type="digit" value="{{ form.maxDistance }}" data-field="maxDistance" bindinput="onFieldInput" placeholder="单位 m（选填）" placeholder-class="ph" />
     </view>
   </view>
 
@@ -218,10 +204,42 @@
       <text class="row-label">最大个体</text>
       <input class="row-input" type="digit" value="{{ form.maxSize }}" data-field="maxSize" bindinput="onFieldInput" placeholder="单位 cm（选填）" placeholder-class="ph" />
     </view>
-    <view class="row">
-      <text class="row-label">最远抛投</text>
-      <input class="row-input" type="digit" value="{{ form.maxDistance }}" data-field="maxDistance" bindinput="onFieldInput" placeholder="单位 m（选填）" placeholder-class="ph" />
+  </view>
+
+  <!-- 现场图片 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">现场图片</text>
+      <text class="card-hint">选填 · 上传后自动审核</text>
     </view>
+    <view class="img-grid">
+      <view wx:for="{{ imageSlots }}" wx:key="field" class="img-slot">
+        <view class="img-box" data-field="{{ item.field }}" bindtap="onChooseImage">
+          <image
+            wx:if="{{ images[item.field] }}"
+            class="img-thumb"
+            src="{{ images[item.field] }}"
+            mode="aspectFill"
+            data-src="{{ images[item.field] }}"
+            catchtap="onPreviewImage"
+          />
+          <view wx:else class="img-empty">
+            <text class="img-plus">＋</text>
+            <text class="img-empty-text">{{ uploadingField === item.field ? '处理中…' : '上传' }}</text>
+          </view>
+        </view>
+        <view class="img-meta">
+          <text class="img-label">{{ item.label }}</text>
+          <text
+            wx:if="{{ images[item.field] }}"
+            class="img-del"
+            data-field="{{ item.field }}"
+            catchtap="onRemoveImage"
+          >移除</text>
+        </view>
+      </view>
+    </view>
+    <text class="img-tip">建议横图，单张自动压缩到 1MB 以内并做内容安全检测</text>
   </view>
 
   <!-- 要点与备注 -->

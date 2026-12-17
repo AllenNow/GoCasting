@@ -1,9 +1,0 @@
-{
-  "navigationBarTitleText": "天气详情",
-  "navigationBarBackgroundColor": "#1a7f5a",
-  "navigationBarTextStyle": "white",
-  "backgroundColor": "#f0f4f8",
-  "usingComponents": {
-    "num-roll": "/components/num-roll/index"
-  }
-}

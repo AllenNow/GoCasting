@@ -293,7 +293,9 @@ exports.main = async (event, context) => {
         const { json: geoRes, latencyMs } = await timedFetch(geoUrl);
         geoLatency = latencyMs;
         const adComp = geoRes?.regeocode?.addressComponent;
-        city    = adComp?.city || adComp?.district || adComp?.province || '未知城市';
+        // 高德在近海/水域坐标会把 city 返回成 []，直接 || 会得到空数组，需要在客户端渲染成空字符串
+        const pickStr = v => (typeof v === 'string' ? v.trim() : '');
+        city    = pickStr(adComp?.city) || pickStr(adComp?.district) || pickStr(adComp?.province) || '未知城市';
         adcode  = adComp?.adcode || '';
         if (adComp) {
           geoData = { city, adcode };
@@ -312,7 +314,8 @@ exports.main = async (event, context) => {
         success: geoSuccess, latencyMs: geoLatency, error: geoError,
       });
     } else {
-      city   = geoData.city;
+      // 旧缓存里可能存的是 []（数组），这里统一收敛
+      city   = (typeof geoData.city === 'string' && geoData.city.trim()) ? geoData.city.trim() : '未知城市';
       adcode = geoData.adcode;
     }
 
@@ -422,6 +425,7 @@ exports.main = async (event, context) => {
           const casts = castRes?.forecasts?.[0]?.casts || [];
           forecast = casts.slice(0, 3).map((c, i) => ({
             date:     i === 0 ? '今天' : weekDays[new Date(c.date).getDay()],
+            dateStr:  c.date,   // 与潮汐日对齐，供首页「选中日概览」匹配
             desc:     c.dayweather,
             icon:     weatherIcon(c.dayweather),
             tempHigh: c.daytemp,
@@ -446,7 +450,8 @@ exports.main = async (event, context) => {
     const weatherData = wRes.data;
     const current  = weatherData ? weatherData.current : null;
     const forecast = weatherData ? weatherData.forecast : [];
-    if (weatherData && weatherData.city) city = weatherData.city;
+    const cacheCity = weatherData && typeof weatherData.city === 'string' ? weatherData.city.trim() : '';
+    if (cacheCity) city = cacheCity;
 
     return {
       success: true,

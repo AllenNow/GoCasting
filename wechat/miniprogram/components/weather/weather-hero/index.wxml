@@ -6,37 +6,50 @@
   <!-- 调试开关：仅开发/体验版可见，点击切换天气动画，长按切换昼夜 -->
   <view wx:if="{{ skyDebug }}" class="hero-sky-debug" catchtap="onCycleSky" catchlongpress="onToggleSkyNight">{{ skyDebugLabel }}</view>
 
-  <!-- 顶部：位置（可点击切换） + 当前天气 -->
+  <!-- 顶部：当前天气（城市切换已移到导航栏左上角） -->
   <view class="hero-header">
-    <view class="hero-location" hover-class="press" bindtap="onOpenPlace">
-      <text class="hero-location-icon">{{ activePlace ? activePlace.typeIcon : '📍' }}</text>
-      <text class="hero-location-name">{{ city || '当前位置' }}</text>
-      <view wx:if="{{ isLocating }}" class="locating-spin"></view>
-      <text wx:else class="hero-location-arrow">▾</text>
-    </view>
     <view class="hero-header-right">
-      <view class="hero-refresh" hover-class="press" catchtap="onRefreshFast">
-        <view class="icon-refresh hero-refresh-icon {{ refreshingFast ? 'is-spinning' : '' }}"></view>
-      </view>
-      <view class="hero-weather-mini" hover-class="press" catchtap="onOpenDetail">
-        <text class="hero-weather-desc">{{ weather ? weather.desc : '天气' }}</text>
-        <view wx:if="{{ weather }}" class="hero-weather-temp">
-          <num-roll value="{{ weather.temp }}" duration="320" />
-          <text class="hero-weather-unit">°C</text>
+      <!-- 今天：刷新 + 当前天气 + 天气详情入口 -->
+      <block wx:if="{{ mode === 'today' }}">
+        <view class="hero-refresh" hover-class="press" catchtap="onRefreshFast">
+          <view class="icon-refresh hero-refresh-icon {{ refreshingFast ? 'is-spinning' : '' }}"></view>
         </view>
-        <text class="hero-weather-arrow">›</text>
-      </view>
+        <view class="hero-weather-mini">
+          <text class="hero-weather-desc">{{ weather ? weather.desc : '天气' }}</text>
+          <view wx:if="{{ weather }}" class="hero-weather-temp">
+            <num-roll value="{{ weather.temp }}" duration="320" />
+            <text class="hero-weather-unit">°C</text>
+          </view>
+        </view>
+        <view class="hero-forecast-btn" hover-class="press" catchtap="onOpenDetail">
+          <text>预报</text>
+          <text class="hero-forecast-arrow">›</text>
+        </view>
+      </block>
+      <!-- 未来日：该日天气与高低温 -->
+      <block wx:else>
+        <view class="hero-weather-mini">
+          <text class="hero-weather-desc">{{ daySummary.wxDesc === '--' ? '无天气记录' : daySummary.wxIcon + ' ' + daySummary.wxDesc }}</text>
+          <view wx:if="{{ daySummary.tempHigh != null }}" class="hero-weather-temp">
+            <text class="hero-day-temp">{{ daySummary.tempHigh }}°/{{ daySummary.tempLow }}°</text>
+          </view>
+        </view>
+        <view wx:if="{{ mode === 'forecast' }}" class="hero-forecast-btn" hover-class="press" catchtap="onOpenDetail">
+          <text>详情</text>
+          <text class="hero-forecast-arrow">›</text>
+        </view>
+      </block>
     </view>
   </view>
 
-  <!-- 临近天气提示：未来 1-2 小时天气转变 -->
-  <view wx:if="{{ nearbyTip }}" class="hero-nearby hero-nearby-{{ nearbyTip.type }}">
+  <!-- 临近天气提示：未来 1-2 小时天气转变（仅今天） -->
+  <view wx:if="{{ mode === 'today' && nearbyTip }}" class="hero-nearby hero-nearby-{{ nearbyTip.type }}">
     <text class="hero-nearby-icon">{{ nearbyTip.icon }}</text>
     <text class="hero-nearby-text">{{ nearbyTip.text }}</text>
   </view>
 
-  <!-- 核心：潮汐状态 + 潮高 -->
-  <view class="hero-tide-main">
+  <!-- 核心：今天看潮高，未来日看当日潮差 -->
+  <view wx:if="{{ mode === 'today' }}" class="hero-tide-main">
     <view class="hero-tide-state">
       <text class="hero-tide-icon">{{ currentData.tideState.icon }}</text>
       <text class="hero-tide-label">{{ currentData.tideState.label }}</text>
@@ -47,9 +60,20 @@
     </view>
     <text class="hero-height-hint">当前潮高{{ seaLevelDatum === 'station' ? '（当地基准面）' : '（MSL）' }}</text>
   </view>
+  <view wx:else class="hero-tide-main">
+    <view class="hero-tide-state">
+      <text class="hero-tide-icon">🌊</text>
+      <text class="hero-tide-label">{{ daySummary.tideTypeLabel || '潮汐' }}</text>
+    </view>
+    <view class="hero-tide-height">
+      <num-roll class="hero-height-num" value="{{ daySummary.tideRange }}" duration="520" />
+      <text class="hero-height-unit">m</text>
+    </view>
+    <text class="hero-height-hint">当日潮差 · 高 {{ daySummary.highTide != null ? daySummary.highTide : '--' }} / 低 {{ daySummary.lowTide != null ? daySummary.lowTide : '--' }}</text>
+  </view>
 
   <!-- 四格数据 -->
-  <view class="hero-grid">
+  <view wx:if="{{ mode === 'today' }}" class="hero-grid">
     <view class="hero-grid-item" hover-class="press-dim" bindtap="onTapMetric" data-key="wave">
       <text class="hero-grid-icon">🌊</text>
       <view class="hero-grid-val"><num-roll value="{{ currentData.waveHeight }}" duration="420" /><text wx:if="{{ currentData.waveHeight != null }}">m</text></view>
@@ -72,15 +96,42 @@
       <text class="hero-grid-label">出钓指数 ›</text>
     </view>
   </view>
+  <view wx:else class="hero-grid">
+    <view class="hero-grid-item">
+      <text class="hero-grid-icon">🌡️</text>
+      <view class="hero-grid-val">{{ daySummary.tempHigh != null ? daySummary.tempHigh : '--' }}<text wx:if="{{ daySummary.tempHigh != null }}">°C</text></view>
+      <text class="hero-grid-label">最高温</text>
+    </view>
+    <view class="hero-grid-item">
+      <text class="hero-grid-icon">❄️</text>
+      <view class="hero-grid-val">{{ daySummary.tempLow != null ? daySummary.tempLow : '--' }}<text wx:if="{{ daySummary.tempLow != null }}">°C</text></view>
+      <text class="hero-grid-label">最低温</text>
+    </view>
+    <view class="hero-grid-item">
+      <text class="hero-grid-icon">💨</text>
+      <view class="hero-grid-val">{{ daySummary.windLevel != null ? daySummary.windLevel + ' 级' : '--' }}</view>
+      <text class="hero-grid-label">风力</text>
+    </view>
+    <view class="hero-grid-item">
+      <view class="fish-score-badge {{ fishScore == null ? 'score-na' : (fishScore >= 7 ? 'score-good' : fishScore >= 4 ? 'score-ok' : 'score-bad') }}">
+        <num-roll class="fish-score-num" value="{{ fishScore }}" duration="420" />
+      </view>
+      <text class="hero-grid-label">{{ mode === 'past' ? '回测指数' : '出钓指数' }}</text>
+    </view>
+  </view>
 
-  <!-- 下一高低潮倒计时 -->
-  <view class="hero-next-tide" wx:if="{{ nextTide }}">
+  <!-- 高低潮：今天显示下一潮倒计时，未来日显示首个高潮 -->
+  <view class="hero-next-tide" wx:if="{{ mode === 'today' && nextTide }}">
     <text class="hero-next-icon">{{ nextTide.icon }}</text>
     <text class="hero-next-text">距{{ nextTide.label }} {{ nextTide.timeStr }}{{ nextTide.isTomorrow ? '（明天）' : '' }}还有 <text class="hero-next-strong">{{ nextTide.inText }}</text></text>
   </view>
+  <view class="hero-next-tide" wx:elif="{{ mode !== 'today' && daySummary.firstHigh }}">
+    <text class="hero-next-icon">⬆️</text>
+    <text class="hero-next-text">首个高潮 {{ daySummary.firstHigh.timeStr }} · {{ daySummary.firstHigh.level }}m</text>
+  </view>
 
-  <!-- 更新时间 + 海况局部刷新 -->
-  <view class="hero-update-row">
+  <!-- 更新时间 + 海况局部刷新（仅今天） -->
+  <view wx:if="{{ mode === 'today' }}" class="hero-update-row">
     <text class="hero-update-text">实况 {{ weatherAgeText }}</text>
     <text class="hero-update-dot">·</text>
     <text class="hero-update-text">海况 {{ marineAgeText }}</text>
@@ -89,36 +140,64 @@
     </view>
   </view>
 
-  <!-- 今日洞察：最佳窗口 + 月相 / 潮型 / 气压（单行紧凑布局） -->
+  <!-- 洞察行：今天=最佳窗口+月相/潮型/气压；未来日=当日最佳窗口+月相/潮型/降水 -->
   <view class="hero-insight" wx:if="{{ marineLoaded }}">
-    <view class="insight-main" wx:if="{{ todayBestWindows.length }}">
-      <text class="insight-best-label">🎣 最佳</text>
-      <text class="insight-best-time">{{ todayBestWindows[0].timeText }}</text>
-      <text class="insight-best-score">{{ todayBestWindows[0].avgScore }}分</text>
-    </view>
-    <text wx:else class="insight-best-empty">🎣 今日无突出窗口 · 综合 {{ todayGrade ? todayGrade.avgScore : '--' }} 分</text>
-    <view class="insight-chips">
-      <view class="insight-chip" wx:if="{{ moonInfo }}">
-        <text class="insight-chip-icon">{{ moonInfo.icon }}</text>
-        <text>{{ moonInfo.name }}</text>
+    <block wx:if="{{ mode === 'today' }}">
+      <view class="insight-main" wx:if="{{ todayBestWindows.length }}">
+        <text class="insight-best-label">🎣 最佳</text>
+        <text class="insight-best-time">{{ todayBestWindows[0].timeText }}</text>
+        <text class="insight-best-score">{{ todayBestWindows[0].avgScore }}分</text>
       </view>
-      <view class="insight-chip" wx:if="{{ tideTypeInfo }}">
-        <text>{{ tideTypeInfo.label }}</text>
-        <text class="insight-chip-sub">潮差 {{ tideRange }}m</text>
+      <text wx:else class="insight-best-empty">🎣 今日无突出窗口 · 综合 {{ todayGrade ? todayGrade.avgScore : '--' }} 分</text>
+      <view class="insight-chips">
+        <view class="insight-chip" wx:if="{{ moonInfo }}">
+          <text class="insight-chip-icon">{{ moonInfo.icon }}</text>
+          <text>{{ moonInfo.name }}</text>
+        </view>
+        <view class="insight-chip" wx:if="{{ tideTypeInfo }}">
+          <text>{{ tideTypeInfo.label }}</text>
+          <text class="insight-chip-sub">潮差 {{ tideRange }}m</text>
+        </view>
+        <view class="insight-chip" wx:if="{{ pressureNow != null }}">
+          <text>{{ pressureNow }}hPa</text>
+          <text class="insight-chip-sub">{{ pressureTrend }}</text>
+        </view>
+        <text
+          wx:if="{{ todayBestWindows.length }}"
+          class="insight-best-reason"
+        >{{ todayBestWindows[0].reason }}</text>
       </view>
-      <view class="insight-chip" wx:if="{{ pressureNow != null }}">
-        <text>{{ pressureNow }}hPa</text>
-        <text class="insight-chip-sub">{{ pressureTrend }}</text>
+    </block>
+    <block wx:else>
+      <text wx:if="{{ daySummary.note }}" class="insight-best-empty">{{ daySummary.note }}</text>
+      <view wx:elif="{{ daySummary.bestWindow }}" class="insight-main">
+        <text class="insight-best-label">🎣 最佳</text>
+        <text class="insight-best-time">{{ daySummary.bestWindow.timeText }}</text>
+        <text class="insight-best-score">{{ daySummary.bestWindow.avgScore }}分</text>
       </view>
-      <text
-        wx:if="{{ todayBestWindows.length }}"
-        class="insight-best-reason"
-      >{{ todayBestWindows[0].reason }}</text>
-    </view>
+      <text wx:else class="insight-best-empty">🎣 当日无突出窗口 · 综合 {{ daySummary.dayGrade ? daySummary.dayGrade.avgScore : '--' }} 分</text>
+      <view class="insight-chips">
+        <view class="insight-chip" wx:if="{{ daySummary.moon }}">
+          <text class="insight-chip-icon">{{ daySummary.moon.icon }}</text>
+          <text>{{ daySummary.moon.label }}</text>
+        </view>
+        <view class="insight-chip" wx:if="{{ daySummary.tideTypeLabel }}">
+          <text>{{ daySummary.tideTypeLabel }}</text>
+          <text class="insight-chip-sub">潮差 {{ daySummary.tideRange }}m</text>
+        </view>
+        <view class="insight-chip" wx:if="{{ daySummary.pop != null }}">
+          <text>降水 {{ daySummary.pop }}%</text>
+        </view>
+        <text
+          wx:if="{{ daySummary.bestWindow }}"
+          class="insight-best-reason"
+        >{{ daySummary.bestWindow.reason }}</text>
+      </view>
+    </block>
   </view>
 
-  <!-- 海况描述 + 赶海宜指数（单行紧凑） -->
-  <view class="hero-footer">
+  <!-- 海况描述：今天=实时浪况+赶海；未来日=当日浪高范围 -->
+  <view wx:if="{{ mode === 'today' }}" class="hero-footer">
     <view class="hero-wave-line">
       <text class="hero-wave-tag">{{ currentData.waveDesc || '加载中' }}</text>
       <text class="hero-wave-detail">涌 {{ currentData.swellWaveHeight != null ? currentData.swellWaveHeight + 'm' : '--' }} · {{ currentData.wavePeriod != null ? currentData.wavePeriod + 's' : '--' }} · {{ currentData.waveDirectionStr || '--' }}向</text>
@@ -128,6 +207,12 @@
       <view class="ganhai-dots">
         <view wx:for="{{ [1,2,3,4,5] }}" wx:key="*this" class="ganhai-dot {{ item <= gangHaiScore ? 'ganhai-dot-on' : '' }}"></view>
       </view>
+    </view>
+  </view>
+  <view wx:else class="hero-footer">
+    <view class="hero-wave-line">
+      <text class="hero-wave-tag">浪 {{ daySummary.waveMin != null ? daySummary.waveMin : '--' }}–{{ daySummary.waveMax != null ? daySummary.waveMax : '--' }}m</text>
+      <text class="hero-wave-detail">{{ daySummary.windMax != null ? '最大风速 ' + daySummary.windMax + ' km/h' : '风速 --' }}</text>
     </view>
   </view>
 

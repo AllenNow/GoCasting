@@ -1,6 +1,6 @@
 // pages/tide-forecast/tide-forecast.js — 潮汐预报（按日切换：天气/海况/潮汐/日月）
 const apiCache = require('../../utils/apiCache');
-const fishScore = require('../../utils/fishScore');
+const scoreCore = require('../../utils/goScore');
 const tideUtils = require('../../utils/tideUtils');
 const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
 const savedPlaces = require('../../utils/savedPlaces');
@@ -141,7 +141,7 @@ function buildWeekBestDays(allDays, atmosByDay) {
   const list = [];
   allDays.forEach(day => {
     if (!day || !Array.isArray(day.hourly) || !day.hourly.length) return;
-    const { dayGrade } = fishScore.calcDayScores(day.hourly, atmosByDay[day.date] || []);
+    const { dayGrade } = scoreCore.scoreDay(day.hourly, atmosByDay[day.date] || []);
     if (!dayGrade) return;
     list.push({
       date:      day.date,
@@ -543,7 +543,7 @@ Page({
 
     // 鱼口评分
     const atmosHourly = this._atmos[day.date] || [];
-    const { heatmap, bestWindows, dayGrade } = fishScore.calcDayScores(hourly, atmosHourly);
+    const { heatmap, bestWindows, dayGrade } = scoreCore.scoreDay(hourly, atmosHourly);
 
     this.setData({
       selectedIdx: idx,

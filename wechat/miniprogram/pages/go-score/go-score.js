@@ -19,7 +19,12 @@ Page({
     scoreLevel: '',
     factors: [],
     hourlyScores: [],
-    bestSlots: [],
+    vetoTip: '',
+    scoreHourText: '',
+    trendTip: '',
+    tripPlans: [],
+    windows: [],
+    trendOpen: false,
     weather: null,
     errorMsg: '',
     updatedAtText: '',
@@ -64,6 +69,7 @@ Page({
 
     try {
       const r = await service.getTodayScore({ force: !!force });
+      const plans = (r.tripPlans || []).filter(p => p && p.plan);
       const isStation = r.source && String(r.source.tide).indexOf('qweather') === 0;
       const srcTide = isStation ? '验潮站' : '模型推算';
       const srcLoc = r.source && r.source.location === 'default' ? '默认地点' : '当前定位';
@@ -73,7 +79,14 @@ Page({
         scoreLevel: r.level.label,
         factors: r.factors,
         hourlyScores: r.hourlyScores,
-        bestSlots: r.bestSlots,
+        scoreHourText: (function(){
+          const h = new Date().getHours();
+          return '当前时段 ' + String(h).padStart(2, '0') + ':00–' + String((h + 1) % 24).padStart(2, '0') + ':00';
+        })(),
+        vetoTip: (((r.hourlyScores || [])[0] || {}).vetoes || [])[0] || '',
+        trendTip: '',
+        tripPlans: plans,
+        windows: r.windows || [],
         weather: r.weather,
         updatedAtText: fmtTime(r.updatedAt || Date.now()),
         sourceText: `${srcTide} · ${srcLoc}`,
@@ -90,6 +103,18 @@ Page({
         errorMsg: '评分计算失败，请下拉刷新重试',
       });
     }
+  },
+
+  onTrendTap(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const row = this.data.hourlyScores[idx];
+    if (!row) return;
+    this.setData({ trendTip: `${row.hour} ${row.main || ''} · ${row.score} 分` });
+  },
+
+  // 逐小时趋势默认收起，避免抢走「行程 + 窗口」的决策主线
+  toggleTrend() {
+    this.setData({ trendOpen: !this.data.trendOpen });
   },
 
   onShareAppMessage() {

@@ -64,47 +64,10 @@
 
 .hero-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-bottom: 16rpx;
 }
-/* 地点切换按钮 */
-.hero-location {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  background: rgba(255,255,255,0.18);
-  padding: 8rpx 18rpx 8rpx 14rpx;
-  border-radius: 100rpx;
-  max-width: 420rpx;
-  min-width: 0;
-}
-.hero-location-icon { font-size: 26rpx; flex-shrink: 0; }
-.hero-location-name {
-  font-size: 28rpx;
-  font-weight: 600;
-  opacity: 0.95;
-  max-width: 300rpx;
-  /* 防止标题栏被右侧内容挤压时城市名缩到 0 宽（只剩图标和箭头） */
-  flex-shrink: 1;
-  min-width: 88rpx;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.hero-location-arrow { font-size: 20rpx; opacity: 0.75; flex-shrink: 0; }
-
-/* 定位转圈 */
-.locating-spin {
-  width: 24rpx;
-  height: 24rpx;
-  border: 3rpx solid rgba(255,255,255,0.4);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: spin 0.9s linear infinite;
-  flex-shrink: 0;
-}
-
 .hero-weather-mini {
   display: flex;
   gap: 8rpx;
@@ -116,7 +79,22 @@
 .hero-weather-desc { font-size: 24rpx; opacity: 0.9; }
 .hero-weather-temp { display: flex; align-items: baseline; font-size: 26rpx; font-weight: 600; }
 .hero-weather-unit { font-size: 26rpx; font-weight: 600; }
-.hero-weather-arrow { font-size: 24rpx; line-height: 1; opacity: 0.85; }
+/* 未来日：该日高/低温，字号略小以容纳两个温度 */
+.hero-day-temp { font-size: 24rpx; font-weight: 600; letter-spacing: 0.5rpx; }
+
+/* 预报入口：与天气胶囊同排，最右侧 */
+.hero-forecast-btn {
+  display: flex;
+  align-items: center;
+  gap: 2rpx;
+  padding: 8rpx 14rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 24rpx;
+  color: #fff;
+  flex-shrink: 0;
+}
+.hero-forecast-arrow { font-size: 24rpx; line-height: 1; opacity: 0.8; }
 
 /* 顶部右侧：刷新 + 天气 */
 .hero-header-right {

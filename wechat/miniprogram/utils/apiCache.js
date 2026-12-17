@@ -15,7 +15,7 @@ const TTL = {
   atmos:            60 * 60 * 1000,             // 1小时（气压/鱼口，与云端对齐）
   astro:            12 * 60 * 60 * 1000,        // 12小时（日出日落/月相按天变）
   indices:           6 * 60 * 60 * 1000,        // 6小时（钓鱼指数按天变）
-  extra_now:        10 * 60 * 1000,             // 10分钟（预警/分钟降水）
+  extra_now:        15 * 60 * 1000,             // 15分钟（预警/分钟降水，与云端对齐）
   extra:            15 * 60 * 1000,             // 兼容旧版聚合缓存
 };
 
@@ -25,6 +25,7 @@ const TTL = {
 const GEO_PRECISION = {
   regeo:     0.1,
   marine:    0.5,
+  marine10:  0.5,   // 扩到 10 天的海况单独缓存，避免重复为扩天付费
   weather:   0.1,
   atmos:     0.1,
   astro:     0.1,
@@ -175,6 +176,45 @@ function invalidateByName(apiName) {
   } catch (e) {}
 }
 
+// ── 缓存清理：控制占用，避免 Storage 写满后静默失败 ─────────
+/**
+ * 仅在占用超过水位时清理（默认 6MB），按 cachedAt 删掉最旧的一部分
+ * 平时只做一次 getStorageInfoSync，不读取大对象
+ * @param {number} maxEntries - 条数上限（超出也触发）
+ * @param {number} maxKB - 占用水位（KB）
+ * @returns {number} 删除条数
+ */
+function prune(maxEntries = 80, maxKB = 6 * 1024) {
+  try {
+    const info = wx.getStorageInfoSync();
+    const keys = (info.keys || []).filter(k => k.startsWith(CACHE_PREFIX));
+    if (!keys.length) return 0;
+    if ((info.currentSize || 0) < maxKB && keys.length <= maxEntries) return 0;
+
+    const rows = keys.map(k => {
+      let at = 0;
+      try {
+        const e = wx.getStorageSync(k);
+        at = (e && e.cachedAt) || 0;
+      } catch (_) {}
+      return { k, at };
+    }).sort((a, b) => a.at - b.at);
+
+    // 占用超标时删到 60% 水位，避免每次加载都触发全量扫描
+    const overSize = (info.currentSize || 0) >= maxKB;
+    const keep = overSize
+      ? Math.max(1, Math.floor(keys.length * 0.6))
+      : maxEntries;
+    const drop = rows.slice(0, Math.max(0, rows.length - keep));
+    drop.forEach(r => {
+      try { wx.removeStorageSync(r.k); } catch (_) {}
+    });
+    return drop.length;
+  } catch (e) {
+    return 0;
+  }
+}
+
 // ── 缓存状态查询（给 UI 展示用）─────────────────────────────
 /**
  * 返回当前所有 apiCache 条目的摘要信息
@@ -241,6 +281,7 @@ module.exports = {
   adcodeKey,
   invalidateAll,
   invalidateByName,
+  prune,
   getStats,
   todayKeyBJ,
   isMarineToday,

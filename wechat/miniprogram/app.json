@@ -2,14 +2,19 @@
   "pages": [
     "pages/weather/weather",
     "pages/tide-forecast/tide-forecast",
-    "pages/weather-detail/weather-detail",
     "pages/profile/profile",
     "pages/go-score/go-score",
     "pages/competition/competition",
     "pages/competition/competition-detail",
+    "pages/species/species",
+    "pages/gear/gear",
+    "pages/gear/gear-detail",
+    "pages/gear/line-guide/line-guide",
     "pages/fishing-log/fishing-log",
     "pages/fishing-log/fishing-log-detail",
     "pages/admin/fishing-log-edit",
+    "pages/admin/gear-edit",
+    "pages/admin/guide-edit/guide-edit",
     "pages/admin/competition-edit",
     "pages/admin/api-usage",
     "pages/admin/feedback-review",
@@ -26,11 +31,11 @@
     "list": [
       {
         "pagePath": "pages/weather/weather",
-        "text": "今日"
+        "text": "潮汐天气"
       },
       {
-        "pagePath": "pages/tide-forecast/tide-forecast",
-        "text": "预报"
+        "pagePath": "pages/gear/gear",
+        "text": "装备"
       },
       {
         "pagePath": "pages/competition/competition",

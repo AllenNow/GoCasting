@@ -31,8 +31,8 @@ const ASTRO_TTL_MS   = 12 * 60 * 60 * 1000;   // 12 小时：日出日落/月相
 const ASTRO_SOFT_MS  = 11 * 60 * 60 * 1000;
 const INDEX_TTL_MS   = 6 * 60 * 60 * 1000;    // 6 小时：生活指数按天变
 const INDEX_SOFT_MS  = 5 * 60 * 60 * 1000;
-const NOW_TTL_MS     = 10 * 60 * 1000;        // 10 分钟：预警/分钟降水变化快
-const NOW_SOFT_MS    = 8 * 60 * 1000;
+const NOW_TTL_MS     = 15 * 60 * 1000;        // 15 分钟：预警/分钟降水（与客户端 extra_now 对齐）
+const NOW_SOFT_MS    = 12 * 60 * 1000;
 
 // ── 云端缓存：软过期 + 单飞锁 ───────────────────────────────
 const LOCK_TTL_MS = 60 * 1000;

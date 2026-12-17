@@ -213,14 +213,15 @@ function qwTimeParts(t) {
 
 const round1 = v => (v == null ? null : Math.round(v * 10) / 10);
 
-// 请求和风实时 + 未来24小时 v1；任一失败返回 null，由 Open-Meteo 兜底
+// 请求和风实时 + 未来 7 天逐小时 v1（168h）；任一失败返回 null/空数组，由 Open-Meteo 兜底
 async function fetchQWeather(db, openid, cfg, lat, lon) {
   const t0 = Date.now();
   const la = Number(lat).toFixed(2);
   const lo = Number(lon).toFixed(2);
   const [nowR, hR] = await Promise.allSettled([
     apiGet(cfg, `/weather/v1/current/${la}/${lo}?localTime=true&lang=zh`),
-    apiGet(cfg, `/weather/v1/hourly/${la}/${lo}?hours=24&localTime=true&lang=zh`),
+    // 和风按请求次数计费，168h 与 24h 同为一次请求；取满 7 天让未来每一天都以和风为准
+    apiGet(cfg, `/weather/v1/hourly/${la}/${lo}?hours=168&localTime=true&lang=zh`),
   ]);
   const now = nowR.status === 'fulfilled' ? nowR.value : null;
   const hours = hR.status === 'fulfilled' && Array.isArray(hR.value.hours) ? hR.value.hours : [];
@@ -234,7 +235,7 @@ async function fetchQWeather(db, openid, cfg, lat, lon) {
   return ok ? { now, hours } : null;
 }
 
-// 和风 v1 覆盖当日逐小时（气压/天气/风/降水/气温），保持原有 byDay 结构
+// 和风 v1 覆盖未来 7 天逐小时（气压/天气/风/降水/气温），保持原有 byDay 结构
 function mergeQWeather(dayMap, qw) {
   const put = (dateKey, hour, patch) => {
     if (!dateKey || Number.isNaN(hour)) return;
@@ -367,7 +368,7 @@ exports.main = async (event, context) => {
         });
       });
 
-      // ── 和风优先：能拿到时用和风覆盖当日逐小时（气压/天气/风/降水/气温）──
+      // ── 和风优先：能拿到时用和风覆盖未来 7 天逐小时（气压/天气/风/降水/气温）──
       const qwCfg = readConfig();
       if (qwCfg) {
         try {

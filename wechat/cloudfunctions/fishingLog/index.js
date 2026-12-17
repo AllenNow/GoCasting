@@ -128,8 +128,36 @@ function buildSummary(environment, session, result) {
   };
 }
 
-function normalizeEnvironment(input) {
-  const env = input || {};
+// 图片只接受云存储 fileID，避免外部链接与非法内容混入
+function cloudFileId(v) {
+  const s = str(v, 300);
+  return /^cloud:\/\//.test(s) ? s : '';
+}
+
+function normalizeImages(input) {
+  const img = input || {};
+  return {
+    catch: cloudFileId(img.catch),
+    scene: cloudFileId(img.scene),
+    spot: cloudFileId(img.spot),
+  };
+}
+
+function fileListOf(images) {
+  const img = images || {};
+  return [img.catch, img.scene, img.spot].filter(Boolean);
+}
+
+async function removeFiles(list) {
+  if (!list || !list.length) return;
+  try {
+    await cloud.deleteFile({ fileList: list });
+  } catch (e) {
+    console.warn('[fishingLog] 删除图片失败', e && (e.errMsg || e.message));
+  }
+}
+
+function normalizeEnvironment(input) {  const env = input || {};
   const hourly = (Array.isArray(env.hourly) ? env.hourly : []).slice(0, 24).map(function(h) {
     return {
       time: str(h && h.time, 5),
@@ -182,7 +210,6 @@ function buildRecord(input) {
   const place = input.place || {};
   const session = input.session || {};
   const bite = input.bite_window || {};
-  const gear = input.gear || {};
   const result = input.result || {};
   const contributor = input.contributor || {};
   const environment = normalizeEnvironment(input.environment);
@@ -198,17 +225,11 @@ function buildRecord(input) {
     session: { start: str(session.start, 5), end: str(session.end, 5) },
     bite_window: { start: str(bite.start, 5), end: str(bite.end, 5) },
     environment: environment,
-    gear: {
-      rod: str(gear.rod, 40),
-      reel: str(gear.reel, 40),
-      line: str(gear.line, 40),
-      lead: str(gear.lead, 20),
-      cast_style: str(gear.cast_style, 20),
-    },
     result: {
       species: str(result.species, 30),
       count: num(result.count, 0, 9999) || 0,
       max_size: num(result.max_size, 0, 300, 1),
+      cast_min: num(result.cast_min, 0, 400, 1),
       max_distance: num(result.max_distance, 0, 400, 1),
     },
     copy_points: (Array.isArray(input.copy_points) ? input.copy_points : [])
@@ -216,6 +237,7 @@ function buildRecord(input) {
       .filter(Boolean)
       .slice(0, 6),
     note: str(input.note, 500),
+    images: normalizeImages(input.images),
     contributor: {
       nickname: str(contributor.nickname, 20),
       authorized: !!contributor.authorized,
@@ -316,9 +338,6 @@ exports.main = async function(event) {
         record.place.city,
         record.place.name,
         record.result.species,
-        record.gear.rod,
-        record.gear.reel,
-        record.gear.line,
         record.note,
         record.copy_points.join(' '),
       ].join('\n');
@@ -345,6 +364,10 @@ exports.main = async function(event) {
         patch.status = nextStatus;
         if (nextStatus === 'published') patch.published_at = old.data.published_at || db.serverDate();
         await db.collection(COLL).doc(event.id).update({ data: patch });
+        // 被替换或移除的旧图同步从云存储删除，避免孤儿文件堆积
+        const keep = fileListOf(record.images);
+        const dropped = fileListOf(old.data.images).filter(function(id) { return keep.indexOf(id) < 0; });
+        await removeFiles(dropped);
         return { success: true, id: event.id, status: nextStatus };
       }
 
@@ -382,7 +405,13 @@ exports.main = async function(event) {
     if (action === 'remove') {
       if (!role.isSuperAdmin) return { success: false, error: '仅超级管理员可删除钓况' };
       if (!event.id) return { success: false, error: '缺少记录 ID' };
+      let files = [];
+      try {
+        const docRes = await db.collection(COLL).doc(event.id).get();
+        files = fileListOf(docRes.data && docRes.data.images);
+      } catch (e) {}
       await db.collection(COLL).doc(event.id).remove();
+      await removeFiles(files);
       return { success: true };
     }
 

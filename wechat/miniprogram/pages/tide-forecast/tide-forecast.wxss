@@ -405,3 +405,124 @@
   margin-left: auto;
   margin-right: 12rpx;
 }
+
+/* ═══════════════════════════════════════════════════════════
+   加载骨架屏（对齐当前预报页布局：地点 → 日期卡 → 推荐出钓日 → 当日概览）
+════════════════════════════════════════════════════════════ */
+.tf-skeleton .skeleton-card {
+  width: 100%;
+  padding: 26rpx;
+  margin-top: 16rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  box-shadow: 0 4rpx 18rpx rgba(20, 60, 45, 0.05);
+}
+.tf-sk-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6rpx 2rpx 14rpx;
+}
+.tf-sk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+.tf-sk-tide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20rpx 0 4rpx;
+}
+
+.tf-skeleton .sk-line,
+.tf-skeleton .sk-cell,
+.tf-skeleton .sk-chart,
+.tf-skeleton .sk-tide-pill,
+.tf-skeleton .sk-circle,
+.tf-skeleton .sk-day-chip {
+  background: linear-gradient(90deg, #eef2f0 25%, #f7faf8 37%, #eef2f0 63%);
+  background-size: 400% 100%;
+  animation: sk-shimmer 1.4s ease infinite;
+  border-radius: 12rpx;
+}
+.tf-skeleton .sk-line { height: 24rpx; margin-bottom: 16rpx; }
+.tf-skeleton .sk-nm { margin-bottom: 0; }
+.tf-skeleton .sk-h16 { height: 16rpx; }
+.tf-skeleton .sk-h14 { height: 14rpx; }
+.tf-skeleton .sk-w12 { width: 12%; }
+.tf-skeleton .sk-w18 { width: 18%; }
+.tf-skeleton .sk-w20 { width: 20%; }
+.tf-skeleton .sk-w22 { width: 22%; }
+.tf-skeleton .sk-w30 { width: 30%; }
+.tf-skeleton .sk-w35 { width: 35%; }
+.tf-skeleton .sk-w40 { width: 40%; }
+.tf-skeleton .sk-w45 { width: 45%; }
+.tf-skeleton .sk-w60 { width: 60%; }
+
+/* 日期横滑卡 */
+.sk-chip-row {
+  display: flex;
+  padding: 2rpx 0 6rpx;
+}
+.sk-day-chip {
+  flex-shrink: 0;
+  width: 128rpx;
+  height: 152rpx;
+  margin-right: 12rpx;
+  padding: 20rpx 16rpx;
+  border-radius: 20rpx;
+  box-sizing: border-box;
+}
+.sk-day-chip .sk-line + .sk-line { margin-top: 14rpx; }
+.sk-day-chip-active {
+  border: 3rpx solid rgba(26, 127, 90, 0.35);
+}
+
+/* 推荐出钓日行 */
+.sk-best-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f1f5f3;
+}
+.sk-best-row:last-child { border-bottom: none; }
+.sk-circle {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.sk-best-main { flex: 1; }
+
+/* 当日概览 2×2 */
+.sk-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12rpx;
+  margin-top: 4rpx;
+}
+.sk-cell-tall { height: 132rpx; border-radius: 16rpx; }
+.sk-pill-row {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+.sk-tide-pill {
+  flex: 1;
+  height: 52rpx;
+  border-radius: 14rpx;
+}
+.sk-chart {
+  height: 280rpx;
+  margin-top: 18rpx;
+  border-radius: 18rpx;
+}
+
+@keyframes sk-shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+.tf-skeleton .sk-w50 { width: 50%; }

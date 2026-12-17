@@ -70,8 +70,66 @@
   animation: shimmer 1.4s infinite;
 }
 
+/* 行程推荐：半天 / 全天 */
+.trip-card { margin: 16rpx 24rpx; }
+.trip-row { display: flex; margin-top: 8rpx; }
+.trip-item {
+  flex: 1;
+  min-width: 0;
+  padding: 16rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.trip-item + .trip-item { margin-left: 12rpx; }
+.trip-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.trip-item-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1c2a24;
+}
+.trip-item-hours { font-size: 19rpx; color: #767676; }
+.trip-item-time {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1c2a24;
+}
+.trip-item-foot {
+  display: flex;
+  align-items: baseline;
+  margin-top: 2rpx;
+}
+.trip-item-num { font-size: 34rpx; font-weight: 800; color: #55665d; }
+.trip-item-grade { margin-left: 8rpx; font-size: 19rpx; color: #767676; }
+.trip-item-reason {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 19rpx;
+  color: #767676;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trip-item-empty { display: block; margin-top: 10rpx; font-size: 22rpx; color: #93a29a; }
+.trip-great .trip-item-num { color: #1a7f5a; }
+.trip-good .trip-item-num { color: #2dce89; }
+.trip-ok .trip-item-num { color: #e6a817; }
+.trip-poor .trip-item-num { color: #8b988f; }
+.trip-na .trip-item-num { color: #93a29a; }
+.trip-note {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 19rpx;
+  color: #93a29a;
+}
+
 /* 4因子 */
-.factors-card { margin: -28rpx 24rpx 16rpx; }
+.factors-card { margin: 0 24rpx 16rpx; }
 .factors-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -130,14 +188,22 @@
   align-items: center;
   gap: 12rpx;
 }
-.best-time {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: #1c2a24;
-  width: 100rpx;
+.best-time-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 168rpx;
   flex-shrink: 0;
 }
-.best-tide { font-size: 28rpx; flex-shrink: 0; }
+.best-time {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1c2a24;
+}
+.best-duration {
+  font-size: 19rpx;
+  color: #767676;
+  line-height: 1.4;
+}
 .best-bar-wrap {
   flex: 1;
   height: 16rpx;
@@ -162,6 +228,16 @@
 
 /* 24小时趋势 */
 .trend-card { margin: 0 24rpx 16rpx; }
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-toggle {
+  font-size: 22rpx;
+  color: var(--color-primary);
+  padding: 8rpx 0 8rpx 16rpx;
+}
 .trend-scroll { width: 100%; }
 .trend-bars {
   display: flex;
@@ -297,4 +373,44 @@
 @keyframes history-bar-grow {
   from { transform: scaleY(0.08); opacity: 0; }
   to   { transform: scaleY(1); opacity: 1; }
+}
+
+/* 否决项提示 */
+.veto-banner {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin: 0 0 16rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-sm);
+  background: rgba(232, 85, 85, 0.10);
+  border: 1rpx solid rgba(232, 85, 85, 0.22);
+  font-size: 23rpx;
+  color: #b8462f;
+}
+.veto-icon { font-size: 24rpx; line-height: 1; }
+
+/* 趋势点按提示 */
+.trend-tip {
+  margin-top: 10rpx;
+  min-height: 30rpx;
+  font-size: 21rpx;
+  color: var(--color-text-secondary);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.trend-tip.is-show { opacity: 1; }
+.trend-col.is-veto .trend-hour { color: #b8462f; }
+
+/* 当前时段说明 */
+.score-hour {
+  display: inline-block;
+  margin-bottom: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 20rpx;
+  color: #eaf5ef;
+  letter-spacing: 0.5rpx;
 }

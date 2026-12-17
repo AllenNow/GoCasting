@@ -14,6 +14,7 @@
   <!-- 顶部大分数卡片 -->
   <view class="score-hero">
     <view class="score-date">{{ today }}</view>
+    <text wx:if="{{ scoreHourText }}" class="score-hour">{{ scoreHourText }}</text>
     <view wx:if="{{ loading }}" class="hero-loading">
       <view class="sk sk-circle"></view>
       <view class="sk sk-label" style="margin-top:16rpx;width:200rpx;height:32rpx;"></view>
@@ -34,6 +35,56 @@
       <text class="score-level">{{ scoreLevel }}</text>
       <text wx:if="{{ updatedAtText }}" class="score-updated">更新于 {{ updatedAtText }} · {{ sourceText }}</text>
       <text wx:if="{{ errorMsg }}" class="error-hint">⚠️ {{ errorMsg }}</text>
+    </view>
+  </view>
+
+  <!-- 否决项提示 -->
+  <view wx:if="{{ !loading && vetoTip }}" class="veto-banner">
+    <text class="veto-icon">⚠️</text>
+    <text>{{ vetoTip }}，请留意安全</text>
+  </view>
+
+  <!-- 行程推荐：半天 / 全天（主决策） -->
+  <view wx:if="{{ !loading && tripPlans.length }}" class="trip-card card">
+    <text class="card-title">按行程挑出发时间</text>
+    <view class="trip-row">
+      <view
+        wx:for="{{ tripPlans }}"
+        wx:key="key"
+        class="trip-item trip-{{ item.plan ? item.plan.grade : 'na' }}"
+      >
+        <view class="trip-item-head">
+          <text class="trip-item-label">{{ item.label }}</text>
+          <text class="trip-item-hours">{{ item.hours }} 小时</text>
+        </view>
+        <block wx:if="{{ item.plan }}">
+          <text class="trip-item-time">{{ item.plan.isNextDay ? '次日 ' : '' }}{{ item.plan.startText }}–{{ item.plan.endText }}</text>
+          <view class="trip-item-foot">
+            <text class="trip-item-num">{{ item.plan.avgScore }}</text>
+            <text class="trip-item-grade">{{ item.plan.label }}</text>
+          </view>
+          <text class="trip-item-reason">{{ item.plan.reason }}</text>
+        </block>
+        <text wx:else class="trip-item-empty">数据不足</text>
+      </view>
+    </view>
+    <text class="trip-note">分数为行程内逐小时均分，不是单点峰值</text>
+  </view>
+
+  <!-- 连续鱼口窗口（按持续时间） -->
+  <view wx:if="{{ !loading && windows.length > 0 }}" class="best-card card">
+    <text class="card-title">连续鱼口窗口</text>
+    <view class="best-list">
+      <view wx:for="{{ windows }}" wx:key="offset" class="best-item">
+        <view class="best-time-wrap">
+          <text class="best-time">{{ item.timeText }}</text>
+          <text class="best-duration">{{ item.duration }} 小时</text>
+        </view>
+        <view class="best-bar-wrap">
+          <view class="best-bar" style="width:{{ item.avgScore * 10 }}%"></view>
+        </view>
+        <text class="best-score">{{ item.avgScore }}</text>
+      </view>
     </view>
   </view>
 
@@ -65,38 +116,35 @@
     </view>
   </view>
 
-  <!-- 最佳出钓时段 -->
-  <view wx:if="{{ bestSlots.length > 0 }}" class="best-card card">
-    <text class="card-title">🏆 今日最佳时段</text>
-    <view class="best-list">
-      <view wx:for="{{ bestSlots }}" wx:key="hour" class="best-item">
-        <text class="best-time">{{ item.hour }}</text>
-        <text class="best-tide">{{ item.tideIcon }}</text>
-        <view class="best-bar-wrap">
-          <view class="best-bar" style="width:{{ item.score * 10 }}%"></view>
-        </view>
-        <text class="best-score">{{ item.score }}</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- 24小时趋势 -->
+  <!-- 24小时趋势：降级为可展开的详情，不默认抢占首屏 -->
   <view wx:if="{{ hourlyScores.length > 0 }}" class="trend-card card">
-    <text class="card-title">24小时趋势</text>
-    <scroll-view scroll-x class="trend-scroll">
-      <view class="trend-bars">
-        <view wx:for="{{ hourlyScores }}" wx:key="hour" class="trend-col">
-          <text class="trend-score-num" style="{{ item.score >= 7 ? 'color:#1a7f5a;font-weight:700' : 'color:#999' }}">
-            {{ item.score }}
-          </text>
+    <view class="card-head" bindtap="toggleTrend">
+      <text class="card-title">逐小时鱼口</text>
+      <text class="card-toggle">{{ trendOpen ? '收起' : '展开 24 小时' }}</text>
+    </view>
+    <block wx:if="{{ trendOpen }}">
+      <scroll-view scroll-x class="trend-scroll">
+        <view class="trend-bars">
           <view
-            class="trend-bar {{ item.score >= 8 ? 'bar-great' : item.score >= 6 ? 'bar-good' : item.score >= 4 ? 'bar-ok' : 'bar-bad' }}"
-            style="height:{{ 8 + item.score * 8 }}rpx;"
-          ></view>
-          <text class="trend-hour">{{ item.hourLabel }}</text>
+            wx:for="{{ hourlyScores }}"
+            wx:key="hour"
+            class="trend-col {{ item.vetoes.length ? 'is-veto' : '' }}"
+            data-idx="{{ index }}"
+            bindtap="onTrendTap"
+          >
+            <text class="trend-score-num" style="{{ item.score >= 7 ? 'color:#1a7f5a;font-weight:700' : 'color:#999' }}">
+              {{ item.score }}
+            </text>
+            <view
+              class="trend-bar {{ item.score >= 8 ? 'bar-great' : item.score >= 6 ? 'bar-good' : item.score >= 4 ? 'bar-ok' : 'bar-bad' }}"
+              style="height:{{ 8 + item.score * 8 }}rpx;"
+            ></view>
+            <text class="trend-hour">{{ item.hourLabel }}</text>
+          </view>
         </view>
-      </view>
-    </scroll-view>
+      </scroll-view>
+      <view class="trend-tip {{ trendTip ? 'is-show' : '' }}">{{ trendTip }}</view>
+    </block>
   </view>
 
   <!-- 操作按钮 -->

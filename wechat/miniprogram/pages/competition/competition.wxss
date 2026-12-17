@@ -218,34 +218,47 @@
   overflow: hidden;
 }
 
-/* 冠军预览行 */
-.card-champion {
-  display: inline-flex;
+/* 前三名预览：冠军 / 亚军 / 季军 */
+.card-podium {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-bottom: 12rpx;
+  padding: 8rpx 16rpx;
+  border-radius: 16rpx;
+  background: #fffdf7;
+}
+
+.podium-row {
+  display: flex;
   align-items: center;
   gap: 8rpx;
-  padding: 6rpx 16rpx;
-  margin-bottom: 12rpx;
-  border-radius: 999rpx;
-  background: #fff8e6;
-  max-width: 100%;
+  min-height: 36rpx;
 }
 
-.card-champion-medal {
+.podium-medal {
   font-size: 22rpx;
+  flex-shrink: 0;
 }
 
-.card-champion-name {
+.podium-name {
+  flex: 1;
+  min-width: 0;
   font-size: 24rpx;
-  font-weight: 600;
-  color: #8a6d1f;
+  color: #4a4a3a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.card-champion-stat {
+.podium-row-1 .podium-name {
+  font-weight: 700;
+  color: #1a2a1a;
+}
+
+.podium-stat {
   font-size: 22rpx;
-  color: #b08b2e;
+  color: #8a6d1f;
   flex-shrink: 0;
 }
 

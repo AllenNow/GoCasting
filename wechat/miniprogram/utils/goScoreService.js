@@ -101,6 +101,47 @@ function saveHistory(payload) {
   } catch (e) {}
 }
 
+// ── 逐小时环境：把未来 24 小时的天气与海况按绝对时间对齐 ──
+function dateKeyOf(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function pickHour(byDay, days, ts) {
+  const d = new Date(ts);
+  const key = dateKeyOf(d);
+  const hour = d.getHours();
+  const wx = (byDay[key] || []).find(x => x.hour === hour) || null;
+  const day = days.find(x => x.date === key);
+  const mh = day && day.hourly ? day.hourly[hour] : null;
+  return { wx, mh };
+}
+
+function buildHourlyEnv(marine, weatherPayload, now) {
+  const byDay = (weatherPayload && weatherPayload.byDay) || {};
+  const days = (marine && marine.allDays) || [];
+  const envs = [];
+  for (let i = 0; i < 24; i++) {
+    const ts = now.getTime() + i * 3600000;
+    const cur = pickHour(byDay, days, ts);
+    const prev = pickHour(byDay, days, ts - 3 * 3600000);
+    const wx = cur.wx || {};
+    const mh = cur.mh || {};
+    const pNow = wx.pressure != null ? wx.pressure : null;
+    const pPrev = prev.wx && prev.wx.pressure != null ? prev.wx.pressure : null;
+    envs.push({
+      windMs: wx.windSpeed != null ? wx.windSpeed / 3.6 : null,
+      gustMs: wx.windGust != null ? wx.windGust / 3.6 : null,
+      waveHeight: mh.waveHeight != null ? mh.waveHeight : null,
+      sst: mh.sst != null ? mh.sst : null,
+      wmoLabel: wx.wmoLabel || '',
+      precip: wx.precip != null ? wx.precip : 0,
+      pressure: pNow,
+      pressureDelta: pNow != null && pPrev != null ? pNow - pPrev : null,
+    });
+  }
+  return envs;
+}
+
 function buildPayload(marine, weatherPayload, geo) {
   const now = new Date();
   const errors = [];
@@ -111,29 +152,24 @@ function buildPayload(marine, weatherPayload, geo) {
 
   const tideSeries = gs.mergeTideSeries(today && today.tideChart, tomorrow && tomorrow.tideChart);
   const hour = now.getHours();
-  const waveHeight = today && today.hourly && today.hourly[hour]
-    ? today.hourly[hour].waveHeight
-    : null;
+  const hourlyEnv = buildHourlyEnv(marine, weatherPayload, now);
 
   const base = gs.calcScore({
     tideSeries,
     hour,
     tideIndex: hour,
-    weather: weatherPayload && weatherPayload.current,
-    waveHeight,
-    date: now,
+    env: hourlyEnv[0] || {},
   });
 
   const hourlyScores = tideSeries.length
     ? gs.buildTimeline({
       tideSeries,
       startHour: hour,
-      weather: weatherPayload && weatherPayload.current,
-      waveHeight,
-      date: now,
+      hourlyEnv,
     })
     : [];
-  const bestSlots = gs.findBestSlots(hourlyScores);
+  const windows = gs.findRuns(hourlyScores);
+  const tripPlans = gs.buildTripPlans(hourlyScores);
 
   const tideSource = (today && today.tideSource) ||
     (marine && marine.tideMeta && marine.tideMeta.source) || 'model';
@@ -142,7 +178,8 @@ function buildPayload(marine, weatherPayload, geo) {
     level: base.level,
     factors: base.factors,
     hourlyScores,
-    bestSlots,
+    windows,
+    tripPlans,
     weather: weatherPayload ? weatherPayload.current : null,
     tide: { state: base.tide.state, label: base.tide.label, icon: base.tide.icon },
     source: {

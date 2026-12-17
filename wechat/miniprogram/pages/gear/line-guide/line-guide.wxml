@@ -1,0 +1,53 @@
+<!-- pages/gear/line-guide/line-guide.wxml — 线组与配件介绍 -->
+<view wx:if="{{item}}" class="guide-page">
+
+  <!-- 配图：有图展示，无图回到汉字徽标 -->
+  <view wx:if="{{imageFileId}}" class="guide-cover" bindtap="previewCover">
+    <image class="guide-cover-img" src="{{imageFileId}}" mode="aspectFill" />
+  </view>
+
+  <view class="guide-hero guide-tone-{{item.tone}}">
+    <view wx:if="{{!imageFileId}}" class="guide-hero-icon">{{item.icon}}</view>
+    <view class="guide-hero-main">
+      <view class="guide-hero-title-row">
+        <text class="guide-hero-name">{{item.name}}</text>
+        <text class="guide-hero-en">{{item.en}}</text>
+      </view>
+      <text class="guide-hero-tagline">{{item.tagline}}</text>
+      <view wx:if="{{item.tags.length > 0}}" class="guide-tags">
+        <text wx:for="{{item.tags}}" wx:key="*this" class="guide-tag">{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{item.quick.length > 0}}" class="guide-card">
+    <view class="guide-quick">
+      <view wx:for="{{item.quick}}" wx:key="k" class="guide-quick-cell">
+        <text class="guide-quick-k">{{item.k}}</text>
+        <text class="guide-quick-v">{{item.v}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="guide-card">
+    <view wx:for="{{item.sections}}" wx:key="title" class="guide-section">
+      <view class="guide-section-head">
+        <view class="guide-section-bar"></view>
+        <text class="guide-section-title">{{item.title}}</text>
+      </view>
+      <text class="guide-section-body">{{item.body}}</text>
+    </view>
+  </view>
+
+  <view class="guide-foot">
+    <text>以上为通用经验整理，具体以目标鱼情、竿轮标注与当地法规为准。</text>
+  </view>
+
+  <!-- 超级管理员：内容与配图入口 -->
+  <view wx:if="{{isAdmin}}" class="guide-admin-spacer"></view>
+  <view wx:if="{{isAdmin}}" class="guide-admin-bar">
+    <view class="guide-admin-btn guide-admin-ghost" bindtap="goEditContent">编辑内容</view>
+    <view class="guide-admin-btn" bindtap="onAdminUpload">{{imageFileId ? '更换配图' : '上传配图'}}</view>
+    <view wx:if="{{imageFileId}}" class="guide-admin-btn guide-admin-danger" bindtap="onAdminRemove">移除</view>
+  </view>
+</view>

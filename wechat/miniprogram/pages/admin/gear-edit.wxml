@@ -1,0 +1,83 @@
+<!-- pages/admin/gear-edit.wxml — 装备系列在线编辑 -->
+<view class="page-container">
+
+  <view class="form-body">
+
+    <view class="form-group">
+      <text class="form-label">系列名称 <text class="required">*</text></text>
+      <input class="form-input" value="{{form.series_name}}"
+             bindinput="onInput" data-field="series_name"
+             placeholder-class="input-placeholder" placeholder="系列名称" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">品牌</text>
+      <picker range="{{brandOptions}}" value="{{brandIdx}}" bindchange="onBrandChange">
+        <view class="picker-value">
+          {{brandOptions[brandIdx] === '其他' ? (form.brand || '选择品牌') : brandOptions[brandIdx]}}
+        </view>
+      </picker>
+      <input wx:if="{{brandOptions[brandIdx] === '其他'}}" class="form-input form-input-gap" value="{{form.brand}}"
+             bindinput="onInput" data-field="brand"
+             placeholder-class="input-placeholder" placeholder="输入品牌名" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">系列图片</text>
+      <text class="form-hint">建议使用自己拍摄的实物照片，一张即可；请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
+      <view class="img-picker">
+        <view wx:if="{{imageFileId}}" class="img-preview-wrap">
+          <image class="img-preview" src="{{imageFileId}}" mode="aspectFill" bindtap="previewImage" />
+          <view class="img-remove" catchtap="removeImage">移除</view>
+        </view>
+        <view wx:else class="img-empty" bindtap="chooseSeriesImage">
+          <text class="img-empty-icon">{{uploading ? '⏳' : '+'}}</text>
+          <text class="img-empty-text">{{uploading ? '上传中…' : '选择图片'}}</text>
+        </view>
+        <view wx:if="{{imageFileId}}" class="img-replace {{uploading ? 'img-btn-disabled' : ''}}"
+              bindtap="chooseSeriesImage">{{uploading ? '上传中…' : '更换图片'}}</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">年份</text>
+      <input class="form-input" type="number" value="{{form.year}}"
+             bindinput="onInput" data-field="year"
+             placeholder-class="input-placeholder" placeholder="如：2024（留空表示未知）" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">官网链接</text>
+      <text class="form-hint">品牌官方产品页地址；留空则前台不显示入口</text>
+      <input class="form-input" value="{{form.official_url}}"
+             bindinput="onInput" data-field="official_url"
+             placeholder-class="input-placeholder" placeholder="https://..." />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">定位级别</text>
+      <text class="form-hint">前台展示的定位标签，仅作品级参考</text>
+      <view class="tier-row">
+        <view wx:for="{{tierOptions}}" wx:key="v"
+              class="tier-btn {{form.price_tier === item.v ? 'tier-active' : ''}}"
+              bindtap="selectTier" data-val="{{item.v}}">{{item.l}}</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">系列描述</text>
+      <text class="form-hint">请使用自有表述，不要直接复制品牌官网文案</text>
+      <textarea class="form-textarea" value="{{form.description}}"
+                bindinput="onInput" data-field="description"
+                placeholder="介绍系列特色、适用场景等…"
+                maxlength="800" auto-height />
+    </view>
+
+    <view class="submit-btn {{saving ? 'btn-disabled' : ''}}" bindtap="submit">
+      {{saving ? '保存中…' : '保存修改'}}
+    </view>
+
+  </view>
+
+  <view class="safe-bottom"></view>
+</view>

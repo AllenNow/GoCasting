@@ -132,12 +132,20 @@ Page({
           var endDate = c.end_date || '';
           var derived = deriveStatus(startDate, endDate, c.status);
           var statusInfo = STATUS_MAP[derived] || {};
-          // 冠军预览：取最长的一条记录
+          // 前三名预览：按钓获长度排序取前三
           var list = (c.entries || []).filter(function(e) { return !e.deleted; });
-          var champion = null;
-          list.forEach(function(e) {
-            if (!champion || (e.length_cm || 0) > (champion.length_cm || 0)) champion = e;
-          });
+          var medalIcons = ['🥇', '🥈', '🥉'];
+          var podium = list.slice()
+            .sort(function(a, b) { return (b.length_cm || 0) - (a.length_cm || 0); })
+            .slice(0, 3)
+            .map(function(e, i) {
+              return {
+                rank: i + 1,
+                medal: medalIcons[i],
+                name: e.player_name || '钓友',
+                length: e.length_cm ? e.length_cm + ' cm' : '',
+              };
+            });
           return {
             _id: c._id,
             name: c.name,
@@ -153,8 +161,7 @@ Page({
             statusLabel: statusInfo.label || c.status,
             statusColor: statusInfo.color || '#999',
             entryCount: list.length,
-            championName: champion ? champion.player_name : '',
-            championLength: champion && champion.length_cm ? champion.length_cm + ' cm' : '',
+            podium: podium,
             timeHint: timeHint(derived, startDate, endDate),
           };
         }).sort(function(a, b) {
@@ -252,7 +259,7 @@ Page({
     for (var i = 0; i < list.length; i++) {
       if (list[i].derivedStatus === 'ongoing') {
         var title = '🏆 「' + list[i].name + '」正在打榜';
-        if (list[i].championName) title += '，榜首 ' + list[i].championName;
+        if (list[i].podium && list[i].podium.length) title += '，榜首 ' + list[i].podium[0].name;
         return title;
       }
     }

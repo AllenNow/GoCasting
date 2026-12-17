@@ -3,18 +3,22 @@
     <text class="section-title">🔬 海洋环境详情</text>
   </view>
 
-  <!-- 三列：风浪 / 涌浪 / 洋流 -->
+  <!-- 两列：海况 / 洋流。浪高、水温已在顶部实况卡展示，潮高口径不同故此不再重复 -->
   <view class="ocean-detail-grid">
 
-    <!-- 风浪 -->
+    <!-- 海况 -->
     <view class="ocean-detail-col">
       <view class="ocean-col-header ocean-col-wind">
-        <text class="ocean-col-icon">💨</text>
-        <text class="ocean-col-title">风浪</text>
+        <text class="ocean-col-icon">🌊</text>
+        <text class="ocean-col-title">海况</text>
       </view>
       <view class="ocean-detail-row">
-        <text class="od-label">浪高</text>
+        <text class="od-label">风浪</text>
         <text class="od-val">{{ currentData.windWaveHeight != null ? currentData.windWaveHeight + 'm' : '—' }}</text>
+      </view>
+      <view class="ocean-detail-row">
+        <text class="od-label">涌浪</text>
+        <text class="od-val">{{ currentData.swellWaveHeight != null ? currentData.swellWaveHeight + 'm' : '—' }}</text>
       </view>
       <view class="ocean-detail-row">
         <text class="od-label">浪向</text>
@@ -27,30 +31,6 @@
       <view class="ocean-detail-row">
         <text class="od-label">海况</text>
         <text class="od-val od-val-desc">{{ currentData.waveDesc }}</text>
-      </view>
-    </view>
-
-    <!-- 涌浪 -->
-    <view class="ocean-detail-col">
-      <view class="ocean-col-header ocean-col-swell">
-        <text class="ocean-col-icon">🌊</text>
-        <text class="ocean-col-title">涌浪</text>
-      </view>
-      <view class="ocean-detail-row">
-        <text class="od-label">浪高</text>
-        <text class="od-val">{{ currentData.swellWaveHeight != null ? currentData.swellWaveHeight + 'm' : '—' }}</text>
-      </view>
-      <view class="ocean-detail-row">
-        <text class="od-label">综合</text>
-        <text class="od-val">{{ currentData.waveHeight != null ? currentData.waveHeight + 'm' : '—' }}</text>
-      </view>
-      <view class="ocean-detail-row">
-        <text class="od-label">水温</text>
-        <text class="od-val">{{ currentData.sst != null ? currentData.sst + '°C' : '—' }}</text>
-      </view>
-      <view class="ocean-detail-row">
-        <text class="od-label">潮高</text>
-        <text class="od-val">{{ currentData.seaLevelMSL != null ? currentData.seaLevelMSL + 'm' : '—' }}</text>
       </view>
     </view>
 
@@ -75,7 +55,7 @@
         </view>
       </view>
       <view class="ocean-detail-row">
-        <text class="od-label">评分</text>
+        <text class="od-label">评分（当前）</text>
         <text class="od-val od-score {{ fishScore == null ? '' : (fishScore >= 7 ? 'od-score-good' : fishScore >= 4 ? 'od-score-ok' : 'od-score-bad') }}">{{ fishScoreLabel }}</text>
       </view>
     </view>

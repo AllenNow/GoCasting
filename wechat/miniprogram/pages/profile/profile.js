@@ -304,6 +304,11 @@ Page({
     wx.navigateTo({ url: '/pages/go-score/go-score' });
   },
 
+  // 鱼种图鉴
+  goSpecies: function() {
+    wx.navigateTo({ url: '/pages/species/species' });
+  },
+
   // 隐私政策
   goPrivacyPolicy: function() {
     wx.navigateTo({ url: '/pages/privacy/privacy' });

@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "预报",
+  "navigationBarTitleText": "潮汐与浪况预报",
   "navigationBarBackgroundColor": "#1a7f5a",
   "navigationBarTextStyle": "white",
   "usingComponents": {

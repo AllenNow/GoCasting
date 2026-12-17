@@ -5,9 +5,9 @@ const SkyScene = require('../../../utils/skyScene');
 
 Component({
   properties: {
-    activePlace: { type: Object, value: null },
-    city: { type: String, value: '' },
-    isLocating: { type: Boolean, value: false },
+    // today=今天实况；forecast=查看未来某日（实时指标改为当日概览）
+    mode: { type: String, value: 'today' },
+    daySummary: { type: Object, value: null },
     weather: { type: Object, value: null },
     nearbyTip: { type: Object, value: null },
     currentData: { type: Object, value: null },
@@ -39,7 +39,7 @@ Component({
   },
 
   observers: {
-    'weather, daylight, moonTimes'() {
+    'mode, weather, daySummary, daylight, moonTimes'() {
       if (!this._scene) return;
       // 天气、日出日落或月出月落变化时，需要同步重算昼夜与月亮状态
       this._scene.refreshIfChanged();
@@ -63,12 +63,21 @@ Component({
     // 全屏天气动画（雨 / 雷雨 / 雪 / 云雾 / 晴昼 / 晴夜）
     this._scene = new SkyScene(this, {
       selector: '#heroSkyCanvas',
-      getDesc: () => (this.data.weather && this.data.weather.desc) || '',
+      // 今天用实况天气，其它日期用该日天气描述；没有天气记录时不播放天气动画
+      getDesc: () => {
+        if (this.data.mode === 'today') {
+          return (this.data.weather && this.data.weather.desc) || '';
+        }
+        const s = this.data.daySummary || {};
+        return (s.wxDesc && s.wxDesc !== '--') ? s.wxDesc : '';
+      },
       getSun: () => {
         const dl = this.data.daylight || {};
         return { rise: dl.sunrise, set: dl.sunset };
       },
       getMoon: () => {
+        // 月升月落只有今天的数据，其它日期不显示月亮
+        if (this.data.mode !== 'today') return {};
         const mt = this.data.moonTimes || {};
         return { rise: mt.rise, set: mt.set };
       },
@@ -121,7 +130,6 @@ Component({
       });
     },
 
-    onOpenPlace() { this.triggerEvent('openplace'); },
     onRefreshFast() { this.triggerEvent('refreshfast'); },
     onOpenDetail() { this.triggerEvent('opendetail'); },
     onRefreshMarine() { this.triggerEvent('refreshmarine'); },

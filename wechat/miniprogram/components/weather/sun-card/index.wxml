@@ -2,23 +2,24 @@
   <view class="sun-head">
     <view class="sun-title-wrap">
       <text class="sun-title">☀️ 天光</text>
-      <text class="sun-src">{{ daylight.sourceLabel }} · {{ astroAgeText }}</text>
+      <text wx:if="{{ mode === 'today' }}" class="sun-src">{{ daylight.sourceLabel }} · {{ astroAgeText }}</text>
     </view>
     <text class="sun-len">日照 {{ daylight.dayLengthText }}</text>
   </view>
 
-  <!-- 太阳弧线 -->
+  <!-- 太阳弧线（未来日不显示“现在”太阳位置） -->
   <view class="sun-arc-wrap">
     <view class="sun-arc"></view>
     <view class="sun-horizon"></view>
     <view
+      wx:if="{{ daylight.sunPct != null }}"
       class="sun-dot {{ daylight.isDay ? 'sun-dot-day' : 'sun-dot-night' }}"
       style="left: {{ daylight.sunPct }}%; bottom: {{ daylight.sunArcY }}rpx;"
     ></view>
     <text class="sun-edge sun-edge-left">日出 {{ daylight.sunrise }}</text>
     <text class="sun-edge sun-edge-right">日落 {{ daylight.sunset }}</text>
   </view>
-  <text class="sun-status">{{ daylight.statusText }}</text>
+  <text wx:if="{{ mode === 'today' }}" class="sun-status">{{ daylight.statusText }}</text>
 
   <!-- 黄金档：点按定位到下方时间轴 -->
   <view class="golden-row">
@@ -38,19 +39,15 @@
     </view>
   </view>
 
-  <!-- 月升月落 + 和风钓鱼指数 -->
-  <view class="sun-foot">
+  <!-- 月升月落 -->
+  <view wx:if="{{ mode === 'today' && moonTimes }}" class="sun-foot">
     <view class="sun-foot-item">
       <text class="sun-foot-label">月升 / 月落</text>
       <text class="sun-foot-val">{{ moonTimes ? moonTimes.rise + ' / ' + moonTimes.set : '-- / --' }}</text>
     </view>
-    <view wx:if="{{ goScoreReady }}" class="sun-foot-item sun-foot-tap" hover-class="press" bindtap="onGoScore">
-      <text class="sun-foot-label">出钓指数</text>
-      <text class="sun-foot-val sun-foot-fish">{{ goScore }} 分 · {{ goScoreLevel }} <text class="sun-foot-more">详情 ›</text></text>
-    </view>
   </view>
 
-  <view wx:if="{{ minutelyText }}" class="sun-minutely {{ minutelyHasRain ? 'sun-minutely-rain' : '' }}">
+  <view wx:if="{{ mode === 'today' && minutelyText }}" class="sun-minutely {{ minutelyHasRain ? 'sun-minutely-rain' : '' }}">
     <text class="sun-minutely-icon">{{ minutelyHasRain ? '☔' : '🌤' }}</text>
     <text class="sun-minutely-text">{{ minutelyText }}</text>
   </view>

@@ -54,6 +54,11 @@
   <!-- 功能入口 -->
   <view class="menu-section">
     <view class="card">
+      <view class="menu-item" hover-class="press-dim" bindtap="goSpecies">
+        <text class="menu-icon">🐟</text>
+        <text class="menu-label">鱼种图鉴</text>
+        <text class="menu-arrow">›</text>
+      </view>
       <view class="menu-item" hover-class="press-dim" bindtap="goPrivacyPolicy">
         <text class="menu-icon">🔒</text>
         <text class="menu-label">隐私政策</text>

@@ -30,6 +30,27 @@
       <text class="head-source">钓友供稿 · 管理员整理</text>
     </view>
 
+    <!-- 现场图片：鱼获 / 环境全景 / 垂钓位置 -->
+    <view wx:if="{{ view.images.length }}" class="card">
+      <view class="card-head">
+        <text class="card-title">现场实拍</text>
+        <text class="card-hint">点按查看大图</text>
+      </view>
+      <view class="photo-row">
+        <view
+          wx:for="{{ view.images }}"
+          wx:key="key"
+          class="photo-item"
+          data-idx="{{ index }}"
+          bindtap="onPreviewImage"
+        >
+          <image class="photo-img" src="{{ item.fileID }}" mode="aspectFill" lazy-load />
+          <text class="photo-label">{{ item.label }}</text>
+        </view>
+      </view>
+      <text class="photo-tip">图片由钓友提供并授权展示，仅供参考</text>
+    </view>
+
     <!-- 当日图表 -->
     <view class="card">
       <view class="card-head">
@@ -165,10 +186,10 @@
       </view>
     </view>
 
-    <!-- 装备与打法 -->
+    <!-- 抛投距离 -->
     <view wx:if="{{ view.gearRows.length }}" class="card">
       <view class="card-head">
-        <text class="card-title">装备与打法</text>
+        <text class="card-title">抛投距离</text>
       </view>
       <view class="gear-list">
         <view wx:for="{{ view.gearRows }}" wx:key="label" class="gear-row">

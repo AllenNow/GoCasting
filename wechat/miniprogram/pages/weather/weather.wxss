@@ -3,10 +3,153 @@
 /* ── 全局 ─────────────────────────────────────────────────── */
 .page-bg {
   min-height: 100vh;
-  background: #f0f4f8;
+  background: var(--color-bg);
   /* 自定义 TabBar 是 fixed 覆盖层，页面底部要留出它的高度，否则最后一块内容会被压住 */
   padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
+}
+
+/* ── 自定义导航栏：左侧城市切换，右侧避让系统胶囊 ─────────── */
+.weather-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  /* 与原原生导航栏同色，和下方日期条/实况卡无缝衔接 */
+  background: #1a7f5a;
+}
+.weather-nav-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24rpx;
+}
+/* 城市切换：导航栏里的主入口 */
+.nav-city {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  max-width: 300rpx;
+  /* 窄屏上收敛宽度，保证不侵入居中的标题 */
+  max-width: min(300rpx, 34vw);
+  padding: 8rpx 16rpx 8rpx 12rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.26);
+  border: 1rpx solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 2rpx 10rpx rgba(6, 46, 33, 0.18);
+}
+.nav-city-icon { font-size: 26rpx; flex-shrink: 0; }
+.nav-city-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #fff;
+  max-width: 170rpx;
+  max-width: min(170rpx, 22vw);
+  flex-shrink: 1;
+  min-width: 60rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nav-city-arrow { font-size: 20rpx; color: #fff; opacity: 0.9; flex-shrink: 0; }
+.nav-locating {
+  width: 22rpx;
+  height: 22rpx;
+  border: 3rpx solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+  flex-shrink: 0;
+}
+.nav-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 40%;
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.nav-capsule-reserve { flex-shrink: 0; }
+
+/* ── 日期条：吸顶在导航栏下方，整页跟随选中日 ─────────────── */
+/* 与导航栏/实况卡同色系：吸顶时不会出现一条突兀的浅色“蒙层” */
+.day-strip {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding: 10rpx 0 12rpx;
+  background: linear-gradient(180deg, #1a7f5a 0%, #16714f 100%);
+  box-shadow: 0 6rpx 16rpx rgba(10, 79, 56, 0.16);
+}
+.day-strip-scroll { width: 100%; white-space: nowrap; }
+.day-strip-inner {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 12rpx;
+  padding: 0 24rpx;
+}
+.ds-item {
+  flex: 0 0 auto;
+  min-width: 100rpx;
+  padding: 10rpx 14rpx;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1rpx solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rpx;
+}
+.ds-week { font-size: 22rpx; color: rgba(255, 255, 255, 0.80); }
+.ds-date { font-size: 24rpx; font-weight: 700; color: #fff; }
+.ds-tide { font-size: 18rpx; color: rgba(255, 255, 255, 0.62); }
+/* 历史日淡化，但仍可点开回顾 */
+.ds-item.is-past { opacity: 0.55; }
+.ds-item.is-active {
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 6rpx 16rpx rgba(10, 79, 56, 0.28);
+}
+.ds-item.is-active .ds-week { color: #3f7a5f; }
+.ds-item.is-active .ds-date { color: #1a7f5a; }
+.ds-item.is-active .ds-tide { color: #6d8b7d; }
+
+/* 正在查看其它日期：未来用琥珀色，历史用中性灰蓝 */
+.day-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 88rpx;
+  box-sizing: border-box;
+  margin: 16rpx 20rpx 12rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 16rpx;
+  background: rgba(200, 129, 26, 0.10);
+  border: 1rpx solid rgba(200, 129, 26, 0.22);
+}
+.day-notice-past {
+  background: rgba(84, 110, 122, 0.08);
+  border-color: rgba(84, 110, 122, 0.18);
+}
+.day-notice-text { font-size: 23rpx; color: #8a5a12; }
+.day-notice-past .day-notice-text { color: #4a6572; }
+.day-notice-back {
+  padding: 4rpx 8rpx;
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #1a7f5a;
 }
 
 /* ── 加载状态 ────────────────────────────────────────────── */
@@ -59,20 +202,47 @@
 .section-card {
   background: #fff;
   border-radius: 24rpx;
-  margin: 10rpx 16rpx 0;
-  padding: 16rpx;
-  box-shadow: 0 2rpx 16rpx rgba(0,0,0,0.06);
+  margin: 16rpx 20rpx 0;
+  padding: 20rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0,0,0,0.05);
 }
 .section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8rpx;
+  margin-bottom: 12rpx;
 }
 .section-title {
-  font-size: 30rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: #1a2a1a;
+}
+
+/* 决策区（潮汐 / 出钓 / 节奏）与参考区（逐小时 / 7 天）之间留出分组间距 */
+#hour-forecast { margin-top: 28rpx; }
+
+/* 出钓时机 + 当日节奏：合并卡内的次级区块 */
+.merged-sub {
+  margin-top: 18rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid #edf2ee;
+}
+.merged-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+.merged-sub-title {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #1a2a1a;
+}
+/* 没有色带时（缺天气数据），节奏直接作为卡片主体 */
+.merged-sub-flat {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 /* ════════════════════════════════════════════════════════
@@ -157,7 +327,9 @@
   right: 0;
   bottom: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(79, 195, 161, 0.20) 0%, rgba(45, 158, 124, 0.13) 42%, rgba(26, 127, 90, 0.06) 100%);
+  /* 海水用低饱和蓝青，与深绿潮位曲线拉开色相，避免曲线淹没在同色块里 */
+  background: linear-gradient(180deg, rgba(46, 127, 150, 0.18) 0%, rgba(46, 127, 150, 0.11) 45%, rgba(46, 127, 150, 0.05) 100%);
+  box-shadow: inset 0 2rpx 0 rgba(46, 127, 150, 0.22);
   z-index: 1;
   pointer-events: none;
   transition: top 0.12s linear;
@@ -743,6 +915,41 @@
 
 .safe-bottom { height: 16rpx; }
 
+/* 回到顶部：悬浮在自定义 TabBar 之上 */
+.back-top {
+  position: fixed;
+  right: 24rpx;
+  bottom: calc(180rpx + env(safe-area-inset-bottom));
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6rpx 24rpx rgba(26, 58, 44, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+.back-top-icon {
+  font-size: 36rpx;
+  line-height: 1;
+  color: #1a7f5a;
+  font-weight: 700;
+}
+.back-top-press { background: rgba(233, 242, 236, 0.98); }
+
+/* 空态卡片：避免数据缺失时整块消失导致布局跳动 */
+.section-empty {
+  min-height: 140rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-text {
+  font-size: 24rpx;
+  color: #8b988f;
+}
+
 /* ════════════════════════════════════════════════════════
    地点选择面板
 ════════════════════════════════════════════════════════ */
@@ -820,7 +1027,7 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin: 4rpx 24rpx 16rpx;
+  margin: 4rpx 20rpx 16rpx;
   background: #f5f7fa;
   border-radius: 100rpx;
   padding: 16rpx 24rpx;
@@ -1192,35 +1399,13 @@
 /* ═══════════════════════════════════════════════════════════
    骨架屏（首屏加载）
 ════════════════════════════════════════════════════════════ */
-.skeleton-wrap { padding: 24rpx; }
+.skeleton-wrap { padding: 20rpx 20rpx 40rpx; }
 .skeleton-card {
   background: #fff;
   border-radius: 24rpx;
-  padding: 28rpx;
-  margin-bottom: 20rpx;
-  box-shadow: 0 4rpx 18rpx rgba(20, 60, 45, 0.05);
-}
-.sk-line, .sk-cell, .sk-block, .sk-pill {
-  background: linear-gradient(90deg, #eef2f0 25%, #f7faf8 37%, #eef2f0 63%);
-  background-size: 400% 100%;
-  animation: sk-shimmer 1.4s ease infinite;
-  border-radius: 12rpx;
-}
-.sk-line { height: 24rpx; margin-bottom: 18rpx; }
-.sk-lg { height: 56rpx; }
-.sk-w25 { width: 25%; }
-.sk-w30 { width: 30%; }
-.sk-w35 { width: 35%; }
-.sk-w45 { width: 45%; }
-.sk-w70 { width: 70%; }
-.sk-block { height: 220rpx; border-radius: 18rpx; }
-.sk-grid { display: flex; gap: 14rpx; margin-top: 18rpx; }
-.sk-cell { flex: 1; height: 96rpx; }
-.sk-row { display: flex; gap: 12rpx; margin-top: 8rpx; }
-.sk-pill { flex: 1; height: 120rpx; border-radius: 16rpx; }
-@keyframes sk-shimmer {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0 50%; }
+  padding: 20rpx;
+  margin-top: 16rpx;
+  box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1263,6 +1448,7 @@
   gap: 8rpx;
 }
 .src-help {
+  position: relative;
   width: 30rpx;
   height: 30rpx;
   line-height: 28rpx;
@@ -1272,6 +1458,16 @@
   color: #8a95a1;
   font-size: 20rpx;
   flex-shrink: 0;
+}
+/* 视觉尺寸不变，把点击热区扩到 76rpx */
+.src-help::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76rpx;
+  height: 76rpx;
+  transform: translate(-50%, -50%);
 }
 
 /* 日历格潮型标记 */
@@ -1288,73 +1484,6 @@
 .calendar-day-active .cal-tide-type {
   color: #fff;
   background: rgba(255, 255, 255, 0.22);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   评级因子拆解弹层
-════════════════════════════════════════════════════════════ */
-.grade-mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.42);
-  z-index: 1000;
-}
-.grade-sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  /* 贴底并盖住自定义 TabBar，避免面板与 Tab 栏之间露出灰条 */
-  bottom: 0;
-  z-index: 1001;
-  background: #fff;
-  border-radius: 32rpx 32rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
-  animation: grade-slide-up 0.22s ease-out;
-}
-@keyframes grade-slide-up {
-  from { transform: translateY(40%); opacity: 0.6; }
-  to   { transform: translateY(0); opacity: 1; }
-}
-.grade-sheet-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 16rpx;
-}
-.grade-sheet-heading { display: flex; flex-direction: column; gap: 4rpx; }
-.grade-sheet-title { font-size: 28rpx; font-weight: 700; color: #22332c; }
-.grade-sheet-sub { font-size: 22rpx; color: #1a7f5a; font-weight: 600; }
-.grade-sheet-close {
-  font-size: 30rpx;
-  color: #9aa5b1;
-  padding: 4rpx 12rpx;
-}
-.grade-factor-list { display: flex; flex-direction: column; gap: 10rpx; }
-.grade-factor {
-  display: flex;
-  align-items: flex-start;
-  gap: 16rpx;
-  padding: 16rpx 20rpx;
-  background: #f7faf8;
-  border-radius: 14rpx;
-}
-.grade-factor-label {
-  font-size: 22rpx;
-  color: #4b6b5e;
-  font-weight: 700;
-  width: 76rpx;
-  flex-shrink: 0;
-  line-height: 1.5;
-}
-.grade-factor-body { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
-.grade-factor-value { font-size: 24rpx; font-weight: 700; color: #22332c; }
-.grade-factor-hint { font-size: 20rpx; color: #8a9a93; line-height: 1.4; }
-.grade-sheet-note {
-  display: block;
-  margin-top: 16rpx;
-  font-size: 20rpx;
-  line-height: 1.5;
-  color: #9aa5b1;
 }
 
 /* ── 指标说明弹层：浪高 / 水温 / 洋流 ───────────────────── */
@@ -1472,3 +1601,624 @@
   from { opacity: 0; transform: translateY(-16rpx); }
   to   { opacity: 1; transform: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   加载骨架屏：与首页当前结构一一对应
+   实况卡 → 实况细项 → 潮汐 → 出钓/节奏 → 天光 → 逐小时 → 7 天
+════════════════════════════════════════════════════════════ */
+.sk-anim { animation: sk-rise 0.46s ease both; }
+.sk-d1 { animation-delay: 0.02s; }
+.sk-d2 { animation-delay: 0.08s; }
+.sk-d3 { animation-delay: 0.14s; }
+.sk-d4 { animation-delay: 0.20s; }
+.sk-d5 { animation-delay: 0.26s; }
+.sk-d6 { animation-delay: 0.32s; }
+.sk-d7 { animation-delay: 0.38s; }
+@keyframes sk-rise {
+  from { opacity: 0; transform: translateY(16rpx); }
+  to   { opacity: 1; transform: none; }
+}
+
+.sk-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sk-w18 { width: 18%; }
+.sk-w22 { width: 22%; }
+.sk-w30 { width: 30%; }
+.sk-w35 { width: 35%; }
+.sk-w45 { width: 45%; }
+.sk-w50 { width: 50%; }
+.sk-w70 { width: 70%; }
+.sk-tiny { height: 18rpx; }
+.sk-nm { margin-bottom: 0; }
+
+/* 统一的微光扫过（浅色卡） */
+.sk-line,
+.sk-metric,
+.sk-tide-pill,
+.sk-chart,
+.sk-arc,
+.sk-timeline,
+.sk-tl-item,
+.sk-curve,
+.sk-trip,
+.sk-band-toggle,
+.sk-wave-bar {
+  background: linear-gradient(100deg, #e9efeb 20%, #f7fbf8 40%, #e9efeb 60%);
+  background-size: 220% 100%;
+  animation: sk-shimmer 1.5s ease-in-out infinite;
+  border-radius: 12rpx;
+}
+.sk-line { height: 24rpx; margin-bottom: 18rpx; }
+.sk-lg { height: 56rpx; }
+@keyframes sk-shimmer {
+  0%   { background-position: 140% 0; }
+  100% { background-position: -60% 0; }
+}
+
+/* 深色实况卡 */
+.sk-hero {
+  margin-top: 16rpx;
+  padding: 26rpx 22rpx 22rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(160deg, #14503b 0%, #0b3327 100%);
+  box-shadow: 0 4rpx 18rpx rgba(20, 60, 45, 0.12);
+}
+.sk-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sk-hero-grid {
+  display: flex;
+  gap: 14rpx;
+  margin: 20rpx 0 16rpx;
+}
+.sk-hero-cell {
+  flex: 1;
+  height: 112rpx;
+  border-radius: 16rpx;
+}
+.sk-hero-panel {
+  margin: 10rpx 0 16rpx;
+  padding: 18rpx;
+  border-radius: 18rpx;
+  background: rgba(255, 255, 255, 0.07);
+}
+.sk-hero-chips {
+  display: flex;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+.sk-hero-chip {
+  flex: 1;
+  height: 42rpx;
+  border-radius: 21rpx;
+}
+/* 深色底上的占位块 */
+.sk-inverse,
+.sk-hero-cell,
+.sk-hero-chip {
+  background: linear-gradient(100deg, rgba(255,255,255,0.08) 20%, rgba(255,255,255,0.24) 40%, rgba(255,255,255,0.08) 60%);
+  background-size: 220% 100%;
+  animation: sk-shimmer 1.6s ease-in-out infinite;
+}
+
+/* 白卡内的结构化占位 */
+.sk-pill-row {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 6rpx;
+}
+.sk-tide-pill { flex: 1; height: 52rpx; border-radius: 14rpx; }
+.sk-chart { height: 280rpx; margin-top: 16rpx; border-radius: 18rpx; }
+.sk-metric-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+.sk-metric {
+  width: calc((100% - 36rpx) / 4);
+  height: 84rpx;
+}
+/* 行程卡占位：两张并排，与真实布局一一对应 */
+.sk-trip-row {
+  display: flex;
+  margin-top: 8rpx;
+}
+.sk-trip {
+  flex: 1;
+  height: 140rpx;
+  border-radius: 18rpx;
+}
+.sk-trip + .sk-trip { margin-left: 12rpx; }
+.sk-band-toggle {
+  height: 44rpx;
+  margin-top: 16rpx;
+  border-radius: 12rpx;
+}
+/* 逐小时浪况占位 */
+.sk-wave-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8rpx;
+  height: 108rpx;
+  margin-top: 12rpx;
+}
+.sk-wave-bar {
+  flex: 1;
+  height: 68%;
+  border-radius: 8rpx 8rpx 0 0;
+}
+.sk-timeline {
+  height: 96rpx;
+  margin: 18rpx 0 12rpx;
+  border-radius: 18rpx;
+}
+.sk-row { display: flex; gap: 12rpx; margin-top: 8rpx; }
+.sk-tl-item { flex: 1; height: 88rpx; border-radius: 14rpx; }
+.sk-arc { height: 180rpx; margin-top: 16rpx; border-radius: 18rpx; }
+.sk-curve { height: 240rpx; margin-top: 16rpx; border-radius: 18rpx; }
+.sk-day-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 92rpx;
+  border-bottom: 1rpx solid #f2f5f3;
+}
+.sk-day-row:last-child { border-bottom: none; }
+
+/* 天光卡暖色底 */
+.sk-card-sun { background: #fffaf0; }
+
+/* ═══════════════════════════════════════════════
+   潮汐标题右侧：数据来源徽标
+═══════════════════════════════════════════════ */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+
+.section-sub {
+  font-size: 24rpx;
+  color: #767676;
+}
+
+.hour-scroll { width: 100%; }
+.hour-track { position: relative; }
+.hour-chart { position: relative; }
+.hour-chart-img { position: absolute; left: 0; top: 0; display: block; }
+.hour-col { position: absolute; top: 0; height: 100%; }
+.hour-temp {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 21rpx;
+  font-weight: 700;
+  color: #34463c;
+}
+.hour-icon {
+  position: absolute;
+  left: 0;
+  top: 152rpx;
+  width: 100%;
+  text-align: center;
+  font-size: 34rpx;
+  line-height: 1;
+}
+.hour-tip {
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  background: #1a7f5a;
+  color: #fff;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1;
+  padding: 9rpx 18rpx;
+  border-radius: 100rpx;
+  white-space: nowrap;
+  box-shadow: 0 4rpx 14rpx rgba(26, 127, 90, 0.28);
+  z-index: 3;
+  pointer-events: none;
+}
+.hour-times { display: flex; }
+.hour-time {
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 20rpx;
+  color: #8b988f;
+}
+.hour-time-now { color: #1a7f5a; font-weight: 800; }
+.hour-col-now::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12%;
+  width: 76%;
+  border-radius: 14rpx;
+  background: rgba(26, 127, 90, 0.07);
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════
+   出钓行程 + 逐小时色带
+═══════════════════════════════════════════════ */
+.veto-bar {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  border-radius: var(--radius-sm);
+  background: rgba(232, 85, 85, 0.10);
+  border: 1rpx solid rgba(232, 85, 85, 0.22);
+}
+.veto-icon { font-size: 24rpx; line-height: 1; }
+.veto-text { font-size: 22rpx; color: #b8462f; }
+
+/* 行程推荐：半天 / 全天（主决策卡，逐小时色带收在其后） */
+.trip-row {
+  display: flex;
+  margin-top: 4rpx;
+}
+.trip-item {
+  flex: 1;
+  min-width: 0;
+  padding: 16rpx;
+  border-radius: 18rpx;
+  background: var(--color-bg);
+}
+.trip-item + .trip-item { margin-left: 12rpx; }
+.trip-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.trip-item-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1c2a24;
+}
+.trip-item-hours { font-size: 19rpx; color: #767676; }
+.trip-item-time {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1c2a24;
+}
+.trip-item-foot {
+  display: flex;
+  align-items: baseline;
+  margin-top: 2rpx;
+}
+.trip-item-num { font-size: 34rpx; font-weight: 800; color: #55665d; }
+.trip-item-grade { margin-left: 8rpx; font-size: 19rpx; color: #767676; }
+.trip-item-reason {
+  display: block;
+  margin-top: 2rpx;
+  font-size: 19rpx;
+  color: #767676;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trip-item-empty { display: block; margin-top: 10rpx; font-size: 22rpx; color: #93a29a; }
+.trip-great .trip-item-num { color: #1a7f5a; }
+.trip-good .trip-item-num { color: #2dce89; }
+.trip-ok .trip-item-num { color: #e6a817; }
+.trip-poor .trip-item-num { color: #8b988f; }
+.trip-na .trip-item-num { color: #93a29a; }
+
+/* 逐小时色带折叠入口 */
+.band-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12rpx;
+  padding: 10rpx 0 2rpx;
+}
+.band-toggle-label {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #1a2a1a;
+}
+.band-toggle-btn { font-size: 22rpx; color: var(--color-primary); }
+
+/* 逐小时浪况 */
+.wt-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3rpx;
+  margin-top: 10rpx;
+}
+.wt-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.wt-wind {
+  height: 22rpx;
+  font-size: 16rpx;
+  line-height: 22rpx;
+  color: #93a29a;
+}
+.wt-track {
+  width: 100%;
+  height: 96rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.wt-bar {
+  width: 68%;
+  min-height: 4rpx;
+  border-radius: 6rpx 6rpx 0 0;
+  background: linear-gradient(180deg, #8cc6dd, #b6dcea);
+  transition: height 0.24s ease;
+}
+.wt-hour {
+  height: 20rpx;
+  font-size: 16rpx;
+  line-height: 20rpx;
+  color: #93a29a;
+}
+.wt-tip {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 19rpx;
+  color: #93a29a;
+  text-align: right;
+}
+
+.band-row {
+  display: flex;
+  align-items: flex-end;
+  margin-top: 16rpx;  gap: 4rpx;
+}
+.band-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+}
+.band-track {
+  width: 100%;
+  height: 96rpx;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.band-bar {
+  width: 56%;
+  border-radius: 8rpx 8rpx 4rpx 4rpx;
+  opacity: 0.9;
+  transition: height 0.24s ease;
+}
+.band-score {
+  font-size: 18rpx;
+  color: var(--color-text-hint);
+  line-height: 1;
+}
+.band-hour {
+  font-size: 18rpx;
+  color: var(--color-text-hint);
+  line-height: 1;
+}
+.band-score.is-now,
+.band-hour.is-now {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+/* 评分档位图例：不依赖颜色也能读懂 */
+.band-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+.band-lg {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  font-size: 20rpx;
+  color: #767676;
+}
+.band-lg-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+}
+.band-tip {
+  margin-top: 12rpx;
+  min-height: 32rpx;
+  font-size: 21rpx;
+  color: var(--color-text-secondary);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.band-tip.is-show { opacity: 1; }
+
+/* ════════════════════════════════════════════════════════════
+   天气详情（原 weather-detail 页，已并入首页）
+════════════════════════════════════════════════════════════ */
+/* 实况细项：4 列网格 */
+.wd-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18rpx 0;
+  padding: 6rpx 0 2rpx;
+}
+.wd-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+.wd-metric-val {
+  display: flex;
+  align-items: baseline;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1f3329;
+  line-height: 1.1;
+}
+.wd-metric-unit {
+  font-size: 18rpx;
+  font-weight: 400;
+  color: #8b988f;
+  margin-left: 3rpx;
+}
+.wd-metric-label { font-size: 20rpx; color: #8b988f; }
+
+/* 未来 7 天列表 */
+.wd-day {
+  padding: 10rpx 0;
+  border-bottom: 1rpx solid #f0f3f1;
+  transition: background 0.2s ease;
+}
+.wd-day:last-child { border-bottom: none; }
+.wd-day-open { background: #f7fbf9; border-radius: 16rpx; }
+.wd-day-main { display: flex; align-items: center; gap: 12rpx; }
+.wd-day-date { width: 130rpx; display: flex; flex-direction: column; }
+.wd-day-name { font-size: 26rpx; font-weight: 700; color: #1a2a1a; }
+.wd-day-sub { font-size: 19rpx; color: #9aa8a0; }
+.wd-icons { width: 84rpx; display: flex; align-items: center; gap: 4rpx; }
+.wd-icon { font-size: 36rpx; }
+.wd-icon-night { font-size: 26rpx; opacity: 0.75; }
+.wd-day-desc { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wd-desc-main {
+  font-size: 24rpx;
+  color: #25352b;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wd-desc-night {
+  font-size: 19rpx;
+  color: #9aa8a0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wd-day-temp { display: flex; align-items: baseline; gap: 8rpx; }
+.wd-high { font-size: 28rpx; font-weight: 700; color: #d9622b; }
+.wd-low { font-size: 24rpx; color: #4a8bbf; }
+.wd-radio {
+  flex-shrink: 0;
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  border: 2rpx solid #c6d2cb;
+  box-sizing: border-box;
+  position: relative;
+}
+.wd-radio.is-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+.wd-radio.is-on::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 12rpx;
+  height: 7rpx;
+  border-left: 3rpx solid #fff;
+  border-bottom: 3rpx solid #fff;
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* 温度区间色条：所有天共用同一温度刻度 */
+.wd-range { padding: 4rpx 46rpx 0 142rpx; }
+.wd-range-track {
+  position: relative;
+  height: 10rpx;
+  border-radius: 5rpx;
+  background: #e9efec;
+  overflow: hidden;
+}
+.wd-range-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 5rpx;
+  transition: left 0.2s ease;
+}
+
+.wd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 6rpx;
+  padding-left: 142rpx;
+}
+.wd-badge {
+  font-size: 19rpx;
+  color: #617069;
+  background: #f2f6f4;
+  border-radius: 100rpx;
+  padding: 4rpx 14rpx;
+}
+
+/* 选中日概览：从「未来 7 天」拆到逐小时区块 */
+.wd-brief {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  padding: 10rpx 14rpx;
+  background: #f4f9f6;
+  border-radius: 14rpx;
+}
+.wd-brief-icon { font-size: 34rpx; flex-shrink: 0; }
+.wd-brief-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
+.wd-brief-main {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #25352b;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wd-brief-sub {
+  font-size: 19rpx;
+  color: #8b988f;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wd-brief-temp {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #d9622b;
+}
+.wd-detail-flat { margin-top: 8rpx; background: #fbfdfc; }
+.wd-detail {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8rpx 16rpx;
+  margin-top: 10rpx;
+  padding: 10rpx 14rpx;
+  background: #fff;
+  border: 1rpx solid #e7eee9;
+  border-radius: 14rpx;
+}
+.wd-cell { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
+.wd-cell-label { font-size: 21rpx; color: #96a29c; }
+.wd-cell-val { font-size: 22rpx; color: #2b3a31; font-weight: 600; }

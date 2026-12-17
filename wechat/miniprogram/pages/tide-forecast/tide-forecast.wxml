@@ -13,9 +13,55 @@
 
   <!-- 加载状态：骨架屏 -->
   <view wx:if="{{ loading }}" class="tf-skeleton">
-    <view class="skeleton-card" style="height: 120rpx;"></view>
-    <view class="skeleton-card" style="height: 300rpx; margin-top: 16rpx;"></view>
-    <view class="skeleton-card" style="height: 260rpx; margin-top: 16rpx;"></view>
+    <!-- 地点行 -->
+    <view class="tf-sk-place">
+      <view class="sk-line sk-w40 sk-nm"></view>
+      <view class="sk-line sk-w20 sk-nm"></view>
+    </view>
+
+    <!-- 日期横滑卡 -->
+    <view class="sk-chip-row">
+      <view wx:for="{{ [1,2,3,4,5] }}" wx:key="*this" class="sk-day-chip {{ index === 0 ? 'sk-day-chip-active' : '' }}">
+        <view class="sk-line sk-w60 sk-nm sk-h16"></view>
+        <view class="sk-line sk-w45 sk-nm sk-h16"></view>
+        <view class="sk-line sk-w50 sk-nm sk-h14"></view>
+      </view>
+    </view>
+
+    <!-- 推荐出钓日 -->
+    <view class="skeleton-card">
+      <view class="tf-sk-head">
+        <view class="sk-line sk-w45 sk-nm"></view>
+        <view class="sk-line sk-w22 sk-nm"></view>
+      </view>
+      <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="sk-best-row">
+        <view class="sk-circle"></view>
+        <view class="sk-best-main">
+          <view class="sk-line sk-w60 sk-nm"></view>
+          <view class="sk-line sk-w35 sk-nm sk-h14"></view>
+        </view>
+        <view class="sk-line sk-w12 sk-nm"></view>
+      </view>
+    </view>
+
+    <!-- 当日概览：2×2 信息 + 潮汐时刻 + 曲线 -->
+    <view class="skeleton-card">
+      <view class="tf-sk-head">
+        <view class="sk-line sk-w40 sk-nm"></view>
+        <view class="sk-line sk-w20 sk-nm"></view>
+      </view>
+      <view class="sk-grid-2">
+        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-cell sk-cell-tall"></view>
+      </view>
+      <view class="tf-sk-tide-head">
+        <view class="sk-line sk-w30 sk-nm"></view>
+        <view class="sk-line sk-w18 sk-nm"></view>
+      </view>
+      <view class="sk-pill-row">
+        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-tide-pill"></view>
+      </view>
+      <view class="sk-chart"></view>
+    </view>
   </view>
 
   <view wx:else class="page-reveal">
