@@ -15,6 +15,7 @@ Page({
     item: null,
     imageFileId: '',
     isAdmin: false,
+    children: [],
   },
 
   onLoad(options) {
@@ -22,8 +23,12 @@ Page({
     const base = GUIDE.find(g => g.id === id) || GUIDE[0];
     this._id = base.id;
     this._base = base;
+    // 子类型列表：details 页只展示名称与一句话说明，点击进入独立页面
+    const children = GUIDE
+      .filter(g => g.parent === base.id)
+      .map(g => ({ id: g.id, name: g.name, tagline: g.tagline }));
     // 仅超级管理员可编辑配件内容与配图
-    this.setData({ isAdmin: app.globalData.role === 'super_admin', item: base });
+    this.setData({ isAdmin: app.globalData.role === 'super_admin', item: base, children });
     wx.setNavigationBarTitle({ title: base.name });
     this.refreshContent();
   },
@@ -47,6 +52,13 @@ Page({
   goEditContent() {
     if (!this._id) return;
     wx.navigateTo({ url: '/pages/admin/guide-edit/guide-edit?id=' + this._id });
+  },
+
+  // 进入某个具体类型页
+  onGoChild(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/gear/line-guide/line-guide?id=' + id });
   },
 
   // 配图预览（cloud:// fileID 需先换临时链接）

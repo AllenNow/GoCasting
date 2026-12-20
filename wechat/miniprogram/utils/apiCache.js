@@ -146,6 +146,17 @@ function remove(key) {
   } catch (e) {}
 }
 
+// ── 失败负缓存 ──────────────────────────────────────────────
+// 天文/生活指数等接口偶发失败时，用一条带 __failed 标记的空缓存顶一段时间，
+// 避免“没有数据 → 认为缓存缺失 → 每次进页都重新请求”的循环。
+function setFailed(key, ttlMs) {
+  set(key, { __failed: true }, ttlMs);
+}
+
+function isFailed(entry) {
+  return !!(entry && entry.data && entry.data.__failed === true);
+}
+
 // ── 强制失效（仅用于彻底重置，如切换账号）──────────────────
 /**
  * 清除所有 apiCache 相关的缓存键（含旧版 atmos_ 前缀）
@@ -270,6 +281,19 @@ function isMarineToday(data) {
   return !!day && day.date === todayKeyBJ();
 }
 
+/**
+ * 时间戳是否落在北京时间今天（按天变化的数据跨天后需整体作废）
+ * @param {number} ms - 缓存写入时间
+ */
+function isSameDayBJ(ms) {
+  if (!ms) return false;
+  const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const t   = new Date(ms + 8 * 60 * 60 * 1000);
+  return t.getUTCFullYear() === now.getUTCFullYear()
+    && t.getUTCMonth() === now.getUTCMonth()
+    && t.getUTCDate() === now.getUTCDate();
+}
+
 module.exports = {
   TTL,
   get,
@@ -277,6 +301,8 @@ module.exports = {
   set,
   ttlUntil,
   remove,
+  setFailed,
+  isFailed,
   geoKey,
   adcodeKey,
   invalidateAll,
@@ -285,4 +311,5 @@ module.exports = {
   getStats,
   todayKeyBJ,
   isMarineToday,
+  isSameDayBJ,
 };

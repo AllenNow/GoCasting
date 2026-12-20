@@ -3,20 +3,12 @@
 
 <view class="detail-page" wx:if="{{!loading && series}}">
 
-  <!-- ===== A. 系列头部（有实拍图优先展示，否则纯文字） ===== -->
-  <view wx:if="{{series.image_fileid}}" class="hero-section hero-section-image">
-    <image class="hero-image" src="{{series.image_fileid}}" mode="aspectFill" bindtap="previewSeriesImage" />
-    <view class="hero-image-mask">
-      <text class="hero-brand-label">{{series.brand}}</text>
-      <text class="hero-series-name">{{series.series_name}}</text>
-    </view>
-  </view>
-
-  <view wx:else class="hero-section hero-section-text">
-    <view class="hero-text-inner">
-      <text class="hero-brand-label">{{series.brand}}</text>
-      <text class="hero-series-name">{{series.series_name}}</text>
-    </view>
+  <!-- ===== A. 系列头部（仅在有实拍图时展示，无图不占位） ===== -->
+  <!-- 图片只负责展示产品，品牌/系列名统一由下方 info-header 承担，避免重复 -->
+  <view wx:if="{{heroSrc}}" class="hero-section hero-section-image">
+    <image class="hero-image" src="{{heroSrc}}" mode="aspectFill"
+           bindtap="previewSeriesImage" binderror="onHeroError" />
+    <view class="hero-market-badge">{{series.market === 'CN' ? '中国行货' : '日版'}}</view>
   </view>
 
   <!-- ===== B. 系列信息头 ===== -->
@@ -40,7 +32,7 @@
     <view class="info-meta-row">
       <text class="info-meta">{{series.year ? series.year + '款' : ''}}</text>
       <view class="info-market pill-market-{{series.market === 'CN' ? 'cn' : 'jdm'}}">
-        {{series.market === 'CN' ? '中国行货' : 'JDM'}}
+        {{series.market === 'CN' ? '中国行货' : '日版'}}
       </view>
     </view>
 
@@ -205,25 +197,38 @@
       </view>
     </block>
 
-    <!-- 编辑模式：竖向表单 -->
-    <view wx:else class="spec-edit-list">
+    <!-- 编辑模式：Excel 式表格，一行一个型号，横向滚动查看全部字段 -->
+    <view wx:else class="spec-grid-wrap">
       <view wx:if="{{editModels.length === 0}}" class="empty-state">
         <text class="empty-text">点击「添加型号」开始录入</text>
       </view>
-      <view wx:for="{{editModels}}" wx:for-item="m" wx:for-index="mi" wx:key="_key" class="spec-edit-card">
-        <view class="spec-edit-head">
-          <text class="spec-edit-no">型号 {{mi + 1}}</text>
-          <text class="spec-edit-del" bindtap="removeModelRow" data-idx="{{mi}}">删除</text>
-        </view>
-        <view class="spec-edit-fields">
-          <view wx:for="{{specColumns}}" wx:for-item="col" wx:key="key" class="spec-edit-field">
-            <text class="spec-edit-label">{{col.label}}</text>
-            <input class="spec-edit-input" value="{{fmt.editValue(m, col.key)}}"
-                   bindinput="onSpecInput" data-idx="{{mi}}" data-field="{{col.key}}"
-                   placeholder="-" placeholder-class="spec-edit-placeholder" />
+      <scroll-view wx:else scroll-x class="spec-grid-scroll" enable-flex>
+        <view class="spec-grid">
+          <view class="spec-grid-row spec-grid-head">
+            <view class="spec-grid-cell spec-grid-cell-drag spec-grid-th"></view>
+            <view wx:for="{{specColumns}}" wx:for-item="col" wx:key="key"
+                  class="spec-grid-cell spec-grid-th">{{col.label}}</view>
+            <view class="spec-grid-cell spec-grid-cell-op spec-grid-th">操作</view>
+          </view>
+          <view wx:for="{{editModels}}" wx:for-item="m" wx:for-index="mi" wx:key="_key"
+                class="spec-grid-row {{mi % 2 === 1 ? 'spec-grid-row-alt' : ''}} {{draggingIdx === mi ? 'spec-grid-row-drag' : ''}}">
+            <!-- 拖拽手柄：按住上下拖动可调整型号顺序 -->
+            <view class="spec-grid-cell spec-grid-cell-drag"
+                  data-idx="{{mi}}"
+                  catchtouchstart="onRowDragStart" catchtouchmove="onRowDragMove" catchtouchend="onRowDragEnd">
+              <text class="spec-drag-icon">⋮⋮</text>
+            </view>
+            <view wx:for="{{specColumns}}" wx:for-item="col" wx:key="key" class="spec-grid-cell">
+              <input class="spec-grid-input" value="{{fmt.editValue(m, col.key)}}"
+                     bindinput="onSpecInput" data-idx="{{mi}}" data-field="{{col.key}}"
+                     placeholder="-" placeholder-class="spec-edit-placeholder" />
+            </view>
+            <view class="spec-grid-cell spec-grid-cell-op">
+              <text class="spec-grid-del" bindtap="removeModelRow" data-idx="{{mi}}">删除</text>
+            </view>
           </view>
         </view>
-      </view>
+      </scroll-view>
     </view>
 
     <!-- 补充资料 -->

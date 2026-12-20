@@ -6,6 +6,7 @@ const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
 const savedPlaces = require('../../utils/savedPlaces');
 const pullRefresh = require('../../utils/pullRefresh');
 const perf = require('../../utils/perf');
+const weatherApi = require('../../utils/weatherApi');
 
 // 定位不可用时的兜底地点（与潮汐首页保持一致）
 const DEFAULT_PLACE = { name: '厦门市', lat: 24.4798, lon: 118.0894 };
@@ -317,41 +318,73 @@ Page({
       const wEntry = apiCache.getEntry(weatherKey);
       const aEntry = apiCache.getEntry(atmosKey);
 
+      const needWeather = force || !wEntry;
+      const needAtmos   = force || !aEntry;
+
       const tasks = [];
       if (!mEntry) {
-        tasks.push({ key: 'marine', fn: wx.cloud.callFunction({ name: 'getMarineData', data: { lat, lon, tideDays: 7 } }) });
+        tasks.push({ key: 'marine', fn: wx.cloud.callFunction({ name: 'getMarineData', data: { lat, lon, tideDays: 7, compact: true } }) });
       }
-      if (force || !wEntry) {
-        tasks.push({ key: 'weather', fn: wx.cloud.callFunction({ name: 'getWeather', data: { lat, lon } }) });
-      }
-      if (force || !aEntry) {
-        tasks.push({ key: 'atmos', fn: wx.cloud.callFunction({ name: 'getWeatherForecast', data: { lat, lon } }) });
+      // 实况 + 气压合并成一次聚合调用（旧版是 2 次），聚合不可用时回退旧云函数
+      if (needWeather || needAtmos) {
+        tasks.push({
+          key: 'bundle',
+          fn: weatherApi.fetchBundle({ lat, lon, withWeather: needWeather, withAtmos: needAtmos, withExtra: false }),
+        });
       }
 
       let marine = mEntry ? mEntry.data : null;
       let weather = wEntry ? wEntry.data : null;
       let atmos = aEntry ? aEntry.data : null;
+      let gotWeather = false;
+      let gotAtmos = false;
 
       if (tasks.length) {
         const results = await Promise.allSettled(tasks.map(t => t.fn));
         results.forEach((r, i) => {
-          if (r.status !== 'fulfilled' || !r.value?.result?.success) return;
-          const d = r.value.result.data;
-          if (d == null) return;
+          if (r.status !== 'fulfilled') return;
           const key = tasks[i].key;
-          if (key === 'marine') {
-            if (isValidMarine(d)) {
-              marine = d;
-              if (apiCache.isMarineToday(d)) apiCache.set(marineKey, d, apiCache.TTL.marine);
+          if (key === 'bundle') {
+            const b = r.value;
+            if (!b || !b.ok || !b.result) return;
+            const bd = b.result.data || {};
+            if (bd.weather) {
+              weather = bd.weather;
+              gotWeather = true;
+              apiCache.set(weatherKey, weather, apiCache.TTL.weather_live);
             }
-          } else if (key === 'weather') {
-            weather = d;
-            apiCache.set(weatherKey, d, apiCache.TTL.weather_live);
-          } else if (key === 'atmos') {
-            atmos = d;
-            apiCache.set(atmosKey, d, apiCache.TTL.atmos);
+            if (bd.atmos) {
+              atmos = bd.atmos;
+              gotAtmos = true;
+              apiCache.set(atmosKey, atmos, apiCache.TTL.atmos);
+            }
+            return;
+          }
+          const d = r.value && r.value.result && r.value.result.data;
+          if (d == null) return;
+          if (key === 'marine' && isValidMarine(d)) {
+            marine = d;
+            if (apiCache.isMarineToday(d)) apiCache.set(marineKey, d, apiCache.TTL.marine);
           }
         });
+      }
+
+      // 聚合函数没拿到的那部分回退旧云函数（云函数未部署时也能正常工作）
+      if ((needWeather && !gotWeather) || (needAtmos && !gotAtmos)) {
+        const fb = await weatherApi.callSingles({
+          lat, lon,
+          needWeather: needWeather && !gotWeather,
+          needAtmos:   needAtmos && !gotAtmos,
+          needExtra:   false,
+        });
+        if (fb.weather && fb.weather.data) {
+          weather = fb.weather.data;
+          apiCache.set(weatherKey, weather, apiCache.TTL.weather_live);
+        }
+        if (fb.atmos && fb.atmos.data) {
+          atmos = fb.atmos.data;
+          apiCache.set(atmosKey, atmos, apiCache.TTL.atmos);
+        }
       }
 
       if (!isValidMarine(marine)) {

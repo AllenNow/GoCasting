@@ -65,6 +65,15 @@
       </view>
     </view>
 
+    <view class="filter-group">
+      <text class="filter-group-title">定位级别</text>
+      <view class="filter-chips">
+        <view wx:for="{{levels}}" wx:key="value"
+              class="sheet-chip {{levelIdx === index ? 'sheet-chip-active' : ''}}"
+              bindtap="onLevelChange" data-idx="{{index}}">{{item.label}}</view>
+      </view>
+    </view>
+
     <view wx:if="{{showTypePill}}" class="filter-group">
       <text class="filter-group-title">竿型</text>
       <view class="filter-chips">
@@ -83,6 +92,12 @@
 
 <!-- 内容区：独立容器，不包在 header-sticky 里 -->
 <view class="gear-content">
+
+  <!-- 超管：种子数据同步入口（不存在则新增，已存在则更新） -->
+  <view wx:if="{{!singlePage && !loading && isSuperAdmin}}" class="seed-sync-bar" hover-class="press-dim" bindtap="seedData">
+    <text class="seed-sync-icon">🔄</text>
+    <text class="seed-sync-text">同步装备数据</text>
+  </view>
 
   <view wx:if="{{!loading && seeded && activeFilterCount === 0}}" class="result-bar">
     <text>共 {{filteredList.length}} {{activeTab === 'line' ? '项' : '款'}}</text>
@@ -135,12 +150,10 @@
   <view wx:elif="{{activeTab !== 'line'}}" class="series-list">
     <view wx:for="{{filteredList}}" wx:key="series_id"
           class="series-card series-card-text" bindtap="onCardTap" data-id="{{item.series_id}}">
-      <!-- 有系列图优先展示，无图兜底为品牌首字色块 -->
-      <image wx:if="{{item.image_fileid}}" class="series-thumb"
-             src="{{item.image_fileid}}" mode="aspectFill" lazy-load />
-      <view wx:else class="brand-badge brand-{{item.brand_class}}">
-        <text class="brand-badge-char">{{item.badge_char}}</text>
-      </view>
+      <!-- 有系列图才展示；优先用缩略图，缺图时回退原图，无图直接纯文字 -->
+      <image wx:if="{{item.image_show}}" class="series-thumb"
+             src="{{item.image_show}}" mode="aspectFill" lazy-load
+             binderror="onThumbError" data-sid="{{item.series_id}}" />
 
       <view class="card-info">
         <view class="card-title-row">
@@ -151,14 +164,16 @@
         <view class="card-sub-row">
           <text class="card-brand">{{item.brand}}</text>
           <text wx:if="{{item.type_label && showTypePill}}" class="card-type">{{item.type_label}}</text>
-          <text class="card-market-sm pill-market-{{item.market === 'CN' ? 'cn' : 'jdm'}}">{{item.market === 'CN' ? '中国行货' : 'JDM'}}</text>
+          <text class="card-market-sm pill-market-{{item.market === 'CN' ? 'cn' : 'jdm'}}">{{item.market === 'CN' ? '中国行货' : '日版'}}</text>
         </view>
 
-        <view wx:if="{{item.scenario.length > 0}}" class="card-scenario-row">
-          <text wx:for="{{item.scenario}}" wx:for-item="sc" wx:key="*this" class="card-scenario-tag">{{sc}}</text>
+        <!-- 场景标签与型号数合并为一行，压缩卡片纵向高度 -->
+        <view class="card-meta-row {{item.scenario.length > 0 ? '' : 'card-meta-row-solo'}}">
+          <view wx:if="{{item.scenario.length > 0}}" class="card-scenario-row">
+            <text wx:for="{{item.scenario}}" wx:for-item="sc" wx:key="*this" class="card-scenario-tag">{{sc}}</text>
+          </view>
+          <text class="card-sub">{{item.year ? item.year + '款 · ' : ''}}{{item.model_count}}个型号</text>
         </view>
-
-        <text class="card-sub">{{item.year ? item.year + '款 · ' : ''}}{{item.model_count}}个型号</text>
       </view>
 
       <text class="card-arrow">›</text>

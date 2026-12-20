@@ -1,9 +1,10 @@
 {
   "name": "getApiUsageStats",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "description": "第三方 API 用量与费用统计（仅超级管理员）",
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "~2.6.3"
+    "wx-server-sdk": "~2.6.3",
+    "sax": "1.8.1"
   }
 }

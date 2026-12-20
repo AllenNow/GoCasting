@@ -24,7 +24,7 @@
 
     <view class="form-group">
       <text class="form-label">系列图片</text>
-      <text class="form-hint">建议使用自己拍摄的实物照片，一张即可；请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
+      <text class="form-hint">建议使用自己拍摄的实物照片，一张即可，推荐 3:2 横向构图、白底效果最佳；请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
       <view class="img-picker">
         <view wx:if="{{imageFileId}}" class="img-preview-wrap">
           <image class="img-preview" src="{{imageFileId}}" mode="aspectFill" bindtap="previewImage" />
@@ -62,6 +62,85 @@
               class="tier-btn {{form.price_tier === item.v ? 'tier-active' : ''}}"
               bindtap="selectTier" data-val="{{item.v}}">{{item.l}}</view>
       </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">市场版本</text>
+      <text class="form-hint">列表与详情页显示「中国行货」或「日版」</text>
+      <view class="tier-row">
+        <view class="tier-btn {{form.market === 'CN' ? 'tier-active' : ''}}"
+              bindtap="selectMarket" data-val="CN">中国行货</view>
+        <view class="tier-btn {{form.market === 'JDM' ? 'tier-active' : ''}}"
+              bindtap="selectMarket" data-val="JDM">日版</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">类型标签</text>
+      <text class="form-hint">列表卡片显示的类型，如「振出」「并继」「远投专用轮」</text>
+      <input class="form-input" value="{{form.type_label}}"
+             bindinput="onInput" data-field="type_label"
+             placeholder-class="input-placeholder" placeholder="如：振出" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">排序权重</text>
+      <text class="form-hint">数字越小越靠前，留空按 0 处理</text>
+      <input class="form-input" type="number" value="{{form.sort_order}}"
+             bindinput="onInput" data-field="sort_order"
+             placeholder-class="input-placeholder" placeholder="如：10" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">产品特性</text>
+      <text class="form-hint">渔竿详情页「产品特性」展示的条目，可增删；渔轮不使用此项</text>
+      <view wx:for="{{form.features}}" wx:key="index" class="feature-edit-row">
+        <input class="form-input feature-edit-input" value="{{item.name}}"
+               data-idx="{{index}}" bindinput="onFeatureInput"
+               placeholder-class="input-placeholder" placeholder="特性名称，如：强化竿身" />
+        <view class="feature-del" catchtap="removeFeature" data-idx="{{index}}">删除</view>
+      </view>
+      <view class="feature-add" bindtap="addFeature">+ 添加特性</view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">产品技术</text>
+      <text class="form-hint">渔轮详情页「产品技术」展示，如 HAGANE、X SHIP；渔竿不使用此项</text>
+      <view wx:for="{{form.technologies}}" wx:key="index" class="tech-edit-card">
+        <view class="tech-edit-head">
+          <input class="form-input feature-edit-input" value="{{item.name}}"
+                 data-idx="{{index}}" data-field="name" bindinput="onTechInput"
+                 placeholder-class="input-placeholder" placeholder="技术名称，如：HAGANE" />
+          <view class="feature-del" catchtap="removeTech" data-idx="{{index}}">删除</view>
+        </view>
+        <textarea class="form-textarea tech-edit-desc" value="{{item.description}}"
+                  data-idx="{{index}}" data-field="description" bindinput="onTechInput"
+                  placeholder="技术说明…" maxlength="500" auto-height />
+      </view>
+      <view class="feature-add" bindtap="addTech">+ 添加技术</view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">资料下载</text>
+      <text class="form-hint">规格表、说明书等资料的标题与链接；链接留空则不展示</text>
+      <view wx:for="{{form.documents}}" wx:key="index" class="tech-edit-card">
+        <view class="tech-edit-head">
+          <input class="form-input feature-edit-input" value="{{item.title}}"
+                 data-idx="{{index}}" data-field="title" bindinput="onDocInput"
+                 placeholder-class="input-placeholder" placeholder="资料标题，如：规格表(远投轮)" />
+          <view class="feature-del" catchtap="removeDoc" data-idx="{{index}}">删除</view>
+        </view>
+        <view class="doc-edit-row">
+          <input class="form-input feature-edit-input" value="{{item.url}}"
+                 data-idx="{{index}}" data-field="url" bindinput="onDocInput"
+                 placeholder-class="input-placeholder" placeholder="https://…" />
+          <view class="doc-type-btn {{item.type === 'pdf' ? 'doc-type-active' : ''}}"
+                catchtap="selectDocType" data-idx="{{index}}" data-type="pdf">PDF</view>
+          <view class="doc-type-btn {{item.type === 'link' ? 'doc-type-active' : ''}}"
+                catchtap="selectDocType" data-idx="{{index}}" data-type="link">链接</view>
+        </view>
+      </view>
+      <view class="feature-add" bindtap="addDoc">+ 添加资料</view>
     </view>
 
     <view class="form-group">

@@ -9,7 +9,8 @@ const { logApiUsage } = require('./logApiUsage');
 const { readConfig, apiGet } = require('./qweather');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
-const AMAP_KEY = process.env.AMAP_KEY || 'b5fddea474402d2c2e263595eee40006';
+// 不提供硬编码兜底 key：缺失时直接降级，避免密钥进入仓库、掩盖配置错误
+const AMAP_KEY = (process.env.AMAP_KEY || '').trim();
 
 // ── 缓存 TTL（毫秒）─────────────────────────────────────────
 const CACHE_TTL = {
@@ -286,7 +287,13 @@ exports.main = async (event, context) => {
     let geoLatency = 0, geoSuccess = true, geoError = null;
     let city = '未知城市', adcode = '';
 
-    if (!geoData) {
+    if (!geoData && !AMAP_KEY) {
+      // 未配置高德 Key：跳过逆地理编码，城市名由前端兜底展示
+      geoSuccess = false;
+      geoError = 'AMAP_KEY 未配置';
+    }
+
+    if (!geoData && AMAP_KEY) {
       // 未命中，请求高德
       const geoUrl = `https://restapi.amap.com/v3/geocode/regeo?location=${lon},${lat}&key=${AMAP_KEY}&extensions=base&output=json`;
       try {
@@ -313,7 +320,7 @@ exports.main = async (event, context) => {
         endpoint: 'https://restapi.amap.com/v3/geocode/regeo',
         success: geoSuccess, latencyMs: geoLatency, error: geoError,
       });
-    } else {
+    } else if (geoData) {
       // 旧缓存里可能存的是 []（数组），这里统一收敛
       city   = (typeof geoData.city === 'string' && geoData.city.trim()) ? geoData.city.trim() : '未知城市';
       adcode = geoData.adcode;
@@ -391,7 +398,7 @@ exports.main = async (event, context) => {
       }
 
       // ── 2) 和风缺失的部分才回源高德，避免重复计费 ───────────
-      if (!current) {
+      if (!current && AMAP_KEY) {
         const liveResult = (await Promise.allSettled([
           timedFetch(`https://restapi.amap.com/v3/weather/weatherInfo?city=${adcode}&key=${AMAP_KEY}&extensions=base&output=json`),
         ]))[0];
@@ -415,7 +422,7 @@ exports.main = async (event, context) => {
         });
       }
 
-      if (!forecast.length) {
+      if (!forecast.length && AMAP_KEY) {
         const castResult = (await Promise.allSettled([
           timedFetch(`https://restapi.amap.com/v3/weather/weatherInfo?city=${adcode}&key=${AMAP_KEY}&extensions=all&output=json`),
         ]))[0];

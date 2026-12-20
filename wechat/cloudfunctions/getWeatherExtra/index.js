@@ -33,6 +33,11 @@ const INDEX_TTL_MS   = 6 * 60 * 60 * 1000;    // 6 小时：生活指数按天�
 const INDEX_SOFT_MS  = 5 * 60 * 60 * 1000;
 const NOW_TTL_MS     = 15 * 60 * 1000;        // 15 分钟：预警/分钟降水（与客户端 extra_now 对齐）
 const NOW_SOFT_MS    = 12 * 60 * 1000;
+// 天文失败负缓存：天文接口成功率偏低（实测约 6 成），失败后 30 分钟内不再重试，
+// 避免每次进页都重复打失败请求；前端缺数据时用本地算法兜底日出日落
+const ASTRO_FAIL_TTL_MS = 30 * 60 * 1000;
+// 生活指数失败负缓存：指数接口偶发返回空，缺少负缓存时每次进页都会重复打一次失败请求
+const INDEX_FAIL_TTL_MS = 60 * 60 * 1000;
 
 // ── 云端缓存：软过期 + 单飞锁 ───────────────────────────────
 const LOCK_TTL_MS = 60 * 1000;
@@ -341,50 +346,77 @@ exports.main = async (event, context) => {
 
   try {
     // ── 天文：12 小时缓存 ────────────────────────────────────
-    const astro = await withCache(db, astroKey, ASTRO_TTL_MS, ASTRO_SOFT_MS, async () => {
-      const t0 = Date.now();
-      const [sunRes, moonRes] = await Promise.allSettled([
-        apiGet(cfg, `${API_PATHS.sun}?location=${loc}&date=${today}`),
-        apiGet(cfg, `${API_PATHS.moon}?location=${loc}&date=${today}`),
-      ]);
-      const latencyMs = Date.now() - t0;
-      const sun  = sunRes.status === 'fulfilled' ? normalizeSun(sunRes.value) : null;
-      const moon = moonRes.status === 'fulfilled' ? normalizeMoon(moonRes.value) : null;
+    const astroFailKey = `wextra_astro_fail_${sLat}_${sLon}`;
+    const astroFailHit = await cacheGet(db, astroFailKey);
+    let astro;
+    if (astroFailHit) {
+      // 负缓存生效期内直接跳过，前端用本地算法兜底
+      astro = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+    } else {
+      astro = await withCache(db, astroKey, ASTRO_TTL_MS, ASTRO_SOFT_MS, async () => {
+        const t0 = Date.now();
+        const [sunRes, moonRes] = await Promise.allSettled([
+          apiGet(cfg, `${API_PATHS.sun}?location=${loc}&date=${today}`),
+          apiGet(cfg, `${API_PATHS.moon}?location=${loc}&date=${today}`),
+        ]);
+        const latencyMs = Date.now() - t0;
+        const sun  = sunRes.status === 'fulfilled' ? normalizeSun(sunRes.value) : null;
+        const moon = moonRes.status === 'fulfilled' ? normalizeMoon(moonRes.value) : null;
+        // 记录真实失败原因（HTTP 状态/错误码），否则 40% 的失败率无法定位
+        const failReason = [sunRes, moonRes]
+          .filter(r => r.status === 'rejected')
+          .map(r => (r.reason && (r.reason.message || String(r.reason))) || 'unknown')
+          .join(' | ');
 
-      logApiUsage(db, {
-        openid: OPENID, apiGroup: 'qweather', apiName: 'extra_astro',
-        endpoint: `${cfg.host}${API_PATHS.sun}`,
-        success: !!(sun || moon), latencyMs,
-        error: (sun || moon) ? null : '天文接口失败',
+        logApiUsage(db, {
+          openid: OPENID, apiGroup: 'qweather', apiName: 'extra_astro',
+          endpoint: `${cfg.host}${API_PATHS.sun}`,
+          success: !!(sun || moon), latencyMs,
+          error: (sun || moon) ? null : (failReason || '天文接口返回为空'),
+        });
+
+        if (!sun && !moon) return null;   // 失败由外层写负缓存，短时内不再重试
+        return { sun, moon, fetchedAt: new Date().toISOString() };
       });
-
-      if (!sun && !moon) return null;   // 失败不缓存，下次继续尝试
-      return { sun, moon, fetchedAt: new Date().toISOString() };
-    });
+      if (!astro.data) {
+        await cacheSet(db, astroFailKey, { failed: true }, ASTRO_FAIL_TTL_MS, ASTRO_FAIL_TTL_MS);
+      }
+    }
 
     // ── 生活指数：6 小时缓存 ────────────────────────────────
-    const index = await withCache(db, indexKey, INDEX_TTL_MS, INDEX_SOFT_MS, async () => {
-      const t0 = Date.now();
-      try {
-        const json = await apiGet(cfg, `${API_PATHS.indices}?type=4&location=${loc}`);
-        const fishing = normalizeFishing(json);
-        logApiUsage(db, {
-          openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
-          endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
-          success: !!fishing, latencyMs: Date.now() - t0,
-          error: fishing ? null : '指数返回为空',
-        });
-        if (!fishing) return null;
-        return { fishing, fetchedAt: new Date().toISOString() };
-      } catch (e) {
-        logApiUsage(db, {
-          openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
-          endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
-          success: false, latencyMs: Date.now() - t0, error: String(e),
-        });
-        return null;
+    const indexFailKey = `wextra_idx_fail_${sLat}_${sLon}`;
+    const indexFailHit = await cacheGet(db, indexFailKey);
+    let index;
+    if (indexFailHit) {
+      // 负缓存生效期内不再回源，前端用本地算法/空态兜底
+      index = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+    } else {
+      index = await withCache(db, indexKey, INDEX_TTL_MS, INDEX_SOFT_MS, async () => {
+        const t0 = Date.now();
+        try {
+          const json = await apiGet(cfg, `${API_PATHS.indices}?type=4&location=${loc}`);
+          const fishing = normalizeFishing(json);
+          logApiUsage(db, {
+            openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
+            endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
+            success: !!fishing, latencyMs: Date.now() - t0,
+            error: fishing ? null : '指数返回为空',
+          });
+          if (!fishing) return null;
+          return { fishing, fetchedAt: new Date().toISOString() };
+        } catch (e) {
+          logApiUsage(db, {
+            openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
+            endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
+            success: false, latencyMs: Date.now() - t0, error: String(e),
+          });
+          return null;
+        }
+      });
+      if (!index.data) {
+        await cacheSet(db, indexFailKey, { failed: true }, INDEX_FAIL_TTL_MS, INDEX_FAIL_TTL_MS);
       }
-    });
+    }
 
     // ── 预警 + 分钟降水：10 分钟缓存 ─────────────────────────
     // 预警：v1 使用路径参数 lat/lon（不是 location 查询参数）

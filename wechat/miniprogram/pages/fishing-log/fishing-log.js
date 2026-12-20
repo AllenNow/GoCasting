@@ -2,6 +2,7 @@
 var pullRefresh = require('../../utils/pullRefresh');
 var perf = require('../../utils/perf');
 var { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
+var { CITY_OPTIONS, ALL_CITY, DEFAULT_CITY } = require('../../utils/cities');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -24,6 +25,9 @@ Page({
     loading: true,
     singlePage: false,
     isAdmin: false,
+    // 城市维度：默认厦门
+    cities: CITY_OPTIONS.concat([ALL_CITY]),
+    city: DEFAULT_CITY,
     heroSub: '钓友供稿 · 管理员整理，可作出钓参照',
     emptyText: '暂无钓况实录',
     emptySub: '钓友供稿经管理员整理后在此展示',
@@ -49,9 +53,11 @@ Page({
   loadLogs: function() {
     var that = this;
     if (!this.data.logs.length) this.setData({ loading: true });
+    var payload = { action: 'list', pageSize: 30 };
+    if (this.data.city && this.data.city !== ALL_CITY) payload.city = this.data.city;
     return wx.cloud.callFunction({
       name: 'fishingLog',
-      data: { action: 'list', pageSize: 30 },
+      data: payload,
     }).then(function(res) {
       var result = res.result || {};
       if (!result.success) {
@@ -60,13 +66,18 @@ Page({
         return;
       }
       var list = (result.data || []).map(function(item) { return that._toCard(item); });
+      var cityText = that.data.city === ALL_CITY ? '全部城市' : that.data.city;
       that.setData({
         logs: list,
         loading: false,
         isAdmin: !!result.isAdmin,
         heroSub: list.length
-          ? '共 ' + list.length + ' 条钓况 · 钓友供稿，管理员整理'
+          ? cityText + ' · 共 ' + list.length + ' 条钓况'
           : '钓友供稿 · 管理员整理，可作出钓参照',
+        emptyText: that.data.city === ALL_CITY ? '暂无钓况实录' : cityText + '暂无钓况实录',
+        emptySub: that.data.city === ALL_CITY
+          ? '钓友供稿经管理员整理后在此展示'
+          : '可切换其他城市看看',
       });
     }).catch(function(err) {
       // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
@@ -110,6 +121,14 @@ Page({
   onCardTap: function(e) {
     var id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: '/pages/fishing-log/fishing-log-detail?id=' + id });
+  },
+
+  // 切换城市：清空列表重新拉取
+  onCityTap: function(e) {
+    var city = e.currentTarget.dataset.city;
+    if (city === this.data.city) return;
+    this.setData({ city: city, logs: [], loading: true });
+    this.loadLogs();
   },
 
   addLog: function() {

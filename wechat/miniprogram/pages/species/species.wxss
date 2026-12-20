@@ -7,15 +7,37 @@
   border-bottom: 2rpx solid var(--color-border);
 }
 
-.search-input-full {
+/* 与装备页一致的搜索框：固定高度 + 图标 + 垂直居中，避免文字被截断 */
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 68rpx;
+  padding: 0 24rpx;
   background: var(--color-bg);
-  border: 2rpx solid var(--color-border);
   border-radius: 100rpx;
-  padding: 14rpx 24rpx;
+}
+
+.search-icon {
+  flex-shrink: 0;
+  margin-right: 12rpx;
   font-size: 26rpx;
-  line-height: 1.5;
-  width: 100%;
-  box-sizing: border-box;
+  line-height: 1;
+  opacity: 0.55;
+}
+
+/* 覆盖全局 .search-input 的整行输入框样式 */
+.search-box .search-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 68rpx;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-size: 26rpx;
+  line-height: 68rpx;
+  color: var(--color-text-primary);
 }
 
 .input-placeholder {

@@ -23,6 +23,7 @@ Page({
     series: null,
     models: [],
     seriesId: '',
+    heroSrc: '',          // 顶部实拍图（优先缩略图，失败回退原图）
 
     // 页面状态
     loading: true,
@@ -45,6 +46,7 @@ Page({
     // 规格编辑（仅超管）
     specEditing: false,
     editModels: [],
+    draggingIdx: -1,   // 规格编辑时正在拖动的行下标
     savingSpec: false,
 
     // 规格对比（任意用户，选 2-3 个型号并排）
@@ -104,7 +106,7 @@ Page({
       // 并行查询系列和型号
       const [seriesRes, modelsRes] = await Promise.all([
         db.collection('gear_series').where({ series_id: seriesId }).get(),
-        db.collection('gear_models').where({ series_id: seriesId }).limit(100).get(),
+        db.collection('gear_models').where({ series_id: seriesId }).orderBy('sort_order', 'asc').limit(100).get(),
       ]);
 
       if (seriesRes.data.length === 0) {
@@ -113,8 +115,18 @@ Page({
         return;
       }
 
-      const series = seriesRes.data[0];
-      const models = modelsRes.data;
+      // 同一 series_id 若存在多条记录（种子数据重复插入过），优先取已配置实拍图的那条
+      const list = seriesRes.data;
+      const series = list.find(s => s.image_fileid) || list[0];
+      // 型号按 sort_order 升序（缺字段的排到最后，前端再兜一层，不依赖数据库排序稳定性）
+      const models = (modelsRes.data || []).slice().sort((a, b) => {
+        const sa = a.sort_order == null ? Number.MAX_SAFE_INTEGER : a.sort_order;
+        const sb = b.sort_order == null ? Number.MAX_SAFE_INTEGER : b.sort_order;
+        return sa - sb;
+      });
+      if (models.length && models.every(m => m.sort_order == null)) {
+        console.warn('[spec] 型号均无 sort_order：云函数未部署新版本，或保存时顺序未写入');
+      }
       series.scenario = series.scenario || [];
 
       // 设置导航栏标题
@@ -132,6 +144,8 @@ Page({
 
       this.setData({
         series,
+        // 顶部实拍图：缩略图优先（体积约为原图 1/20），没有缩略图时回退原图
+        heroSrc: series.image_thumb_fileid || series.image_fileid || '',
         models,
         tierLabel: TIER_LABELS[series.price_tier] || '',
         detailTabs,
@@ -196,6 +210,16 @@ Page({
       data: url,
       success: () => wx.showToast({ title: '链接已复制，请在浏览器打开', icon: 'none' }),
     });
+  },
+
+  // 顶部实拍图：缩略图加载失败时回退原图，原图也失败则隐藏整块
+  onHeroError() {
+    const s = this.data.series || {};
+    if (s.image_fileid && this.data.heroSrc !== s.image_fileid) {
+      this.setData({ heroSrc: s.image_fileid });
+      return;
+    }
+    this.setData({ heroSrc: '' });
   },
 
   // 系列图预览（cloud:// fileID 需先换临时链接）
@@ -273,6 +297,38 @@ Page({
     this.setData({ [`editModels[${idx}].${field}`]: e.detail.value });
   },
 
+  // ── 规格编辑：按住手柄上下拖动调整型号顺序 ──────────
+  onRowDragStart(e) {
+    this._dragIdx = Number(e.currentTarget.dataset.idx);
+    this._dragY = e.touches[0].clientY;
+    // 数据行固定 80rpx（输入 64 + 上下各 8），换算为 px
+    const win = wx.getSystemInfoSync();
+    this._rowH = Math.max(24, (win.windowWidth / 750) * 80);
+    this.setData({ draggingIdx: this._dragIdx });
+  },
+
+  onRowDragMove(e) {
+    if (this._dragIdx == null) return;
+    const steps = Math.round((e.touches[0].clientY - this._dragY) / this._rowH);
+    if (!steps) return;
+    const len = this.data.editModels.length;
+    const target = Math.max(0, Math.min(len - 1, this._dragIdx + steps));
+    if (target === this._dragIdx) return;
+    // 把当前行插到目标位置，重置基准点避免连续抖动
+    const list = this.data.editModels.slice();
+    const moved = list.splice(this._dragIdx, 1)[0];
+    list.splice(target, 0, moved);
+    this._dragIdx = target;
+    this._dragY = e.touches[0].clientY;
+    this.setData({ editModels: list, draggingIdx: target });
+  },
+
+  onRowDragEnd() {
+    this._dragIdx = null;
+    this._dragY = 0;
+    this.setData({ draggingIdx: -1 });
+  },
+
   addModelRow() {
     const blank = {
       _key: 'k' + (this._editKeySeq++),
@@ -314,8 +370,9 @@ Page({
     wx.showLoading({ title: '保存中…', mask: true });
     try {
       // 组装规格数据（_parseFieldValue 完成数值/字符串归一化）
-      const payload = editModels.map(m => {
-        const data = { series_id: seriesId, category };
+      const payload = editModels.map((m, idx) => {
+        // 数组顺序即展示顺序：写入 sort_order 供查询排序，拖动排序后重进仍保持
+        const data = { series_id: seriesId, category, sort_order: idx };
         specColumns.forEach(col => {
           const key = col.key;
           if (key === 'model') {

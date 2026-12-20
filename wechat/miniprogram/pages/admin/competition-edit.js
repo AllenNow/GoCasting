@@ -1,5 +1,6 @@
 // pages/admin/competition-edit.js — 管理员：新建 / 编辑比赛基本信息 (ES5 兼容版)
 var app = getApp();
+var { CITY_OPTIONS, DEFAULT_CITY } = require('../../utils/cities');
 
 Page({
   data: {
@@ -13,10 +14,14 @@ Page({
       date: '',
       start_date: '',
       end_date: '',
+      city: DEFAULT_CITY,
       location: '',
       description: '',
       status: 'upcoming',
     },
+
+    cityOptions: CITY_OPTIONS,
+    cityIndex: 0,
 
     statusOptions: ['即将开始', '进行中', '已结束'],
     statusValues:  ['upcoming', 'ongoing', 'finished'],
@@ -95,14 +100,22 @@ Page({
         var statusValues = ['upcoming', 'ongoing', 'finished'];
         var statusIndex = statusValues.indexOf(data.status);
         if (statusIndex < 0) statusIndex = 0;
+        var city = data.city || DEFAULT_CITY;
+        var cityIndex = CITY_OPTIONS.indexOf(city);
+        if (cityIndex < 0) {
+          city = DEFAULT_CITY;
+          cityIndex = 0;
+        }
         
         that.setData({
           statusIndex: statusIndex,
+          cityIndex: cityIndex,
           form: {
             name: data.name || '',
             date: data.date || '',
             start_date: data.start_date || data.date || '',
             end_date: data.end_date || '',
+            city: city,
             location: data.location || '',
             description: data.description || '',
             status: data.status || 'upcoming',
@@ -142,6 +155,14 @@ Page({
     });
   },
 
+  onCityChange: function(e) {
+    var idx = Number(e.detail.value);
+    this.setData({
+      cityIndex: idx,
+      'form.city': CITY_OPTIONS[idx],
+    });
+  },
+
   save: function() {
     var that = this;
     if (this.data.saving) return;
@@ -168,6 +189,7 @@ Page({
       date: form.start_date || form.date,
       start_date: form.start_date || form.date,
       end_date: form.end_date || '',
+      city: form.city,
       location: form.location.trim(),
       description: form.description.trim(),
       status: form.status,

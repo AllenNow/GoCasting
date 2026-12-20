@@ -104,9 +104,9 @@
 
   <!-- 关于 -->
   <view class="about-section">
-    <text class="about-title">GoCasting</text>
+    <text class="about-title">沙滩远投助手</text>
     <text class="about-desc">潮汐天气与钓鱼助手</text>
-    <text class="about-version">版本 2.0.1</text>
+    <text class="about-version">{{versionText}}</text>
   </view>
 
   <view class="safe-bottom"></view>

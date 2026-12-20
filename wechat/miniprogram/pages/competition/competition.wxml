@@ -17,6 +17,18 @@
     <text class="hero-sub">{{ heroSub }}</text>
   </view>
 
+  <!-- 城市切换：默认厦门 -->
+  <scroll-view scroll-x class="city-scroll" enable-flex>
+    <view
+      wx:for="{{ cities }}"
+      wx:key="*this"
+      class="city-chip {{ city === item ? 'city-chip--active' : '' }}"
+      hover-class="press-dim"
+      bindtap="onCityTap"
+      data-city="{{ item }}"
+    >{{ item }}</view>
+  </scroll-view>
+
   <!-- 状态筛选 -->
   <view class="filter-tabs">
     <view

@@ -550,6 +550,30 @@ const SERIES_DATA_RODS = [
     sort_order: 200
   },
   {
+    series_id: 'daiwa_prime_surf_t_rod_cn',
+    brand: 'Daiwa',
+    series_name: 'PRIME SURF T (振出)',
+    category: 'rod',
+    type: 'telescopic',
+    type_label: '振出',
+    year: null,
+    market: 'CN',
+    price_min: null,
+    price_max: null,
+    price_tier: 1,
+    model_count: 9,
+    description: '达亿瓦入门级沙滩远投竿，国行版本（PRIME SURF T・CS）。\n\n振出式伸缩结构，共 9 个型号：25 号覆盖 3.95 / 4.25 / 4.55m，33 号与 40 号同样提供三种长度，对应锤负荷 20-30 号、27-35 号、35-45 号三档，可应对沙滩与防波堤上从小型到中大型的目标鱼。碳素含有率 88%~90%，收竿长度 105~118cm，其中 4.55m 型号为 5 节，其余为 4 节，便于携带与转运。',
+    technologies: [],
+    features: [
+      { name: '振出式（伸缩）结构', description: '收竿长度 105~118cm，便于携带；4.55m 型号为 5 节，其余 4 节', image_url: '' },
+      { name: '25 / 33 / 40 号三档负荷', description: '25 号锤负荷 75-112.5g（20-30 号）、33 号 101.3-131.3g（27-35 号）、40 号 131.3-168.8g（35-45 号）', image_url: '' },
+      { name: '先径 / 元径', description: '25 号 2.0 / 23.7mm、33 号 2.6 / 24.7~25.7mm、40 号 2.9 / 25.7~26.7mm', image_url: '' }
+    ],
+    documents: [],
+    images: [],
+    sort_order: 201
+  },
+  {
     series_id: 'shimano_surf_leader_rod_cn',
     brand: 'Shimano',
     series_name: 'SURF LEADER (振出)',
@@ -936,6 +960,30 @@ const SERIES_DATA_RODS = [
     documents: [],
     images: [],
     sort_order: 340
+  },
+  {
+    series_id: 'daiwa_prime_surf_t_rod_jdm',
+    brand: 'Daiwa',
+    series_name: 'PRIME SURF T (振出) 日行',
+    category: 'rod',
+    type: 'telescopic',
+    type_label: '振出',
+    year: null,
+    market: 'JDM',
+    price_min: null,
+    price_max: null,
+    price_tier: 1,
+    model_count: 14,
+    description: '达亿瓦入门级沙滩远投竿的日行/国际版（プラムサーフT）。\n\n振出式伸缩结构，共 14 个型号：25 / 27 / 30 / 33 号四档，分别对应锤负荷 20-30、23-30、25-35、27-35 号，覆盖沙滩与防波堤常见目标。其中 11 个 W 型号为标准握把（渔轮座位置 78~86cm），3 个 L・W 型号为短握把版本（渔轮座位置 59cm）——渔轮座位置即竿尾到轮座的距离，数值越小握把越短，握持更靠近竿尾，适合需要贴臂发力的投法。碳素含有率统一为 92%，4.50m 型号均为 5 节、收竿 104cm，其余为 4 节、收竿 112~117cm。',
+    technologies: [],
+    features: [
+      { name: '25 / 27 / 30 / 33 号四档负荷', description: '锤负荷 20-30 / 23-30 / 25-35 / 27-35 号，覆盖小型到中大型目标', image_url: '' },
+      { name: 'W 标准握把 / L・W 短握把', description: '渔轮座位置 W 型 78~86cm、L・W 型 59cm；该数值是竿尾到轮座的距离，越小代表握把越短', image_url: '' },
+      { name: '振出式（伸缩）结构', description: '4.50m 为 5 节收竿 104cm，其余 4 节收竿 112~117cm', image_url: '' }
+    ],
+    documents: [],
+    images: [],
+    sort_order: 350
   }
 ];
 

@@ -87,6 +87,7 @@ exports.main = async (event) => {
           date: competition.date,
           start_date: competition.start_date || competition.date || '',
           end_date: competition.end_date || '',
+          city: competition.city || '',
           location: competition.location,
           description: competition.description,
           status: competition.status,

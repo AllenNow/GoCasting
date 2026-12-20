@@ -65,6 +65,22 @@
   },
   "requiredPrivateInfos": ["getFuzzyLocation", "chooseLocation"],
   "sitemapLocation": "sitemap.json",
+  "subPackages": [
+    {
+      "root": "ai-skill",
+      "independent": true,
+      "pages": []
+    }
+  ],
+  "agent": {
+    "skills": [
+      {
+        "name": "tideSkill",
+        "description": "查询潮汐：高低潮时间、潮高、潮差与未来多天趋势",
+        "path": "ai-skill/tideSkill"
+      }
+    ]
+  },
   "style": "v2",
   "lazyCodeLoading": "requiredComponents",
   "__usePrivacyCheck__": true,

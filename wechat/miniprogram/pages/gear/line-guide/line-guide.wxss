@@ -104,6 +104,66 @@
   background: #fff;
   box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
 }
+
+/* ===== 子类型列表（每个类型独立一页）===== */
+.guide-child-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4rpx 4rpx 12rpx;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.guide-child-heading {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.guide-child-count {
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+}
+
+.guide-child-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 4rpx;
+  border-bottom: 1rpx solid var(--color-border);
+}
+
+.guide-child-row:last-child {
+  border-bottom: none;
+}
+
+.guide-child-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-child-name {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.guide-child-tag {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide-child-arrow {
+  flex-shrink: 0;
+  font-size: 30rpx;
+  color: #c3d2cb;
+}
 .guide-quick {
   display: flex;
   flex-wrap: wrap;

@@ -3,9 +3,13 @@
 
   <!-- 搜索框 -->
   <view class="search-bar">
-    <input class="search-input-full" placeholder="搜索名称、俗称、拉丁学名…"
-           placeholder-class="input-placeholder"
-           value="{{ keyword }}" bindinput="onSearch" />
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input class="search-input" placeholder="搜索名称、俗称、拉丁学名…"
+             placeholder-class="input-placeholder"
+             value="{{ keyword }}" bindinput="onSearch"
+             confirm-type="search" />
+    </view>
   </view>
 
   <!-- 渔业法规提示 -->

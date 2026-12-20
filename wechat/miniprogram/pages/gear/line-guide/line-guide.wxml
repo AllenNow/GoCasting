@@ -29,6 +29,27 @@
     </view>
   </view>
 
+  <view wx:if="{{children.length > 0}}" class="guide-card">
+    <view class="guide-child-head">
+      <text class="guide-child-heading">全部类型</text>
+      <text class="guide-child-count">共 {{children.length}} 种</text>
+    </view>
+    <view
+      wx:for="{{children}}"
+      wx:key="id"
+      class="guide-child-row"
+      hover-class="press-dim"
+      bindtap="onGoChild"
+      data-id="{{item.id}}"
+    >
+      <view class="guide-child-main">
+        <text class="guide-child-name">{{item.name}}</text>
+        <text class="guide-child-tag">{{item.tagline}}</text>
+      </view>
+      <text class="guide-child-arrow">›</text>
+    </view>
+  </view>
+
   <view class="guide-card">
     <view wx:for="{{item.sections}}" wx:key="title" class="guide-section">
       <view class="guide-section-head">

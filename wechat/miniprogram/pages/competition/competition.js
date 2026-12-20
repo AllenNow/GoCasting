@@ -2,6 +2,7 @@
 var app = getApp();
 var pullRefresh = require('../../utils/pullRefresh');
 var perf = require('../../utils/perf');
+var { CITY_OPTIONS, ALL_CITY, DEFAULT_CITY, cityKey, inferCity } = require('../../utils/cities');
 
 var STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -83,6 +84,9 @@ Page({
       { label: '即将开始', value: 'upcoming' },
       { label: '已结束',   value: 'finished' },
     ],
+    // 城市维度：默认厦门
+    cities: CITY_OPTIONS.concat([ALL_CITY]),
+    city: DEFAULT_CITY,
   },
 
   onLoad: function() {
@@ -155,6 +159,8 @@ Page({
             periodText: formatPeriod(startDate, endDate),
             derivedStatus: derived,
             location: c.location,
+            // 兼容历史数据：没有 city 字段时按地点文本推断，兜底厦门
+            city: inferCity(c.city, c.location),
             description: c.description,
             status: c.status,
             entries: c.entries,
@@ -171,24 +177,8 @@ Page({
           return String(b.startDate).localeCompare(String(a.startDate));
         });
 
-        // 顶部摘要 + 各状态数量（筛选标签直接显示，避免用户点进空列表）
-        var counts = { all: competitions.length, ongoing: 0, upcoming: 0, finished: 0 };
-        competitions.forEach(function(c) {
-          counts[c.derivedStatus] = (counts[c.derivedStatus] || 0) + 1;
-        });
-        var filters = that.data.filters.map(function(f) {
-          return { label: f.label, value: f.value, count: counts[f.value] || 0 };
-        });
-        var heroSub = competitions.length
-          ? '共 ' + competitions.length + ' 个榜单 · ' + (counts.ongoing || 0) + ' 个进行中'
-          : '钓友记录与荣誉榜';
-
-        that.setData({
-          competitions: competitions,
-          counts: counts,
-          filters: filters,
-          heroSub: heroSub,
-        });
+        // 状态数量与摘要统一在 _applyFilter 里按「当前城市」计算
+        that.setData({ competitions: competitions });
         that._applyFilter();
         that.setData({ loading: false });
       })
@@ -205,17 +195,39 @@ Page({
 
   _applyFilter: function() {
     var competitions = this.data.competitions;
+    var city = this.data.city;
     var filterStatus = this.data.filterStatus;
-    var filtered;
-    
-    if (filterStatus === 'all') {
-      filtered = competitions;
-    } else {
-      filtered = competitions.filter(function(c) {
-        return c.derivedStatus === filterStatus;
-      });
-    }
-    this.setData({ filtered: filtered });
+
+    // 先按城市过滤，再叠加状态筛选
+    var inCity = city === ALL_CITY ? competitions : competitions.filter(function(c) {
+      return cityKey(c.city) === cityKey(city);
+    });
+    var filtered = filterStatus === 'all' ? inCity : inCity.filter(function(c) {
+      return c.derivedStatus === filterStatus;
+    });
+
+    // 状态数量随城市联动，避免点进空列表
+    var counts = { all: inCity.length, ongoing: 0, upcoming: 0, finished: 0 };
+    inCity.forEach(function(c) {
+      counts[c.derivedStatus] = (counts[c.derivedStatus] || 0) + 1;
+    });
+    var filters = this.data.filters.map(function(f) {
+      return { label: f.label, value: f.value, count: counts[f.value] || 0 };
+    });
+    var cityText = city === ALL_CITY ? '全部城市' : city;
+    var heroSub = inCity.length
+      ? cityText + ' · 共 ' + inCity.length + ' 个榜单 · ' + (counts.ongoing || 0) + ' 个进行中'
+      : cityText + ' · 暂无榜单';
+
+    this.setData({ filtered: filtered, counts: counts, filters: filters, heroSub: heroSub });
+  },
+
+  // 切换城市
+  onCityTap: function(e) {
+    var city = e.currentTarget.dataset.city;
+    if (city === this.data.city) return;
+    this.setData({ city: city });
+    this._applyFilter();
   },
 
   onFilterTap: function(e) {

@@ -38,6 +38,15 @@ App({
 
     this.globalData.db = wx.cloud.database();
 
+    // 小程序 AI 页面接力：原子接口返回的 handoff 数据先按 pageId 缓存，
+    // 由目标页面在 onLoad 时取用（官方示例的标准做法）
+    if (typeof wx.onAgentHandoff === 'function') {
+      wx.onAgentHandoff(({ pageId, path, query, payload }) => {
+        this.globalData.agentHandoffs = this.globalData.agentHandoffs || {};
+        this.globalData.agentHandoffs[pageId] = { path, query, payload };
+      });
+    }
+
     // 统一为所有云函数调用注入客户端版本标识 _cv，便于在云函数日志中定位是哪个客户端版本出的问题
     this._injectClientVersion();
 

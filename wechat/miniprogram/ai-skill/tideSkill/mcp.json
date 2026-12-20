@@ -1,0 +1,82 @@
+{
+  "apis": [
+    {
+      "name": "getTide",
+      "description": "查询指定地点的潮汐：返回未来若干天的高低潮时间、潮高、当日潮差，以及浪高、浪向、海温等海况摘要。用户询问涨潮退潮时间、潮水高低、赶海或下海条件时调用。",
+      "_meta": {
+        "ui": {
+          "pagePath": "/pages/weather/weather"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "description": "要查询潮汐的地点名称，如“厦门”“曾厝垵”。用户未提供地点时留空。"
+          },
+          "lat": {
+            "type": "number",
+            "description": "纬度，已知经纬度时优先使用，范围 -90~90"
+          },
+          "lon": {
+            "type": "number",
+            "description": "经度，已知经纬度时优先使用，范围 -180~180"
+          },
+          "days": {
+            "type": "number",
+            "description": "查询天数，范围 1-10，默认 7（与小程序潮汐页保持一致）"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "place": { "type": "string", "description": "实际查询的地点名称" },
+          "lat": { "type": ["number", "null"], "description": "查询地点的纬度" },
+          "lon": { "type": ["number", "null"], "description": "查询地点的经度" },
+          "tideSource": { "type": "string", "description": "潮汐数据来源，如“和风天气·验潮站”“模型推算”" },
+          "note": { "type": "string", "description": "需要提示用户的补充说明，如使用了兜底地点、地点匹配存在偏差" },
+          "today": {
+            "type": "object",
+            "description": "今天（北京时间）的实时海况与今日潮差，仅代表今天，不要套用到其它日期",
+            "properties": {
+              "level": { "type": ["number", "null"], "description": "当前潮位，单位米（相对平均海平面）；无数据时为 null" },
+              "waveHeight": { "type": ["number", "null"], "description": "当前浪高，单位米；无数据时为 null" },
+              "tideRange": { "type": ["number", "null"], "description": "今天的潮差（当日最高潮位减最低潮位），单位米；其它日期的潮差请用 days[] 中各天的 tideLevelMax 减 tideLevelMin" }
+            }
+          },
+          "days": {
+            "type": "array",
+            "description": "按天排列的潮汐数据；没有验潮站数据时 extremes 为空数组、数值字段为 null",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": { "type": "string", "description": "日期 YYYY-MM-DD" },
+                "dateLabel": { "type": "string", "description": "今天/明天/M月D日" },
+                "weekLabel": { "type": "string", "description": "星期几，如“周六”" },
+                "extremes": {
+                  "type": "array",
+                  "description": "当天的高低潮极值；没有验潮站数据时为空数组",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": { "type": "string", "description": "high 高潮 / low 低潮" },
+                      "timeStr": { "type": "string", "description": "北京时间 HH:mm" },
+                      "level": { "type": ["number", "null"], "description": "潮高，单位米" }
+                    }
+                  }
+                },
+                "tideLevelMax": { "type": ["number", "null"], "description": "当天最高潮位，单位米；无数据时为 null" },
+                "tideLevelMin": { "type": ["number", "null"], "description": "当天最低潮位，单位米；无数据时为 null" },
+                "waveHeightMax": { "type": ["number", "null"], "description": "当天最大浪高，单位米；无数据时为 null" },
+                "waveDesc": { "type": "string", "description": "浪况描述，如“小浪”" },
+                "waveDirStr": { "type": "string", "description": "浪向描述，如“东北东”" }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

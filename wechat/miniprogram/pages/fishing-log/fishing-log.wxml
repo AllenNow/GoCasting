@@ -15,6 +15,18 @@
     <text class="hero-sub">{{ heroSub }}</text>
   </view>
 
+  <!-- 城市切换：默认厦门 -->
+  <scroll-view scroll-x class="city-scroll" enable-flex>
+    <view
+      wx:for="{{ cities }}"
+      wx:key="*this"
+      class="city-chip {{ city === item ? 'city-chip--active' : '' }}"
+      hover-class="press-dim"
+      bindtap="onCityTap"
+      data-city="{{ item }}"
+    >{{ item }}</view>
+  </scroll-view>
+
   <view class="source-note">
     <text class="source-note-text">钓友供稿 · 管理员整理，含当日潮汐、海况与打法，可作出钓参照，仅供参考</text>
   </view>

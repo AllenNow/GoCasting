@@ -18,9 +18,11 @@ Page({
     scoreSub: '点击查看详情',
     hasProfile: false, // 头像与昵称是否都已设置
     showProfileGuide: false, // 资料完善引导（一次性）
+    versionText: '', // 底部版本号（三层兜底，见 _resolveVersionText）
   },
 
   onLoad: function() {
+    this.setData({ versionText: this._resolveVersionText() });
     var info = app.globalData.userInfo || wx.getStorageSync('userInfo');
     if (info) {
       // 旧版本可能把本地临时路径存进缓存，重启后已失效，先清掉等云端资料补回
@@ -33,6 +35,21 @@ Page({
     // 若本地无资料，先等云端资料回来再决定是否展示引导，避免已有云端资料的用户闪现提示
     this._guideReady = false;
     this._updateProfileState();
+  },
+
+  // 版本号三层兜底：线上包真实版本 → 环境标识 → 硬编码兜底
+  // 说明：wx.getAccountInfoSync().miniProgram.version 仅在正式版有值，
+  // 开发版/体验版返回空串，因此需要按 envVersion 给出可读文案。
+  _resolveVersionText: function() {
+    var cv = (app.globalData && app.globalData.clientVersion) || null;
+    if (!cv && typeof app._getClientVersion === 'function') {
+      try { cv = app._getClientVersion(); } catch (e) {}
+    }
+    cv = cv || {};
+    if (cv.ver) return '版本 ' + cv.ver;
+    if (cv.env === 'trial') return '体验版';
+    if (cv.env === 'develop') return '开发版';
+    return '版本 2.1.0';
   },
 
   // 资料完整度判断 + 引导展示逻辑
@@ -294,7 +311,7 @@ Page({
   // 分享小程序
   onShareAppMessage: function() {
     return {
-      title: 'GoCasting - 潮汐天气与钓鱼榜单',
+      title: '沙滩远投助手 - 潮汐天气与钓鱼榜单',
       path: '/pages/competition/competition',
     };
   },

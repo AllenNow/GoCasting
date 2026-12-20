@@ -2,7 +2,7 @@
 const app = getApp();
 const LINE_GUIDE = require('../../utils/lineGuide');
 const { fetchGuideOverrides, mergeGuide } = require('../../utils/guideImages');
-const { BRAND_OPTIONS, brandBadgeChar, brandBadgeClass } = require('../../utils/gearBrands');
+const { BRAND_OPTIONS } = require('../../utils/gearBrands');
 const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 const ROD_TYPE_OPTIONS = [
   { label: '全部', value: '' },
@@ -14,7 +14,7 @@ ROD_TYPE_OPTIONS.forEach(o => { if (o.value) ROD_TYPE_LABELS[o.value] = o.label;
 const MARKET_OPTIONS = [
   { label: '全部', value: '' },
   { label: '中国行货', value: 'CN' },
-  { label: 'JDM', value: 'JDM' },
+  { label: '日版', value: 'JDM' },
 ];
 // 定位级别（依据官方产品线排序，仅作品级参考，不展示价格）
 const TIER_LABELS = {
@@ -24,6 +24,13 @@ const TIER_LABELS = {
   4: '高阶',
   5: '旗舰',
 };
+// 定位级别筛选（price_tier 1-5 归并为三档，避免选项过多换行留白）
+const LEVEL_OPTIONS = [
+  { label: '全部', values: [] },
+  { label: '入门', values: [1] },
+  { label: '进阶', values: [2, 3] },
+  { label: '高端', values: [4, 5] },
+];
 
 Page({
   data: {
@@ -39,12 +46,14 @@ Page({
     brandIdx: 0,
     typeIdx: 0,
     marketIdx: 0,
+    levelIdx: 0,
     keyword: '',
 
     // 筛选选项
     brands: BRAND_OPTIONS,
     types: ROD_TYPE_OPTIONS,
     markets: MARKET_OPTIONS,
+    levels: LEVEL_OPTIONS,
 
     // UI 状态
     loading: true,
@@ -58,6 +67,17 @@ Page({
   // 搜索防抖计时器
   _searchTimer: null,
 
+  // 角色由 app.onLaunch 的 checkPermission 异步返回，未就绪时短暂轮询，
+  // 避免「装备」作为启动页时超管入口（同步装备数据）一直不出现
+  _syncRole(tries) {
+    const n = tries || 0;
+    if (app.globalData.permissionLoaded || n >= 20) {
+      this.setData({ isSuperAdmin: app.globalData.role === 'super_admin' });
+      return;
+    }
+    setTimeout(() => this._syncRole(n + 1), 250);
+  },
+
   onLoad() {
     // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
     if (isSinglePageMode()) {
@@ -65,14 +85,14 @@ Page({
       return;
     }
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-    this.setData({ isSuperAdmin: app.globalData.role === 'super_admin' });
+    this._syncRole();
     this.loadData();
   },
 
   onShow() {
     if (this.data.singlePage) return;
-    // 数据初始化按钮仅超级管理员可见
-    this.setData({ isSuperAdmin: app.globalData.role === 'super_admin' });
+    // 同步装备数据入口仅超级管理员可见
+    this._syncRole();
     // 自定义 tabBar 高亮
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().init();
@@ -107,6 +127,7 @@ Page({
       brandIdx: 0,
       typeIdx: 0,
       marketIdx: 0,
+      levelIdx: 0,
       keyword: '',
       showTypePill: !isReel && !isLine, // 渔轮/线组隐藏竿型筛选
       showFilterSheet: false,
@@ -123,7 +144,17 @@ Page({
     // 配件（线组、竿架、钓箱等）：本地介绍内容 + 云端配图/文案覆盖
     if (this.data.activeTab === 'line') {
       const overrides = await fetchGuideOverrides();
-      const list = LINE_GUIDE.map(item => mergeGuide(item, overrides[item.id]));
+      // 子类型（带 parent）只在所属类型页内展示，不进列表
+      const list = LINE_GUIDE
+        .filter(item => !item.parent)
+        .map(item => {
+          const merged = mergeGuide(item, overrides[item.id]);
+          // 子类型名参与搜索，搜「丸世」也能找到鱼钩类型
+          merged.childNames = LINE_GUIDE
+            .filter(g => g.parent === item.id)
+            .map(g => g.name);
+          return merged;
+        });
       this.setData({ seriesList: list, recentList: [], seeded: true, loading: false });
       this.applyFilters();
       return;
@@ -156,10 +187,14 @@ Page({
       // 附加定位级别文案、竿型标签、场景标签与品牌徽标（仅作品级参考，不展示价格）
       res.data.forEach(item => {
         item.tier_label = TIER_LABELS[item.price_tier] || '';
-        item.type_label = ROD_TYPE_LABELS[item.type] || '';
+        // 优先使用后台维护的类型标签，缺省时按 type 映射兜底
+        item.type_label = item.type_label || ROD_TYPE_LABELS[item.type] || '';
         item.scenario = item.scenario || [];
-        item.badge_char = brandBadgeChar(item.brand);
-        item.brand_class = brandBadgeClass(item.brand);
+        // 型号数按实际 gear_models 实时统计，避免增删型号后列表数量停在旧值
+        const counted = (modelsBySeries[item.series_id] || []).length;
+        if (counted > 0) item.model_count = counted;
+        // 列表优先用缩略图（体积约为原图的 1/20），没有缩略图时回退原图
+        item.image_show = item.image_thumb_fileid || item.image_fileid || '';
       });
 
       // 排序规则：
@@ -215,8 +250,13 @@ Page({
     this.applyFilters();
   },
 
+  onLevelChange(e) {
+    this.setData({ levelIdx: Number(e.currentTarget.dataset.idx) });
+    this.applyFilters();
+  },
+
   resetFilters() {
-    this.setData({ brandIdx: 0, typeIdx: 0, marketIdx: 0, keyword: '' });
+    this.setData({ brandIdx: 0, typeIdx: 0, marketIdx: 0, levelIdx: 0, keyword: '' });
     this.applyFilters();
   },
 
@@ -231,10 +271,11 @@ Page({
   },
 
   applyFilters() {
-    const { seriesList, brandIdx, typeIdx, marketIdx, keyword } = this.data;
+    const { seriesList, brandIdx, typeIdx, marketIdx, levelIdx, keyword } = this.data;
     const brand = BRAND_OPTIONS[brandIdx];
     const type = ROD_TYPE_OPTIONS[typeIdx].value;
     const market = MARKET_OPTIONS[marketIdx].value;
+    const levelValues = LEVEL_OPTIONS[levelIdx].values;
     const kw = keyword.trim().toLowerCase();
 
     // 配件：只按名称/英文/标签/简介搜索
@@ -244,6 +285,7 @@ Page({
         return item.name.toLowerCase().includes(kw)
           || item.en.toLowerCase().includes(kw)
           || item.tagline.toLowerCase().includes(kw)
+          || (item.childNames || []).some(n => n.toLowerCase().includes(kw))
           || item.tags.some(t => t.toLowerCase().includes(kw));
       });
       this.setData({ filteredList: filtered, activeFilterCount: 0 });
@@ -257,6 +299,8 @@ Page({
       if (type && item.type !== type) return false;
       // 市场筛选
       if (market && item.market !== market) return false;
+      // 定位级别筛选
+      if (levelValues.length && levelValues.indexOf(item.price_tier) < 0) return false;
       // 关键词搜索 — 匹配系列名或该系列下的型号名
       if (kw) {
         const nameHit = (item.series_name || '').toLowerCase().includes(kw);
@@ -273,7 +317,8 @@ Page({
     const activeFilterCount =
       (brandIdx > 0 ? 1 : 0) +
       (typeIdx > 0 ? 1 : 0) +
-      (marketIdx > 0 ? 1 : 0);
+      (marketIdx > 0 ? 1 : 0) +
+      (levelIdx > 0 ? 1 : 0);
     this.setData({ activeFilterCount });
   },
 
@@ -290,6 +335,24 @@ Page({
 
   noop() {},
 
+  // 缩略图加载失败（被清理/权限异常）时回退到原图，避免出现破图
+  onThumbError(e) {
+    const sid = e.currentTarget && e.currentTarget.dataset
+      ? e.currentTarget.dataset.sid : '';
+    if (!sid) return;
+    const patch = {};
+    const fix = (list, name) => {
+      (list || []).forEach((it, i) => {
+        if (it.series_id === sid && it.image_show !== it.image_fileid) {
+          patch[`${name}[${i}].image_show`] = it.image_fileid || '';
+        }
+      });
+    };
+    fix(this.data.seriesList, 'seriesList');
+    fix(this.data.recentList, 'recentList');
+    if (Object.keys(patch).length) this.setData(patch);
+  },
+
   // ──────────────────────────────────────────
   // 卡片点击 → 跳转详情
   // ──────────────────────────────────────────
@@ -305,27 +368,43 @@ Page({
   },
 
   // ──────────────────────────────────────────
-  // 初始化数据（数据库为空时）
+  // 同步装备数据（超管）：不存在则新增，已存在则按内置数据更新
   // ──────────────────────────────────────────
   async seedData() {
-    wx.showLoading({ title: '初始化数据…', mask: true });
+    if (this._seeding) return;
+    const confirm = await new Promise(resolve => {
+      wx.showModal({
+        title: '同步装备数据',
+        content: '将按内置数据同步：缺失的系列/型号新增，已存在的会更新为内置规格（后台手工改过的规格会被覆盖）。',
+        confirmText: '开始同步',
+        success: r => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirm) return;
+
+    this._seeding = true;
+    wx.showLoading({ title: '同步中…', mask: true });
     try {
       const res = await wx.cloud.callFunction({ name: 'seedGearData' });
-      if (res.result && res.result.success) {
-        wx.showToast({
-          title: `✅ 数据初始化成功`,
-          icon: 'none',
-          duration: 2000,
+      const r = (res && res.result) || {};
+      if (r.success) {
+        wx.hideLoading();
+        wx.showModal({
+          title: '同步完成',
+          content: r.message || '内置数据已同步',
+          showCancel: false,
         });
         this.loadData();
       } else {
-        throw new Error(res.result?.error || '未知错误');
+        throw new Error(r.error || '未知错误');
       }
     } catch (err) {
       console.error('seedData 失败', err);
-      wx.showToast({ title: '初始化失败', icon: 'error' });
-    } finally {
       wx.hideLoading();
+      wx.showToast({ title: (err && err.message) || '同步失败', icon: 'none', duration: 2500 });
+    } finally {
+      this._seeding = false;
     }
   },
 

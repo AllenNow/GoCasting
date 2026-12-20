@@ -28,6 +28,31 @@
 }
 
 /* ===== 筛选 Tab ===== */
+/* ===== 城市切换 ===== */
+.city-scroll {
+  white-space: nowrap;
+  padding: 20rpx 24rpx 0;
+}
+
+.city-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 10rpx 28rpx;
+  margin-right: 14rpx;
+  border-radius: 32rpx;
+  background: #fff;
+  color: #666;
+  font-size: 26rpx;
+  border: 2rpx solid #e0e0e0;
+}
+
+.city-chip--active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
 .filter-tabs {
   display: flex;
   gap: 16rpx;

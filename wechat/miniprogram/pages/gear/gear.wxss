@@ -192,6 +192,22 @@
   color: var(--color-text-hint);
 }
 
+/* ===== 超管：装备数据同步入口 ===== */
+.seed-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6rpx;
+  padding: 16rpx 28rpx 0;
+}
+.seed-sync-icon {
+  font-size: 22rpx;
+}
+.seed-sync-text {
+  font-size: 24rpx;
+  color: var(--color-primary, #1a7f5a);
+}
+
 /* ===== 最近浏览横条 ===== */
 .recent-strip-wrap {
   padding: 20rpx 0 0;
@@ -267,7 +283,9 @@
   max-height: 76vh;
   background: var(--color-card);
   border-radius: 28rpx 28rpx 0 0;
-  padding-bottom: env(safe-area-inset-bottom);
+  /* tabBar 为 border-box（app.wxss 全局设置），height:100rpx 已含安全区，
+     弹层贴底 + 让出 100rpx，footer 正好落在 tabBar 顶边，不会露出下层内容 */
+  padding-bottom: 100rpx;
   animation: sheet-up 0.22s ease-out;
 }
 
@@ -387,7 +405,7 @@
   background: var(--color-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  margin-bottom: 24rpx;
+  margin-bottom: 16rpx;
   overflow: hidden;
 }
 
@@ -557,38 +575,15 @@
   display: flex;
   align-items: center;
   gap: 20rpx;
-  padding: 24rpx;
+  padding: 18rpx 24rpx;
 }
-.brand-badge {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 20rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-/* 系列实拍图缩略（有图时替换品牌色块） */
+/* 系列实拍图缩略（仅在有图时展示） */
 .series-thumb {
   width: 96rpx;
   height: 96rpx;
   border-radius: 20rpx;
   flex-shrink: 0;
   background: #f0f4f2;
-}
-.brand-shimano {
-  background: linear-gradient(145deg, #1a7f5a 0%, #0f5f43 100%);
-}
-.brand-daiwa {
-  background: linear-gradient(145deg, #2f6fb5 0%, #1f4f86 100%);
-}
-.brand-other {
-  background: linear-gradient(145deg, #8a94a0 0%, #5f6a76 100%);
-}
-.brand-badge-char {
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #fff;
 }
 .series-card-text .card-info {
   flex: 1;
@@ -608,7 +603,7 @@
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin: 10rpx 0 6rpx;
+  margin: 6rpx 0 2rpx;
 }
 .card-market-sm {
   font-size: 20rpx;
@@ -619,7 +614,24 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8rpx;
-  margin-bottom: 6rpx;
+  margin-bottom: 0;
+}
+/* 场景标签 + 型号数合并一行：标签在左，型号数右对齐，省掉一整行高度 */
+.card-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 6rpx;
+}
+.card-meta-row .card-sub {
+  margin-top: 0;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+/* 无场景标签时不起右对齐，避免型号数孤零零飘到右侧 */
+.card-meta-row-solo .card-sub {
+  margin-left: 0;
 }
 .card-scenario-tag {
   font-size: 20rpx;

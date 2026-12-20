@@ -753,7 +753,7 @@
   <!-- ═══════════════════════════════════════════════════════════
        地点选择面板（底部弹出）
   ════════════════════════════════════════════════════════════ -->
-  <view wx:if="{{ placePanel }}" class="place-mask" bindtap="onMaskTap"></view>
+  <view wx:if="{{ placePanel }}" class="place-mask" bindtap="onMaskTap" catchtouchmove="noop"></view>
   <view class="place-panel {{ placePanel ? 'place-panel-open' : '' }}" style="{{ panelKeyboardStyle }}" catchtap="onPanelTap">
 
     <!-- 面板顶部把手 + 标题 -->

@@ -8,7 +8,8 @@ const fetch  = require('node-fetch');
 const { logApiUsage } = require('./logApiUsage');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
-const AMAP_KEY   = process.env.AMAP_KEY || 'b5fddea474402d2c2e263595eee40006';
+// 不提供硬编码兜底 key：缺失时直接报错降级，避免密钥进入仓库
+const AMAP_KEY   = (process.env.AMAP_KEY || '').trim();
 const CACHE_TTL  = 24 * 60 * 60 * 1000;  // 24 小时
 const SOFT_TTL   = 12 * 60 * 60 * 1000;  // 12 小时后允许后台刷新
 
@@ -186,6 +187,9 @@ exports.main = async (event, context) => {
   const cacheKey  = `place_${kw}_${city || 'all'}`;
   const db        = cloud.database();
   const ctx       = { db, openid: OPENID || 'anonymous' };
+
+  // 未配置高德 Key：直接返回失败，避免用空 key 发起请求
+  if (!AMAP_KEY) return { success: false, error: 'AMAP_KEY 未配置' };
 
   try {
     const out = await withCache(db, cacheKey, CACHE_TTL, SOFT_TTL, async () => {

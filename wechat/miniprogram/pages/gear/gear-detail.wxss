@@ -444,11 +444,12 @@
 
 .lineup-btn {
   margin-top: 16rpx;
-  background: #1a1a1a;
-  color: #ffffff;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   font-size: 24rpx;
+  font-weight: 600;
   padding: 12rpx 32rpx;
-  border-radius: var(--radius-sm);
+  border-radius: 100rpx;
   text-align: center;
 }
 
@@ -502,9 +503,14 @@
   padding-left: 32rpx;
 }
 
+/* 卡片化：与页面其他卡片一致的左右边距、圆角与细边框 */
 .spec-table-wrap {
   position: relative;
+  margin: 8rpx 32rpx 0;
+  border: 1rpx solid var(--color-border);
+  border-radius: 20rpx;
   overflow: hidden;
+  background: var(--color-card);
 }
 
 .spec-price-note {
@@ -542,29 +548,38 @@
   display: table-row;
 }
 
+/* 表头：由纯黑改为品牌浅绿底 + 深绿字，与页面主色统一 */
 .spec-header {
-  background: #1a1a1a;
+  background: var(--color-primary-light);
 }
 
 .spec-row-alt {
-  background: #f8faf8;
+  background: #f7faf8;
 }
 
 .spec-cell {
   display: table-cell;
-  padding: 20rpx 16rpx;
+  padding: 22rpx 16rpx;
   font-size: 24rpx;
   color: var(--color-text-primary);
   white-space: nowrap;
   vertical-align: middle;
   min-width: 140rpx;
+  border-bottom: 1rpx solid var(--color-border);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 末行不再画分隔线，避免与卡片下边框重线 */
+.spec-row:last-child .spec-cell {
+  border-bottom: none;
 }
 
 .spec-header .spec-cell {
   font-size: 22rpx;
   font-weight: 600;
-  color: #ffffff;
-  background: #1a1a1a;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-bottom: 1rpx solid #d5eae1;
 }
 
 /* 首列固定 */
@@ -572,19 +587,20 @@
   position: sticky;
   left: 0;
   z-index: 5;
-  background: #ffffff;
+  background: var(--color-card);
   font-weight: 600;
   min-width: 180rpx;
-  border-right: 2rpx solid var(--color-border);
+  padding-left: 24rpx;
+  border-right: 1rpx solid var(--color-border);
 }
 
 .spec-header-sticky {
-  background: #1a1a1a !important;
+  background: var(--color-primary-light) !important;
   z-index: 6;
 }
 
 .spec-row-alt .spec-cell-sticky {
-  background: #f8faf8;
+  background: #f7faf8;
 }
 
 /* 价格列右对齐 */
@@ -664,14 +680,35 @@
 .hero-section-image {
   position: relative;
   width: 100%;
-  height: 420rpx;
+  /* 3:2 构图，贴合远投竿等横向产品图，减少两端裁切 */
+  height: 480rpx;
   overflow: hidden;
-  background: #0d3a2c;
+  background: #ffffff;
+  border-radius: 0 0 24rpx 24rpx;
 }
 .hero-image {
   width: 100%;
   height: 100%;
   display: block;
+  /* 纯 CSS 入场动画：不依赖 bindload，避免 cloud:// 图片未触发 load 时永久透明 */
+  animation: hero-fade-in 0.25s ease-out;
+}
+@keyframes hero-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* 右下角市场角标：替代原先压在图上大标题 */
+.hero-market-badge {
+  position: absolute;
+  right: 24rpx;
+  bottom: 24rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 100rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1a7f5a;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.12);
 }
 .hero-image-mask {
   position: absolute;
@@ -685,15 +722,6 @@
   background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.05) 72%, transparent 100%);
 }
 
-.hero-section-text {
-  padding: 48rpx 36rpx 44rpx;
-  background: linear-gradient(135deg, #1a7f5a 0%, #0d5c42 100%);
-}
-.hero-text-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 10rpx;
-}
 .hero-series-name {
   font-size: 44rpx;
   font-weight: 700;
@@ -958,10 +986,10 @@
   display: table-row;
 }
 .compare-header {
-  background: #1a1a1a;
+  background: var(--color-primary-light);
 }
 .compare-row-alt {
-  background: #f8faf8;
+  background: #f7faf8;
 }
 .compare-cell {
   display: table-cell;
@@ -971,27 +999,31 @@
   white-space: nowrap;
   vertical-align: middle;
   min-width: 160rpx;
+  border-bottom: 1rpx solid var(--color-border);
+  font-variant-numeric: tabular-nums;
 }
 .compare-header .compare-cell {
-  color: #ffffff;
+  color: var(--color-primary);
   font-weight: 600;
-  background: #1a1a1a;
+  background: var(--color-primary-light);
+  border-bottom: 1rpx solid #d5eae1;
 }
 .compare-label {
   position: sticky;
   left: 0;
   z-index: 5;
-  background: #ffffff;
+  background: var(--color-card);
   font-weight: 600;
   min-width: 200rpx;
-  border-right: 2rpx solid var(--color-border);
+  border-right: 1rpx solid var(--color-border);
 }
 .compare-header .compare-label {
-  background: #1a1a1a;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   z-index: 6;
 }
 .compare-row-alt .compare-label {
-  background: #f8faf8;
+  background: #f7faf8;
 }
 .compare-col {
   font-weight: 600;
@@ -1027,4 +1059,87 @@
   margin-top: 12rpx;
   font-size: 24rpx;
   color: #bbb;
+}
+
+/* ===== 规格编辑：Excel 式网格 ===== */
+.spec-grid-wrap {
+  /* spec-section 左右 padding 为 0，这里自己补 32rpx，与「产品规格」标题左边界对齐 */
+  margin: 16rpx 32rpx 0;
+  border: 1rpx solid #e4ece8;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #ffffff;
+}
+.spec-grid-scroll {
+  width: 100%;
+}
+/* inline-block 让容器宽度跟随内容，从而支持横向滚动 */
+.spec-grid {
+  display: inline-block;
+  min-width: 100%;
+}
+.spec-grid-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1rpx solid #e8efeb;
+}
+.spec-grid-row:last-child {
+  border-bottom: none;
+}
+.spec-grid-row-alt {
+  background: #fafcfb;
+}
+.spec-grid-head {
+  background: #e6f4ef;
+}
+.spec-grid-cell {
+  flex-shrink: 0;
+  min-width: 190rpx;
+  padding: 8rpx 10rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spec-grid-th {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1a7f5a;
+  line-height: 1.4;
+  padding: 16rpx 10rpx;
+}
+.spec-grid-cell-op {
+  min-width: 110rpx;
+}
+.spec-grid-input {
+  width: 100%;
+  height: 64rpx;
+  box-sizing: border-box;
+  font-size: 24rpx;
+  text-align: center;
+  color: var(--color-text-primary);
+  background: #ffffff;
+  border: 1rpx solid #e0eae5;
+  border-radius: 8rpx;
+  padding: 0 8rpx;
+}
+.spec-grid-del {
+  font-size: 22rpx;
+  color: #c0392b;
+  padding: 8rpx 12rpx;
+}
+
+/* 规格编辑：拖拽手柄与拖动中的行高亮 */
+.spec-grid-cell-drag {
+  min-width: 64rpx;
+  color: #9bb0a6;
+  cursor: grab;
+}
+.spec-drag-icon {
+  font-size: 26rpx;
+  letter-spacing: -3rpx;
+  line-height: 1;
+}
+.spec-grid-row-drag {
+  background: #eef7f2;
+  box-shadow: inset 0 0 0 1rpx #1a7f5a;
 }

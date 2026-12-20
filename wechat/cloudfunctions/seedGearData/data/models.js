@@ -576,3 +576,52 @@ const MODELS_DATA_ACTIVECAST_CN = [
 ];
 
 module.exports.MODELS_DATA_ACTIVECAST_CN = MODELS_DATA_ACTIVECAST_CN;
+
+
+// ============================================================
+// 渔竿型号 — PRIME SURF T (振出) CN — 9 个型号
+// 数据来源：达亿瓦国行规格表（PRIME SURF T・CS）
+// 注：butt_diameter_mm 为元径（竿尾直径），同号数下 4.55m 为 5 节、其余 4 节
+// ============================================================
+
+const MODELS_DATA_PRIME_SURF_CN = [
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '25号-395', model_image: null, category: 'rod', length_m: 3.95, pieces: 4, closed_length_cm: 110, weight_g: 420, tip_diameter_mm: 2.0, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: 25, reel_seat_mm: null, carbon_percent: 88, price_cn: null, product_code: '06953251' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '25号-425', model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 117, weight_g: 440, tip_diameter_mm: 2.0, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: 25, reel_seat_mm: null, carbon_percent: 88, price_cn: null, product_code: '06953252' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '25号-455', model_image: null, category: 'rod', length_m: 4.55, pieces: 5, closed_length_cm: 105, weight_g: 450, tip_diameter_mm: 2.0, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: 25, reel_seat_mm: null, carbon_percent: 88, price_cn: null, product_code: '06953253' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '33号-395', model_image: null, category: 'rod', length_m: 3.95, pieces: 4, closed_length_cm: 110, weight_g: 490, tip_diameter_mm: 2.6, butt_diameter_mm: 24.7, sinker_load: '27-35', standard_sinker: 33, reel_seat_mm: null, carbon_percent: 89, price_cn: null, product_code: '06953254' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '33号-425', model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 118, weight_g: 515, tip_diameter_mm: 2.6, butt_diameter_mm: 24.7, sinker_load: '27-35', standard_sinker: 33, reel_seat_mm: null, carbon_percent: 90, price_cn: null, product_code: '06953255' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '33号-455', model_image: null, category: 'rod', length_m: 4.55, pieces: 5, closed_length_cm: 105, weight_g: 530, tip_diameter_mm: 2.6, butt_diameter_mm: 25.7, sinker_load: '27-35', standard_sinker: 33, reel_seat_mm: null, carbon_percent: 90, price_cn: null, product_code: '06953256' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '40号-395', model_image: null, category: 'rod', length_m: 3.95, pieces: 4, closed_length_cm: 110, weight_g: 535, tip_diameter_mm: 2.9, butt_diameter_mm: 25.7, sinker_load: '35-45', standard_sinker: 40, reel_seat_mm: null, carbon_percent: 89, price_cn: null, product_code: '06953257' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '40号-425', model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 118, weight_g: 565, tip_diameter_mm: 2.9, butt_diameter_mm: 26.7, sinker_load: '35-45', standard_sinker: 40, reel_seat_mm: null, carbon_percent: 90, price_cn: null, product_code: '06953258' },
+  { series_id: 'daiwa_prime_surf_t_rod_cn', model: '40号-455', model_image: null, category: 'rod', length_m: 4.55, pieces: 5, closed_length_cm: 105, weight_g: 570, tip_diameter_mm: 2.9, butt_diameter_mm: 26.7, sinker_load: '35-45', standard_sinker: 40, reel_seat_mm: null, carbon_percent: 90, price_cn: null, product_code: '06953259' }
+];
+
+module.exports.MODELS_DATA_PRIME_SURF_CN = MODELS_DATA_PRIME_SURF_CN;
+
+
+// ============================================================
+// 渔竿型号 — PRIME SURF T (振出) 日行/国际版 — 14 个型号
+// 数据来源：达亿瓦日本官方规格表（プラムサーフT）
+// 注：W 为标准握把（轮座 78~86cm），L・W 为短握把版本（轮座 59cm）——
+//     渔轮座位置是竿尾到轮座的距离，数值越小握把越短
+//     リールシート位置已换算为 mm；product_code 为 JAN 码
+// ============================================================
+
+const MODELS_DATA_PRIME_SURF_JDM = [
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '25号-405・W',  model_image: null, category: 'rod', length_m: 4.05, pieces: 4, closed_length_cm: 112, weight_g: 370, tip_diameter_mm: 2.1, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: null, reel_seat_mm: 780, carbon_percent: 92, price_cn: null, product_code: '938136' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '25号-425・W',  model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 117, weight_g: 395, tip_diameter_mm: 2.1, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: null, reel_seat_mm: 800, carbon_percent: 92, price_cn: null, product_code: '938143' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '25号-450・W',  model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 405, tip_diameter_mm: 2.0, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: null, reel_seat_mm: 800, carbon_percent: 92, price_cn: null, product_code: '938150' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '27号-405・W',  model_image: null, category: 'rod', length_m: 4.05, pieces: 4, closed_length_cm: 112, weight_g: 380, tip_diameter_mm: 2.3, butt_diameter_mm: 23.7, sinker_load: '23-30', standard_sinker: null, reel_seat_mm: 800, carbon_percent: 92, price_cn: null, product_code: '938167' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '27号-425・W',  model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 117, weight_g: 410, tip_diameter_mm: 2.3, butt_diameter_mm: 23.7, sinker_load: '23-30', standard_sinker: null, reel_seat_mm: 820, carbon_percent: 92, price_cn: null, product_code: '938174' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '27号-450・W',  model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 445, tip_diameter_mm: 2.1, butt_diameter_mm: 24.7, sinker_load: '23-30', standard_sinker: null, reel_seat_mm: 820, carbon_percent: 92, price_cn: null, product_code: '938181' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '30号-405・W',  model_image: null, category: 'rod', length_m: 4.05, pieces: 4, closed_length_cm: 112, weight_g: 420, tip_diameter_mm: 2.5, butt_diameter_mm: 23.7, sinker_load: '25-35', standard_sinker: null, reel_seat_mm: 820, carbon_percent: 92, price_cn: null, product_code: '938198' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '30号-425・W',  model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 117, weight_g: 445, tip_diameter_mm: 2.5, butt_diameter_mm: 24.7, sinker_load: '25-35', standard_sinker: null, reel_seat_mm: 840, carbon_percent: 92, price_cn: null, product_code: '938204' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '30号-450・W',  model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 475, tip_diameter_mm: 2.3, butt_diameter_mm: 24.7, sinker_load: '25-35', standard_sinker: null, reel_seat_mm: 840, carbon_percent: 92, price_cn: null, product_code: '938211' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '33号-405・W',  model_image: null, category: 'rod', length_m: 4.05, pieces: 4, closed_length_cm: 112, weight_g: 455, tip_diameter_mm: 2.7, butt_diameter_mm: 24.7, sinker_load: '27-35', standard_sinker: null, reel_seat_mm: 840, carbon_percent: 92, price_cn: null, product_code: '938228' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '33号-425・W',  model_image: null, category: 'rod', length_m: 4.25, pieces: 4, closed_length_cm: 117, weight_g: 485, tip_diameter_mm: 2.7, butt_diameter_mm: 24.7, sinker_load: '27-35', standard_sinker: null, reel_seat_mm: 860, carbon_percent: 92, price_cn: null, product_code: '938235' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '25号-450L・W', model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 405, tip_diameter_mm: 2.0, butt_diameter_mm: 23.7, sinker_load: '20-30', standard_sinker: null, reel_seat_mm: 590, carbon_percent: 92, price_cn: null, product_code: '938242' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '27号-450L・W', model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 445, tip_diameter_mm: 2.1, butt_diameter_mm: 23.7, sinker_load: '23-30', standard_sinker: null, reel_seat_mm: 590, carbon_percent: 92, price_cn: null, product_code: '938259' },
+  { series_id: 'daiwa_prime_surf_t_rod_jdm', model: '30号-450L・W', model_image: null, category: 'rod', length_m: 4.50, pieces: 5, closed_length_cm: 104, weight_g: 475, tip_diameter_mm: 2.3, butt_diameter_mm: 24.7, sinker_load: '25-35', standard_sinker: null, reel_seat_mm: 590, carbon_percent: 92, price_cn: null, product_code: '938266' }
+];
+
+module.exports.MODELS_DATA_PRIME_SURF_JDM = MODELS_DATA_PRIME_SURF_JDM;

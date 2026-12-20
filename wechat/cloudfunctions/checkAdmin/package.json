@@ -1,9 +1,10 @@
 {
   "name": "checkAdmin",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "description": "验证当前用户是否为管理员",
   "main": "index.js",
   "dependencies": {
-    "wx-server-sdk": "~2.6.3"
+    "wx-server-sdk": "~2.6.3",
+    "sax": "1.8.1"
   }
 }

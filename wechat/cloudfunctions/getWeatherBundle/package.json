@@ -1,0 +1,11 @@
+{
+  "name": "getWeatherBundle",
+  "version": "2.2.0",
+  "description": "聚合天气云函数：实况+预报 / 气压逐小时 / 天文指数预警，一次调用返回（旧客户端仍走单函数）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "4.0.3",
+    "node-fetch": "^2.6.7",
+    "sax": "1.8.1"
+  }
+}

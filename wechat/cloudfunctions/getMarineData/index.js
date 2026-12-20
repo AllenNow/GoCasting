@@ -230,6 +230,17 @@ function weekLabel(dateStr) {
   return WEEK_DAYS[d.getDay()];
 }
 
+// 精简返回体：hourlyForecast48h 与 dailyForecast 都可以由 allDays 派生，
+// 新客户端自己还原即可，响应体积可省掉一份重复数据。
+// 只做浅拷贝，不改动缓存里的完整对象，旧客户端（不传 compact）拿到的结构不变。
+function compactMarine(d) {
+  const out = Object.assign({}, d);
+  delete out.hourlyForecast48h;
+  delete out.dailyForecast;
+  out._compact = true;
+  return out;
+}
+
 exports.main = async (event, context) => {
   const { lat, lon } = event;
   // 按需潮汐：默认只增强未来 7 天；客户端滑到日历远端可请求 14 天；
@@ -514,9 +525,12 @@ exports.main = async (event, context) => {
     });
 
     if (!out.data) return { success: false, error: 'API 返回数据为空' };
+    // 新客户端可传 compact:true 省掉重复字段（旧客户端不传，返回结构与原来完全一致）
+    const compact = event.compact === true || event.compact === 'true';
+    const payload = compact ? compactMarine(out.data) : out.data;
     return {
       success: true,
-      data: out.data,
+      data: payload,
       _fromCache: out.fromCache,
       _stale: !!out.stale,
       _cachedAt: out.cachedAt,

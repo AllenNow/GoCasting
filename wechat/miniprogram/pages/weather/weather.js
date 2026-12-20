@@ -12,6 +12,7 @@ const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
 const pullRefresh = require('../../utils/pullRefresh');
 const perf = require('../../utils/perf');
 const hourCurveUtil = require('../../utils/hourCurve');
+const weatherApi = require('../../utils/weatherApi');
 
 // 定位不可用时的兜底地点（不写入收藏，用户可随时切换）
 const DEFAULT_PLACE = {
@@ -743,7 +744,55 @@ Page({
     // 读取收藏列表
     this.setData({ savedList: savedPlaces.getAll() });
     // 隐私授权由 _ensurePrivacyAgreed 预检，定位授权由 wx.getLocation 触发
+    // 从小程序 AI 接力进入时，先用原子接口带来的地点，避免再走一次定位
+    this._applyAgentHandoff();
     this.loadAll();
+  },
+
+  // 小程序 AI 页面接力：读取 app.js 缓存的 handoff 数据。
+  // 只取地点坐标（payload.place），后续数据仍走正常的 loadAll 流程，
+  // 避免把原子接口的精简结构直接塞进页面渲染。
+  _applyAgentHandoff() {
+    try {
+      const gd = (getApp() && getApp().globalData) || {};
+      const store = gd.agentHandoffs || {};
+      let handoff = null;
+
+      // 优先按当前页面实例 ID 精确匹配
+      const pageId = typeof this.getPageId === 'function' ? this.getPageId() : '';
+      if (pageId && store[pageId]) {
+        handoff = store[pageId];
+        delete store[pageId];
+      }
+      // 兜底：按页面路径匹配（部分容器下 pageId 可能不匹配）
+      if (!handoff) {
+        const pages = getCurrentPages();
+        const route = pages.length ? pages[pages.length - 1].route : '';
+        Object.keys(store).forEach(k => {
+          if (!handoff && store[k] && store[k].path === route) {
+            handoff = store[k];
+            delete store[k];
+          }
+        });
+      }
+      if (!handoff) return;
+
+      const place = (handoff.payload && handoff.payload.place) || {};
+      const lat = Number(place.lat);
+      const lon = Number(place.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return;
+
+      this.setData({
+        activePlace: {
+          name: place.name || '潮汐地点',
+          lat,
+          lon,
+          typeIcon: '📍',
+        },
+      });
+    } catch (e) {
+      console.warn('[weather] 处理 AI 接力数据失败:', e && e.message);
+    }
   },
 
   // 自定义导航栏：按状态栏 + 胶囊按钮实际位置计算高度，避免压住系统胶囊
@@ -871,7 +920,25 @@ Page({
   // ══════════════════════════════════════════════════════════
   // 核心加载
   // ══════════════════════════════════════════════════════════
+  // 统一兜底：任何未捕获异常都必须关闭首屏 loading，
+  // 否则页面会停在“一直转圈”的状态，且看不到任何错误提示。
   async loadAll(forceRefresh = false) {
+    try {
+      return await this._loadAll(forceRefresh);
+    } catch (e) {
+      console.error('[weather] loadAll 异常:', e);
+      this.setData({
+        loading: false,
+        errorMsg: '数据加载失败，请下拉刷新重试',
+        errorClosing: false,
+      });
+    }
+  },
+
+  async _loadAll(forceRefresh = false) {
+    // 请求序号：快速切换地点/连续下拉时，旧请求的响应不再回写，避免旧城市数据覆盖新城市
+    const seq = (this._loadSeq = (this._loadSeq || 0) + 1);
+    const isStale = () => this._loadSeq !== seq;
     // 只有首屏才全屏 loading；刷新时保留旧内容，避免白屏和跳回顶部
     const firstLoad = !this.data.marineLoaded && !this.data.weatherLoaded;
     this.setData({
@@ -925,6 +992,9 @@ Page({
       this.setData({ isLocating: false });
     }
 
+    // 定位期间用户已切换地点：本次结果作废
+    if (isStale()) return;
+
     // ── 本地缓存 key ──────────────────────────────────────
     this._coords = { lat, lon };
     const coordKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
@@ -946,9 +1016,19 @@ Page({
     const m10Entry   = apiCache.getEntry(marine10Key);
     const wEntry     = apiCache.getEntry(weatherKey);
     const aEntry     = apiCache.getEntry(atmosKey);
-    const astroEntry = apiCache.getEntry(astroKey);
-    const idxEntry   = apiCache.getEntry(indexKey);
+    let astroEntry   = apiCache.getEntry(astroKey);
+    let idxEntry     = apiCache.getEntry(indexKey);
     const nowEntry   = apiCache.getEntry(nowKey);
+
+    // 日出日落/月相（12h）、钓鱼指数（6h）按天变化，跨天后整体错一天，直接丢弃重取
+    if (astroEntry && !apiCache.isSameDayBJ(astroEntry.cachedAt)) {
+      apiCache.remove(astroKey);
+      astroEntry = null;
+    }
+    if (idxEntry && !apiCache.isSameDayBJ(idxEntry.cachedAt)) {
+      apiCache.remove(indexKey);
+      idxEntry = null;
+    }
 
     // 旧版本缓存可能缺少字段，直接丢弃，避免渲染时崩溃；
     // 跨天的海况缓存整体错一天，同样丢弃并重取
@@ -960,6 +1040,11 @@ Page({
     // 已扩到 10 天的海况缓存优先使用：扩天是计费请求，不应每次滑动都重新拉
     if (m10Entry && this._isValidMarine(m10Entry.data) && apiCache.isMarineToday(m10Entry.data)) {
       mEntry = m10Entry;
+      // 出钓指数（goScoreService）只读 marine key：同步写一份，
+      // 否则会为同一份海况再发起一次 2.5s 级别的计费调用
+      if (!apiCache.getEntry(marineKey)) {
+        apiCache.set(marineKey, m10Entry.data, apiCache.TTL.marine);
+      }
       if (this.data.tideDays < 10) this.setData({ tideDays: 10 });
     } else if (m10Entry) {
       apiCache.remove(marine10Key);
@@ -970,50 +1055,128 @@ Page({
     const cachedWeather = (!forceRefresh && wEntry) ? wEntry.data : null;
     const cachedAtmos   = aEntry ? aEntry.data : null;
 
-    // ── 第一段：海况 / 天气实况 / 气压（并行）──────────────
-    const tasks = [];
-    if (!cachedMarine)   tasks.push({ key: 'marine',  fn: wx.cloud.callFunction({ name: 'getMarineData',       data: { lat, lon, tideDays: this.data.tideDays } }) });
-    if (!cachedWeather)  tasks.push({ key: 'weather', fn: wx.cloud.callFunction({ name: 'getWeather',          data: { lat, lon } }) });
-    if (!cachedAtmos)    tasks.push({ key: 'atmos',   fn: wx.cloud.callFunction({ name: 'getWeatherForecast', data: { lat, lon } }) });
+    // 扩展数据（天文/指数/预警）是否还缺：失败负缓存也算“已有”，避免反复重试
+    const needWeather = !cachedWeather;
+    const needAtmos   = !cachedAtmos;
+    const needExtra   = !astroEntry || !idxEntry || !nowEntry;
+    // 分钟级降水按需请求：用缓存里的气压/预报先判断，够了才多花一次上游调用
+    const needRain = needExtra && needRainSoon(
+      { byDay: (cachedAtmos && cachedAtmos.byDay) || this._atmosByDay || {} },
+      { forecast: (cachedWeather && cachedWeather.forecast) || this.data.forecast }
+    );
 
-    let freshMarine = null, freshWeather = null, freshAtmos = null;
-    const fromCloudCache = { marine: false, weather: false, atmos: false };
-    const cloudCachedAt  = { marine: null, weather: null, atmos: null };
+    // ── 第一段：海况 / 实况+气压+扩展（并行）────────────────
+    // 实况、气压、扩展合并成一次 getWeatherBundle 调用（旧版为 3 次独立调用）；
+    // 聚合函数不可用时回退到旧的三个云函数，保证灰度/未部署期间功能不变。
+    const tasks = [];
+    if (!cachedMarine) {
+      tasks.push({
+        key: 'marine',
+        fn: wx.cloud.callFunction({
+          name: 'getMarineData',
+          data: { lat, lon, tideDays: this.data.tideDays, compact: true },
+        }),
+      });
+    }
+    const needBundle = needWeather || needAtmos || needExtra;
+    if (needBundle) {
+      tasks.push({
+        key: 'bundle',
+        fn: weatherApi.fetchBundle({ lat, lon, withWeather: needWeather, withAtmos: needAtmos, withExtra: needExtra, needRain }),
+      });
+    }
+
+    let freshMarine = null, freshWeather = null, freshAtmos = null, freshExtra = null;
+    const fromCloudCache = { marine: false, weather: false, atmos: false, extra: false };
+    const cloudCachedAt  = { marine: null, weather: null, atmos: null, extra: null };
 
     if (tasks.length) {
       const results = await Promise.allSettled(tasks.map(t => t.fn));
       results.forEach((r, i) => {
-        if (r.status === 'fulfilled' && r.value?.result?.success) {
-          const key = tasks[i].key;
-          const res = r.value.result;
-          const d   = res.data;
-          if (d == null) return;
-          fromCloudCache[key] = !!res._fromCache;
-          cloudCachedAt[key]  = res._cachedAt || null;
-          if (key === 'marine') {
-            if (this._isValidMarine(d)) {
-              freshMarine = d;
-              // 只缓存“今天”的数据，避免跨天旧快照被复用；
-              // 已扩到 10 天时写入独立 key，下次直接复用、不再重复付费拉取
-              if (apiCache.isMarineToday(d)) {
-                apiCache.set(marineKey, d, apiCache.TTL.marine);
-                if (this.data.tideDays >= 10) apiCache.set(marine10Key, d, apiCache.TTL.marine);
-              }
-            }
-          } else if (key === 'weather') {
-            freshWeather = d;
-            apiCache.set(weatherKey, d, apiCache.TTL.weather_live);
-          } else if (key === 'atmos') {
-            freshAtmos = d;
-            apiCache.set(atmosKey, d, apiCache.TTL.atmos);
+        if (r.status !== 'fulfilled') return;
+        const key = tasks[i].key;
+        if (key === 'bundle') {
+          const b = r.value;
+          if (!b || !b.ok || !b.result) return;
+          const br = b.result;
+          const d  = br.data || {};
+          const fc = br._fromCache || {};
+          const ca = br._cachedAt || {};
+          fromCloudCache.weather = !!fc.weather;
+          fromCloudCache.atmos   = !!fc.atmos;
+          fromCloudCache.extra   = !!fc.extra;
+          cloudCachedAt.weather = ca.weather || null;
+          cloudCachedAt.atmos   = ca.atmos || null;
+          cloudCachedAt.extra   = ca.extra || null;
+          if (d.weather) freshWeather = d.weather;
+          if (d.atmos)   freshAtmos = d.atmos;
+          if (d.extra) {
+            // 附上聚合函数带来的分模块缓存标记，后续与旧函数的 _cache 用法保持一致
+            freshExtra = Object.assign({}, d.extra, { _cache: (br._cache && br._cache.extra) || null });
           }
+          return;
+        }
+        const res = r.value && r.value.result;
+        if (!res || !res.success) return;
+        const d = res.data;
+        if (d == null) return;
+        fromCloudCache[key] = !!res._fromCache;
+        cloudCachedAt[key]  = res._cachedAt || null;
+        if (key === 'marine') {
+          if (this._isValidMarine(d)) {
+            freshMarine = d;
+            // 只缓存“今天”的数据，避免跨天旧快照被复用；
+            // 已扩到 10 天时写入独立 key，下次直接复用、不再重复付费拉取
+            if (apiCache.isMarineToday(d)) {
+              apiCache.set(marineKey, d, apiCache.TTL.marine);
+              if (this.data.tideDays >= 10) apiCache.set(marine10Key, d, apiCache.TTL.marine);
+            }
+          }
+        } else if (key === 'weather') {
+          freshWeather = d;
+        } else if (key === 'atmos') {
+          freshAtmos = d;
+        } else if (key === 'extra') {
+          freshExtra = d;
         }
       });
     }
 
+    // 聚合函数没拿到的那部分，回退到旧云函数补齐（函数未部署时也能正常工作）
+    if ((needWeather && !freshWeather) || (needAtmos && !freshAtmos) || (needExtra && !freshExtra)) {
+      const fb = await weatherApi.callSingles({
+        lat, lon,
+        needWeather: needWeather && !freshWeather,
+        needAtmos:   needAtmos && !freshAtmos,
+        needExtra:   needExtra && !freshExtra,
+        needRain,
+      });
+      if (!freshWeather && fb.weather) {
+        freshWeather = fb.weather.data;
+        fromCloudCache.weather = !!fb.weather._fromCache;
+        cloudCachedAt.weather = fb.weather._cachedAt || null;
+      }
+      if (!freshAtmos && fb.atmos) {
+        freshAtmos = fb.atmos.data;
+        fromCloudCache.atmos = !!fb.atmos._fromCache;
+        cloudCachedAt.atmos = fb.atmos._cachedAt || null;
+      }
+      if (!freshExtra && fb.extra) {
+        // 保留旧函数的 _cache 标记，分模块“更新于”时间的展示口径不变
+        freshExtra = Object.assign({}, fb.extra.data, { _cache: fb.extra._cache || null });
+        fromCloudCache.extra = !!fb.extra._fromCache;
+        cloudCachedAt.extra = fb.extra._cachedAt || null;
+      }
+    }
+
+    if (freshWeather) apiCache.set(weatherKey, freshWeather, apiCache.TTL.weather_live);
+    if (freshAtmos)   apiCache.set(atmosKey, freshAtmos, apiCache.TTL.atmos);
+
     const marineData  = freshMarine  || cachedMarine;
     const weatherData = freshWeather || cachedWeather;
     const atmosData   = freshAtmos   || cachedAtmos;
+    // 期间用户又切了地点：丢弃这批响应，交给最新一次 loadAll 渲染
+    if (isStale()) return;
     const marineFromCache  = !freshMarine && !!cachedMarine;
     // 云端也可能返回缓存，这种情况下同样算“缓存数据”
     const weatherFromCache = !freshWeather && (!!cachedWeather || (forceRefresh && fromCloudCache.weather));
@@ -1062,13 +1225,14 @@ Page({
       this.setData({ city: cleanCityName(displayCity) || cleanCityName(this.data.city) || '当前位置' });
     }
 
-    // 出钓指数：页面唯一来源，海况与实况都就绪后按当前坐标重算一次
-    this.loadTodayScore({ force: true });
+    // 出钓指数：页面唯一来源，海况就绪后按本次请求的坐标重算
+    // 传入 lat/lon，防止算分时 this._coords 已被下一次切城覆盖
+    if (marineData) this.loadTodayScore({ force: true, lat, lon });
 
     // 核心数据已就绪：先解除首屏 loading，天光等扩展数据随后补齐
     if (firstLoad) this.setData({ loading: false });
 
-    // ── 第二段：天光/指数/预警（按各自 TTL 决定是否请求）──
+    // ── 第二段：天光/指数/预警（已随第一段聚合请求取回，不再单独调用）──
     let extraData = {
       sun:      astroEntry ? astroEntry.data.sun      : null,
       moon:     astroEntry ? astroEntry.data.moon     : null,
@@ -1078,64 +1242,68 @@ Page({
       minutelyRequested: nowEntry ? !!nowEntry.data.minutelyRequested : false,
       modules:  nowEntry   ? (nowEntry.data.modules || null) : null,
     };
-    if (astroEntry?.cachedAt) this._times.astro = astroEntry.cachedAt;
-    if (idxEntry?.cachedAt)   this._times.indices = idxEntry.cachedAt;
+    // 失败负缓存没有真实数据，不要把它当“更新于”时间展示
+    if (astroEntry?.cachedAt && !apiCache.isFailed(astroEntry)) this._times.astro = astroEntry.cachedAt;
+    if (idxEntry?.cachedAt   && !apiCache.isFailed(idxEntry))   this._times.indices = idxEntry.cachedAt;
     if (nowEntry?.cachedAt)   this._times.now = nowEntry.cachedAt;
 
-    const needExtra = !astroEntry || !idxEntry || !nowEntry;
     let extraFailed = false;
     // 缓存里记录了上次的分模块状态，失败状态要延续展示
     const cachedMods = extraData.modules || {};
     if (['astro', 'indices', 'warning'].some(k => cachedMods[k] === 'fail')) extraFailed = true;
-    if (needExtra) {
-      // 分钟级降水按需请求：未来 6 小时有降水才花这次调用
-      const needRain = needRainSoon(atmosData, weatherData);
-      try {
-        const res = await wx.cloud.callFunction({
-          name: 'getWeatherExtra',
-          data: { lat, lon, needRain },
-        });
-        const r = res.result;
-        if (r?.success && r.data && r.data.source !== 'none') {
-          const d = r.data;
-          extraData = {
-            sun:      d.sun || extraData.sun,
-            moon:     d.moon || extraData.moon,
-            fishing:  d.fishing || extraData.fishing,
-            warnings: Array.isArray(d.warnings) ? d.warnings : extraData.warnings,
-            minutely: d.minutely !== undefined ? d.minutely : extraData.minutely,
-            minutelyRequested: needRain,
-            modules: d.modules || null,
-          };
-          // 分模块失败：只提示，不掩盖其它模块的数据
-          const mods = d.modules || {};
-          extraFailed = ['astro', 'indices', 'warning'].some(k => mods[k] === 'fail') ||
-            (needRain && mods.minutely === 'fail');
-          const at = d.cachedAt || {};
-          const exAt = d.expiresAt || {};
-          const cacheFlag = r._cache || {};
-          if (d.sun || d.moon) {
-            apiCache.set(astroKey, { sun: d.sun, moon: d.moon }, apiCache.ttlUntil(exAt.astro, apiCache.TTL.astro));
-            this._times.astro = cacheFlag.astro === false ? nowMs : tsOf(at.astro);
-          }
-          if (d.fishing) {
-            apiCache.set(indexKey, { fishing: d.fishing }, apiCache.ttlUntil(exAt.indices, apiCache.TTL.indices));
-            this._times.indices = cacheFlag.indices === false ? nowMs : tsOf(at.indices);
-          }
-          apiCache.set(nowKey, {
-            warnings: extraData.warnings,
-            minutely: extraData.minutely,
-            minutelyRequested: needRain,
-            modules: d.modules || null,
-          }, apiCache.ttlUntil(exAt.now, apiCache.TTL.extra_now));
-          this._times.now = cacheFlag.now === false ? nowMs : tsOf(at.now);
-        }
-      } catch (e) {
-        console.warn('[weather] extra 加载失败:', e && (e.errMsg || e.message));
-        extraFailed = true;
+
+    if (freshExtra && freshExtra.source !== 'none') {
+      const d = freshExtra;
+      extraData = {
+        sun:      d.sun || extraData.sun,
+        moon:     d.moon || extraData.moon,
+        fishing:  d.fishing || extraData.fishing,
+        warnings: Array.isArray(d.warnings) ? d.warnings : extraData.warnings,
+        minutely: d.minutely !== undefined ? d.minutely : extraData.minutely,
+        minutelyRequested: needRain,
+        modules: d.modules || null,
+      };
+      // 分模块失败：只提示，不掩盖其它模块的数据
+      const mods = d.modules || {};
+      extraFailed = ['astro', 'indices', 'warning'].some(k => mods[k] === 'fail') ||
+        (needRain && mods.minutely === 'fail');
+      const at = d.cachedAt || {};
+      const exAt = d.expiresAt || {};
+      const cacheFlag = d._cache || {};
+      if (d.sun || d.moon) {
+        apiCache.set(astroKey, { sun: d.sun, moon: d.moon }, apiCache.ttlUntil(exAt.astro, apiCache.TTL.astro));
+        this._times.astro = cacheFlag.astro === false ? nowMs : tsOf(at.astro);
+      } else {
+        // 天文接口失败：写 30 分钟负缓存，避免每次进页重复请求同一批失败接口
+        // （日出日落仍由本地 NOAA 算法兜底，界面不空）
+        apiCache.setFailed(astroKey, 30 * 60 * 1000);
       }
+      if (d.fishing) {
+        apiCache.set(indexKey, { fishing: d.fishing }, apiCache.ttlUntil(exAt.indices, apiCache.TTL.indices));
+        this._times.indices = cacheFlag.indices === false ? nowMs : tsOf(at.indices);
+      } else {
+        apiCache.setFailed(indexKey, 60 * 60 * 1000);
+      }
+      apiCache.set(nowKey, {
+        warnings: extraData.warnings,
+        minutely: extraData.minutely,
+        minutelyRequested: needRain,
+        modules: d.modules || null,
+      }, apiCache.ttlUntil(exAt.now, apiCache.TTL.extra_now));
+      this._times.now = cacheFlag.now === false ? nowMs : tsOf(at.now);
+    } else if (needExtra && !freshExtra) {
+      // 聚合与回退都没拿到扩展数据：不阻塞主流程，标记失败态交给用户手动重试
+      extraFailed = true;
     }
 
+    // 首屏冷启动时还没有逐小时预报，分钟降水可能漏判：这种情况不写预警缓存，
+    // 让下一次静默刷新（此时已拿到气压/预报）再补一次，避免首屏多打一次上游调用
+    if (freshExtra && !needRain && needRainSoon(atmosData, weatherData)) {
+      apiCache.remove(nowKey);
+    }
+
+    // 扩展数据返回时用户已切地点：不再回写旧城市的日出日落/预警
+    if (isStale()) return;
     this._extraRaw = extraData;
     // 和风扩展（失败时用本地日出日落兜底，不阻塞主流程）
     this._applyExtra(extraData);
@@ -1180,10 +1348,55 @@ Page({
     this._refreshingFast = true;
     if (!isSilent) this.setData({ refreshingFast: true });
     try {
-      // 静默刷新时实况仍新鲜：跳过 getWeather，只补预警/降水
-      if (!isSilent || !wEntry) {
-        const res = await wx.cloud.callFunction({ name: 'getWeather', data: { lat, lon } });
-        const r = res.result;
+      // 静默刷新时实况仍新鲜：跳过实况，只补预警/降水
+      const needWeatherCall = !isSilent || !wEntry;
+      const needExtraCall = !nowEntry;
+      // 分钟级降水按需请求：未来 6 小时有降水才花这次上游调用
+      const needRain = needExtraCall
+        ? needRainSoon({ byDay: this._atmosByDay }, { forecast: this.data.forecast })
+        : false;
+
+      // 实况 + 预警/降水合并成一次聚合调用（旧版是 2 次），失败时回退到旧云函数
+      let weatherRes = null;
+      let extraRes = null;
+      if (needWeatherCall || needExtraCall) {
+        const b = await weatherApi.fetchBundle({
+          lat, lon,
+          withWeather: needWeatherCall,
+          withAtmos: false,
+          withExtra: needExtraCall,
+          needRain,
+        });
+        if (b.ok) {
+          const bd = b.result.data || {};
+          const bf = b.result._fromCache || {};
+          const bc = b.result._cachedAt || {};
+          if (bd.weather) {
+            weatherRes = { success: true, data: bd.weather, _fromCache: !!bf.weather, _cachedAt: bc.weather || null };
+          }
+          if (bd.extra) {
+            extraRes = {
+              success: true,
+              data: Object.assign({}, bd.extra, { _cache: (b.result._cache && b.result._cache.extra) || null }),
+            };
+          }
+        } else {
+          const fb = await weatherApi.callSingles({
+            lat, lon,
+            needWeather: needWeatherCall,
+            needAtmos: false,
+            needExtra: needExtraCall,
+            needRain,
+          });
+          weatherRes = fb.weather;
+          extraRes = fb.extra;
+        }
+        // 期间切了城市：丢弃旧坐标的响应
+        if (!this._sameCoords(lat, lon)) return;
+      }
+
+      if (weatherRes) {
+        const r = weatherRes;
         if (r?.success && r.data) {
           const d = r.data;
           apiCache.set(wKey, d, apiCache.TTL.weather_live);
@@ -1206,14 +1419,9 @@ Page({
       }
 
       // 预警/分钟降水：本地缓存未过期就不请求
-      if (!nowEntry) {
-        const needRain = needRainSoon({ byDay: this._atmosByDay }, { forecast: this.data.forecast });
-        const ex = await wx.cloud.callFunction({
-          name: 'getWeatherExtra',
-          data: { lat, lon, needRain },
-        });
-        const er = ex.result;
-        if (er?.success && er.data && er.data.source !== 'none') {
+      if (extraRes) {
+        const er = extraRes;
+        if (er.success && er.data && er.data.source !== 'none') {
           const d = er.data;
           const nowData = {
             warnings: Array.isArray(d.warnings) ? d.warnings : [],
@@ -1224,7 +1432,8 @@ Page({
           apiCache.set(nowKey, nowData, apiCache.ttlUntil(
             d.expiresAt && d.expiresAt.now, apiCache.TTL.extra_now));
           this._times = this._times || {};
-          this._times.now = (er._cache && er._cache.now === false)
+          const cacheFlag = d._cache || {};
+          this._times.now = cacheFlag.now === false
             ? Date.now() : (d.cachedAt?.now ? new Date(d.cachedAt.now).getTime() : Date.now());
           const mods = d.modules || {};
           const extraFailed = ['astro', 'indices', 'warning'].some(k => mods[k] === 'fail') ||
@@ -1279,17 +1488,23 @@ Page({
     try {
       const res = await wx.cloud.callFunction({
         name: 'getMarineData',
-        data: { lat, lon, tideDays: days },
+        data: { lat, lon, tideDays: days, compact: true },
       });
+      // 期间切了城市：旧坐标的海况不再回写
+      if (!this._sameCoords(lat, lon)) return;
       const r = res.result;
       if (r?.success && this._isValidMarine(r.data)) {
         if (apiCache.isMarineToday(r.data)) {
           // 扩到 10 天的结果也缓存（独立 key），避免每次滑到远端日期都重新请求计费接口
+          // 同时同步一份 7 天 key：出钓指数只读 marine，缺这份会再触发一次计费调用
           apiCache.set(
-            apiCache.geoKey(days >= 10 ? 'marine10' : 'marine', lat, lon),
+            apiCache.geoKey('marine', lat, lon),
             r.data,
             apiCache.TTL.marine
           );
+          if (days >= 10) {
+            apiCache.set(apiCache.geoKey('marine10', lat, lon), r.data, apiCache.TTL.marine);
+          }
         }
         this._times = this._times || {};
         this._times.marine = r._fromCache && r._cachedAt
@@ -1353,6 +1568,25 @@ Page({
       dailyForecast, hourlyForecast48h,
       allDays = [], todayIdx = 0, tideMeta = null,
     } = d;
+
+    // 云端 compact 响应省掉了两份派生数据，这里从 allDays 还原，兼容旧版完整响应
+    const days48 = (Array.isArray(hourlyForecast48h) && hourlyForecast48h.length)
+      ? hourlyForecast48h
+      : [].concat(
+        (allDays[todayIdx] && allDays[todayIdx].hourly) || [],
+        (allDays[todayIdx + 1] && allDays[todayIdx + 1].hourly) || []
+      );
+    const dailyList = (Array.isArray(dailyForecast) && dailyForecast.length)
+      ? dailyForecast
+      : allDays.filter(day => day && !day.isPast).map(day => ({
+        date:           day.date,
+        dateLabel:      day.dateLabel,
+        waveHeightMax:  day.waveHeightMax,
+        waveDesc:       day.waveDesc,
+        waveDirStr:     day.waveDirStr,
+        wavePeriodMax:  day.wavePeriodMax,
+        swellHeightMax: day.swellHeightMax,
+      }));
 
     const {
       points: chartPoints,
@@ -1444,8 +1678,8 @@ Page({
       chartAxisMax:  axisMax,
       currentPointX:  parseFloat(((nowHour / 23) * 100).toFixed(1)),
       todayExtremes, tomorrowExtremes,
-      dailyForecast, hourlyForecast48h,
-      waveBarScale: computeWaveBarScale(hourlyForecast48h),
+      dailyForecast: dailyList, hourlyForecast48h: days48,
+      waveBarScale: computeWaveBarScale(days48),
       gangHaiScore:   ganHaiScore,
       marineLoaded: true,
       allDays: allDaysAnnotated, todayIdx,
@@ -1782,8 +2016,12 @@ Page({
 
   // 出钓指数：统一取自 goScoreService，页面不再本地并行计算
   loadTodayScore(opts) {
-    const { lat, lon } = this._coords || {};
-    const force = !!(opts && opts.force);
+    const o = opts || {};
+    const base = this._coords || {};
+    // 允许调用方显式传入坐标（loadAll 用本次请求的坐标，避免切城后被覆盖）
+    const lat = o.lat != null ? o.lat : base.lat;
+    const lon = o.lon != null ? o.lon : base.lon;
+    const force = !!o.force;
     goScoreService.getTodayScore({ lat, lon, force }).then(r => {
       if (!r) return;
       const tideLabel = (r.tide && r.tide.label) || '';
@@ -1819,6 +2057,12 @@ Page({
       }
       this.setData(patch);
     }).catch(() => {});
+  },
+
+  // 坐标是否仍是页面当前使用的坐标：切城后旧请求的响应直接丢弃
+  _sameCoords(lat, lon) {
+    const c = this._coords || {};
+    return Math.abs((c.lat || 0) - lat) < 1e-6 && Math.abs((c.lon || 0) - lon) < 1e-6;
   },
 
   // 逐小时色带默认收起，需要细看时再展开

@@ -32,6 +32,30 @@
   color: rgba(255, 255, 255, 0.74);
 }
 
+/* ===== 城市切换 ===== */
+.city-scroll {
+  white-space: nowrap;
+  padding: 18rpx 20rpx 6rpx;
+}
+
+.city-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 10rpx 28rpx;
+  margin-right: 14rpx;
+  border-radius: 100rpx;
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+  background: #fff;
+  border: 2rpx solid transparent;
+}
+
+.city-chip--active {
+  color: #fff;
+  background: var(--color-primary);
+  font-weight: 600;
+}
+
 /* ===== 来源说明 ===== */
 .source-note {
   margin: 20rpx 24rpx 4rpx;

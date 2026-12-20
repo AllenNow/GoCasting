@@ -102,7 +102,7 @@ function reportUsage(opts) {
 }
 
 async function apiGet(cfg, path) {
-  const apiName = path.includes('/poi/lookup') ? 'geo_api'
+  const apiName = path.includes('/poi/') ? 'geo_api'
     : (path.includes('/ocean/tide') ? 'tide' : 'other');
   const t0 = Date.now();
   const endpoint = `https://${cfg.host}${path.split('?')[0]}`;
@@ -223,12 +223,34 @@ function interpolateDayHourly(extremes) {
     .sort((a, b) => a.h - b.h);
   if (pts.length < 2) return [];
 
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  // 半日潮相邻同类极值高度接近，用最后两点的摆幅对称估算下一个极值，
+  // 使末极值之后继续按余弦回落；否则当天最后一个极值之后的整点会被
+  // 一直赋成该极值，曲线尾部被压成一条平线。
+  const hasPair = pts.length >= 2;
+  const nextL = hasPair ? last.l - (last.l - pts[pts.length - 2].l) : last.l;
+  const nextH = hasPair ? last.h + Math.max(3, last.h - pts[pts.length - 2].h) : 24;
+  // 首极值之前同理向前对称延伸，避免曲线开头也出现平段
+  const prevL = hasPair ? first.l - (pts[1].l - first.l) : first.l;
+  const prevH = hasPair ? first.h - Math.max(3, pts[1].h - first.h) : 0;
+
   const out = [];
   for (let h = 0; h < 24; h++) {
     let v;
-    if (h <= pts[0].h) v = pts[0].l;
-    else if (h >= pts[pts.length - 1].h) v = pts[pts.length - 1].l;
-    else {
+    if (h <= first.h) {
+      if (!hasPair) v = first.l;
+      else {
+        const t = Math.max(0, Math.min(1, (h - prevH) / Math.max(0.001, first.h - prevH)));
+        v = prevL + (first.l - prevL) * (1 - Math.cos(Math.PI * t)) / 2;
+      }
+    } else if (h >= last.h) {
+      if (!hasPair) v = last.l;
+      else {
+        const t = Math.max(0, Math.min(1, (h - last.h) / Math.max(0.001, nextH - last.h)));
+        v = last.l + (nextL - last.l) * (1 - Math.cos(Math.PI * t)) / 2;
+      }
+    } else {
       let k = 0;
       while (k < pts.length - 2 && h > pts[k + 1].h) k++;
       const a = pts[k], b = pts[k + 1];
@@ -254,6 +276,24 @@ function nearestListedStation(lat, lon) {
   return best;
 }
 
+// GeoAPI 请求：新控制台统一走专属 API Host（路径带 /geo 前缀）。
+// 旧版公共 Host（geoapi.qweather.com）只支持 key 鉴权，JWT 在它上面必然 401，
+// 因此仅在 key 模式下、且当前 Host 不是公共 Host 时才做兜底。
+async function geoGet(cfg, path) {
+  try {
+    return await apiGet(cfg, path);
+  } catch (e) {
+    if (cfg.mode === 'key' && cfg.host !== 'geoapi.qweather.com') {
+      try {
+        return await apiGet({ ...cfg, host: 'geoapi.qweather.com' }, path.replace('/geo/', '/'));
+      } catch (e2) {
+        console.warn('[qweather-tide] GeoAPI 旧 Host 兜底也失败:', e.message, '/', e2.message);
+      }
+    }
+    throw e;
+  }
+}
+
 async function resolveStation(db, cfg, lat, lon) {
   // 1) 官方列表优先
   const local = nearestListedStation(lat, lon);
@@ -262,7 +302,8 @@ async function resolveStation(db, cfg, lat, lon) {
   if (!local || local.distanceKm > 400) return null;
 
   // 2) 列表无覆盖（远海/新建站）时走 GeoAPI；可按需彻底关闭
-  //    GeoAPI 每月前 5 万次免费，超出 0.0007 元/次；结果按 0.5° 网格缓存
+  //    优先 POI 范围搜索（50km 内按距离返回），无结果再用 POI 搜索补 50–150km；
+  //    结果按 0.5° 网格缓存，失败不缓存（下次再试）
   if (String(process.env.QWEATHER_GEO_FALLBACK || '').toLowerCase() === 'off') return null;
 
   const sLat = (Math.round(lat / 0.5) * 0.5).toFixed(1);
@@ -277,24 +318,26 @@ async function resolveStation(db, cfg, lat, lon) {
 
   let candidates = [];
   let geoOk = false;
-  const query = `location=${lon.toFixed(4)},${lat.toFixed(4)}&type=TSTA&number=10&lang=zh`;
-  try {
-    // 新控制台：所有接口（含 GeoAPI）走专属 API Host，路径带 /geo 前缀
-    const json = await apiGet(cfg, `/geo/v2/poi/lookup?${query}`);
-    candidates = Array.isArray(json.poi) ? json.poi : [];
-    geoOk = true;
-  } catch (e) {
-    // 兜底：公共 GeoAPI（路径无 /geo 前缀）
-    if (cfg.host !== 'geoapi.qweather.com') {
-      try {
-        const json = await apiGet({ ...cfg, host: 'geoapi.qweather.com' }, `/v2/poi/lookup?${query}`);
-        candidates = Array.isArray(json.poi) ? json.poi : [];
-        geoOk = true;
-      } catch (e2) {
-        console.warn('[qweather-tide] GeoAPI 找站失败:', e.message, '/', e2.message);
-      }
-    } else {
+  const coord2 = `${lon.toFixed(2)},${lat.toFixed(2)}`;   // 范围搜索最多两位小数
+  const coord4 = `${lon.toFixed(4)},${lat.toFixed(4)}`;
+  // 主路径：POI 范围搜索（radius 上限 50km，按距离返回半径内的潮汐站）
+  // 兜底：POI 搜索（覆盖 50–150km 的站点，结果按 rank 排序，稍后自行算距离）
+  const geoPaths = [
+    `/geo/v2/poi/range?location=${encodeURIComponent(coord2)}&type=TSTA&radius=50&number=20&lang=zh`,
+    `/geo/v2/poi/lookup?location=${encodeURIComponent(coord4)}&type=TSTA&number=10&lang=zh`,
+  ];
+  for (let i = 0; i < geoPaths.length; i++) {
+    try {
+      const json = await geoGet(cfg, geoPaths[i]);
+      geoOk = true;
+      const list = Array.isArray(json.poi) ? json.poi : [];
+      if (list.length) { candidates = list; break; }
+      // 半径内无站点：继续走 POI 搜索兜底，扩大覆盖到 150km
+    } catch (e) {
+      // 首个请求即失败（多为 401/403/404），同凭据的后续请求也必然失败，直接放弃；
+      // 临时故障不写负缓存，下次再试
       console.warn('[qweather-tide] GeoAPI 找站失败:', e.message);
+      return null;
     }
   }
 

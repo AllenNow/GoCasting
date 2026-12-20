@@ -22,7 +22,9 @@
 
     <view class="row">
       <text class="row-label">城市</text>
-      <input class="row-input" value="{{ form.city }}" data-field="city" bindinput="onFieldInput" placeholder="如 厦门市" placeholder-class="ph" />
+      <picker mode="selector" range="{{ cityOptions }}" value="{{ cityIndex }}" bindchange="onCityChange">
+        <view class="picker-val">{{ form.city }}</view>
+      </picker>
     </view>
 
     <view class="row">

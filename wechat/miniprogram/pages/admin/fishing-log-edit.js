@@ -3,6 +3,7 @@ var chartUtil = require('../../utils/fishingLogChart');
 var sunUtil = require('../../utils/sun');
 var tideUtils = require('../../utils/tideUtils');
 var imageUtil = require('../../utils/image');
+var { CITY_OPTIONS, DEFAULT_CITY } = require('../../utils/cities');
 
 var DEFAULT_LAT = 24.4798;
 var DEFAULT_LON = 118.0894;
@@ -53,6 +54,9 @@ Page({
     isSuperAdmin: false,
     editId: '',
     today: '',
+    // 城市：与列表页筛选共用同一套选项，保证取值一致
+    cityOptions: CITY_OPTIONS,
+    cityIndex: 0,
     saving: false,
     envState: 'idle',       // idle | loading | ready | error | empty
     envError: '',
@@ -65,7 +69,7 @@ Page({
     timeWarnLevel: '',      // warn | error
     form: {
       date: '',
-      city: '厦门市',
+      city: DEFAULT_CITY,
       placeName: '',
       lat: DEFAULT_LAT,
       lon: DEFAULT_LON,
@@ -171,13 +175,20 @@ Page({
         };
         that._savedImages = [nextImages.catch, nextImages.scene, nextImages.spot].filter(Boolean);
 
+        var editCity = place.city || DEFAULT_CITY;
+        var editCityIndex = CITY_OPTIONS.indexOf(editCity);
+        if (editCityIndex < 0) {
+          editCity = DEFAULT_CITY;
+          editCityIndex = 0;
+        }
         that.setData({
           isEdit: true,
           editId: id,
           images: nextImages,
+          cityIndex: editCityIndex,
           form: {
             date: doc.date || todayStr(),
-            city: place.city || '厦门市',
+            city: editCity,
             placeName: place.name || '',
             lat: place.lat != null ? place.lat : DEFAULT_LAT,
             lon: place.lon != null ? place.lon : DEFAULT_LON,
@@ -224,6 +235,14 @@ Page({
     this.setData({ 'form.date': e.detail.value });
     this._refreshTimeState();
     this.loadEnv();
+  },
+
+  onCityChange: function(e) {
+    var idx = Number(e.detail.value);
+    this.setData({
+      cityIndex: idx,
+      'form.city': CITY_OPTIONS[idx],
+    });
   },
 
   onTimeChange: function(e) {
