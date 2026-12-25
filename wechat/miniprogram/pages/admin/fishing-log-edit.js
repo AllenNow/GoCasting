@@ -11,14 +11,19 @@ var WIND_DIRS = ['北', '东北', '东', '东南', '南', '西南', '西', '西�
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
+// 设备时区未必是北京时间：统一按 UTC+8 取「今天 / 现在」，与云函数校验口径一致
+function bjDateStr(offsetDays) {
+  var t = new Date(Date.now() + 8 * 3600 * 1000 - (offsetDays || 0) * 86400000);
+  return t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate());
+}
+
 function todayStr() {
-  var d = new Date();
-  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  return bjDateStr(0);
 }
 
 function nowHHMM() {
-  var d = new Date();
-  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  var t = new Date(Date.now() + 8 * 3600 * 1000);
+  return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes());
 }
 
 function shiftHHMM(hhmm, deltaMin) {
@@ -103,11 +108,14 @@ Page({
     this._savedImages = [];
     this._uploadedIds = [];
     // 默认时段：结束时间取当前时刻，开始时间往前推 4 小时，避免一进页面就被判定为未来时间
+    // 凌晨 0–4 点会跨零点（如 21:30–01:30），此时出钓实际从前一天开始，日期要回退一天
     var endDefault = nowHHMM();
+    var startDefault = shiftHHMM(endDefault, -240);
+    var crossedMidnight = startDefault > endDefault;
     this.setData({
       today: todayStr(),
-      'form.date': todayStr(),
-      'form.sessionStart': shiftHHMM(endDefault, -240),
+      'form.date': crossedMidnight ? bjDateStr(1) : todayStr(),
+      'form.sessionStart': startDefault,
       'form.sessionEnd': endDefault,
     });
     this._checkAccess(function() {
@@ -210,6 +218,9 @@ Page({
         wx.setNavigationBarTitle({ title: '编辑钓况' });
         // 已冻结的环境数据直接复用，不重新请求，保证历史记录不漂移
         that._env = doc.environment || null;
+        // 记住原始日期与原始环境：超出 7 天窗口时靠它沿用历史快照
+        that._originDate = doc.date || '';
+        that._originEnv = doc.environment || null;
         that._applyEnv(that._env);
         if (!that._env) that.loadEnv();
         that._refreshTimeState();
@@ -232,9 +243,15 @@ Page({
   },
 
   onDateChange: function(e) {
-    this.setData({ 'form.date': e.detail.value });
+    var next = e.detail.value;
+    var changed = next !== this.data.form.date;
+    this.setData({ 'form.date': next });
     this._refreshTimeState();
-    this.loadEnv();
+    // 日期变了，历史潮汐不再对应当天，必须重算；定位/城市/文案等其他编辑沿用历史快照
+    if (changed) {
+      if (this.data.isEdit) wx.showToast({ title: '日期已变更，重新获取当日潮汐', icon: 'none' });
+      this.loadEnv();
+    }
   },
 
   onCityChange: function(e) {
@@ -261,9 +278,16 @@ Page({
         that.setData({
           'form.lat': res.latitude,
           'form.lon': res.longitude,
-          'form.placeName': that.data.form.placeName || res.name || '',
+          // 以选点返回的地名更新钓点名称；万一没返回名称才保留原值
+          'form.placeName': res.name || that.data.form.placeName || '',
         });
-        that.loadEnv();
+        // 编辑已有钓况：定位可更新，但潮汐沿用已冻结的历史快照，不重算
+        if (that.data.isEdit) {
+          wx.showToast({ title: '定位已更新，潮汐沿用历史数据', icon: 'none' });
+          that._refreshBands();
+        } else {
+          that.loadEnv();
+        }
       },
       fail: function(err) {
         if (err && err.errMsg && err.errMsg.indexOf('cancel') >= 0) return;
@@ -401,6 +425,27 @@ Page({
         if (annotated[i].date === form.date) { day = annotated[i]; break; }
       }
       if (!day || !day.hourly || !day.hourly.length) {
+        // 编辑已有记录：超出窗口时潮汐保持历史快照，不因重新获取失败而丢失
+        if (that.data.isEdit) {
+          var frozen = that._originEnv || that._env || null;
+          if (frozen && frozen.hourly && frozen.hourly.length) {
+            that._env = frozen;
+            that.setData({
+              envState: 'ready',
+              envError: '',
+              envTip: '该日期已超出 7 天窗口，潮汐沿用历史快照',
+            });
+          } else {
+            that.setData({
+              envState: 'ready',
+              envError: '',
+              envTip: '该日期超出 7 天窗口，无潮汐数据可沿用',
+            });
+          }
+          that._applyEnv(that._env);
+          that._refreshTimeState();
+          return;
+        }
         that.setData({
           envState: 'empty',
           envError: '',
@@ -500,7 +545,8 @@ Page({
     var endMs = bjTimestamp(form.date, form.sessionEnd);
     var startMs = bjTimestamp(form.date, form.sessionStart);
     // 跨零点时段（如 22:00–01:00）按次日结束计算
-    if (endMs != null && startMs != null && endMs <= startMs) endMs += 24 * 3600 * 1000;
+    var crossedMidnight = endMs != null && startMs != null && endMs <= startMs;
+    if (crossedMidnight) endMs += 24 * 3600 * 1000;
     this._refreshBands();
     if (endMs == null) {
       this.setData({ timeWarn: '请填写有效的出钓时段', timeWarnLevel: 'error' });
@@ -509,12 +555,27 @@ Page({
     var now = Date.now();
     var ago = now - endMs;
     if (ago < -5 * 60 * 1000) {
-      this.setData({ timeWarn: '出钓时间不能晚于当前时间', timeWarnLevel: 'error' });
+      this.setData({
+        timeWarn: (crossedMidnight
+          ? '出钓时间不能晚于当前时间（时段跨零点时，日期请填出钓开始那天）'
+          : '出钓时间不能晚于当前时间') + '，当前北京时间 ' + nowHHMM(),
+        timeWarnLevel: 'error',
+      });
       this._timeBlocked = true;
       return;
     }
     this._timeBlocked = false;
     if (ago > 7 * 24 * 3600 * 1000) {
+      // 编辑已有记录：超出窗口就不再重算潮汐，继续保存其他信息的修改
+      if (this.data.isEdit) {
+        this.setData({
+          timeWarn: '超出 7 天数据窗口，潮汐保持历史快照不重算，可继续保存',
+          timeWarnLevel: 'warn',
+        });
+        this._timeBlocked = false;
+        this._late = false;
+        return;
+      }
       this.setData({ timeWarn: '已超出 7 天数据窗口，潮汐与天气无法回溯', timeWarnLevel: 'error' });
       this._timeBlocked = true;
       return;
@@ -547,7 +608,7 @@ Page({
 
     var form = this.data.form;
     if (!form.placeName.trim()) {
-      wx.showToast({ title: '请填写沙滩名称', icon: 'none' });
+      wx.showToast({ title: '请填写钓点名称', icon: 'none' });
       return;
     }
     if (!form.species.trim()) {
@@ -562,7 +623,8 @@ Page({
       wx.showToast({ title: '超过 24 小时，仅超级管理员可补录', icon: 'none' });
       return;
     }
-    if (!this._env || !this._env.hourly || !this._env.hourly.length) {
+    // 新增记录必须有潮汐；编辑历史记录允许无潮汐，保存时沿用原快照
+    if (!this.data.isEdit && (!this._env || !this._env.hourly || !this._env.hourly.length)) {
       wx.showToast({ title: '缺少当日潮汐与天气，请先获取数据', icon: 'none' });
       return;
     }

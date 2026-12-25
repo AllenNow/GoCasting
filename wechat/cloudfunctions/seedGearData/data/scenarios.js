@@ -42,7 +42,6 @@ const SCENARIO_MAP = {
   shimano_axelspin_rod_cn: ['沙滩远投', '竞技'],
   shimano_spin_power_rod_cn: ['沙滩远投', '竞技'],
   shimano_kisu_special_rod_cn: ['沙滩远投', '竞技'],
-  shimano_kisu_special_strip_rod_cn: ['沙滩远投', '竞技'],
   shimano_surf_lander_rod_2023_jdm: ['沙滩远投', '防波堤'],
   shimano_surf_leader_rod_2024_jdm: ['沙滩远投', '防波堤'],
   shimano_surf_gazer_rod_2022_jdm: ['沙滩远投', '防波堤'],
@@ -50,6 +49,8 @@ const SCENARIO_MAP = {
   daiwa_castizm_rod_2020_jdm: ['沙滩远投', '防波堤'],
   daiwa_prime_surf_t_rod_cn: ['沙滩远投', '防波堤'],
   daiwa_prime_surf_t_rod_jdm: ['沙滩远投', '防波堤'],
+  muyu_pink_rod_cn: ['沙滩远投'],
+  muyu_orange_rod_cn: ['沙滩远投'],
 };
 
 module.exports = { SCENARIO_MAP };

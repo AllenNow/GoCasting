@@ -18,15 +18,46 @@
     <text class="single-guide-hint">点击底部「前往小程序」即可加载</text>
   </view>
 
-  <!-- 加载中 -->
-  <view wx:elif="{{ loading }}" class="loading-wrap">
-    <text>加载中…</text>
+  <!-- 加载中：骨架屏（结构与真实内容一致，加载完成不跳版） -->
+  <view wx:elif="{{ loading }}" class="skeleton">
+    <!-- 顶部绿底信息区 -->
+    <view class="sk-hero">
+      <view class="sk-hero-line sk-hero-line--title"></view>
+      <view class="sk-hero-line sk-hero-line--sub"></view>
+      <view class="sk-hero-chips">
+        <view class="sk-hero-chip"></view>
+        <view class="sk-hero-chip"></view>
+        <view class="sk-hero-chip"></view>
+      </view>
+    </view>
+
+    <!-- 领奖台 -->
+    <view class="sk-card">
+      <view class="sk-podium">
+        <view class="sk-pod sk-pod--2 shimmer"></view>
+        <view class="sk-pod sk-pod--1 shimmer"></view>
+        <view class="sk-pod sk-pod--3 shimmer"></view>
+      </view>
+    </view>
+
+    <!-- 列表 -->
+    <view class="sk-card">
+      <view wx:for="{{ [0, 1, 2, 3, 4] }}" wx:key="*this" class="sk-row">
+        <view class="sk-medal shimmer"></view>
+        <view class="sk-thumb shimmer"></view>
+        <view class="sk-body">
+          <view class="sk-line sk-line--name shimmer"></view>
+          <view class="sk-line sk-line--meta shimmer"></view>
+        </view>
+        <view class="sk-stat shimmer"></view>
+      </view>
+    </view>
   </view>
 
   <block wx:elif="{{ competition }}">
 
-    <!-- 顶部信息区 -->
-    <view class="comp-header">
+    <!-- 顶部信息区（骨架淡出后内容淡入，和全局 page-reveal 动效一致） -->
+    <view class="comp-header page-reveal">
       <view class="comp-title-row">
         <text class="comp-title">{{ competition.name }}</text>
         <view class="comp-status">
@@ -45,6 +76,18 @@
         <text wx:if="{{ competition.entries.length }}" class="meta-item">🎣 {{ competition.entries.length }} 条记录</text>
       </view>
       <text wx:if="{{ competition.description }}" class="comp-desc">{{ competition.description }}</text>
+
+      <!-- 我的成绩：按微信昵称匹配钓友昵称，匹配上才展示，避免打扰其他人 -->
+      <view wx:if="{{ myEntry }}" class="my-entry-card" bindtap="openEntryDetail" data-id="{{ myEntry.id }}">
+        <view class="my-entry-left">
+          <text class="my-entry-label">我的成绩</text>
+          <text class="my-entry-rank">第 {{ myEntry.rank }} 名</text>
+        </view>
+        <view class="my-entry-right">
+          <text class="my-entry-stat">{{ myEntry.lengthDisplay }}</text>
+          <text class="my-entry-gap">{{ myEntry.gapText }}</text>
+        </view>
+      </view>
 
       <!-- 分享按钮：所有用户都可用，榜单靠转发拉新 -->
       <view class="user-actions">
@@ -138,12 +181,13 @@
           <view
             wx:for="{{ competition.entries }}"
             wx:key="id"
-            class="entry-row {{ item.isTop3 ? 'entry-row-top3' : '' }}"
+            id="entry-{{ item.id }}"
+            class="entry-row {{ item.isTop3 ? 'entry-row-top3' : '' }} {{ item.isMe ? 'entry-row-me' : '' }} {{ highlightEntryId === item.id ? 'entry-row-focus' : '' }}"
             bindtap="openEntryDetail"
             data-id="{{ item.id }}"
           >
             <text class="entry-medal">{{ item.medal }}</text>
-            <!-- 鱼获缩略图：有图才占位，避免空框 -->
+            <!-- 鱼获缩略图：没有图时留同尺寸占位，保证各行文字左对齐 -->
             <image
               wx:if="{{ item.catch_photo_url }}"
               class="entry-thumb"
@@ -152,24 +196,25 @@
               data-url="{{ item.catch_photo_url_display || item.catch_photo_url }}"
               catchtap="previewImage"
             />
+            <view wx:else class="entry-thumb entry-thumb--empty">🐟</view>
             <view class="entry-info">
-              <text class="entry-name">{{ item.player_name }}</text>
+              <view class="entry-name-row">
+                <text class="entry-name">{{ item.player_name }}</text>
+                <text wx:if="{{ item.isMe }}" class="entry-me-badge">我</text>
+              </view>
               <view class="entry-meta">
-                <text wx:if="{{ item.best_species }}" class="entry-species">🐟 {{ item.best_species }}</text>
-                <text wx:if="{{ item.spot }}" class="entry-spot">📍 {{ item.spot }}</text>
-                <text wx:if="{{ item.catchTimeDisplay }}" class="entry-spot">🕐 {{ item.catchTimeDisplay }}</text>
-                <text wx:if="{{ item.tideDisplay }}" class="entry-spot">🌊 {{ item.tideDisplay }}</text>
+                <text wx:if="{{ item.best_species }}" class="entry-chip entry-chip--species">🐟 {{ item.best_species }}</text>
+                <text wx:if="{{ item.spot }}" class="entry-chip">📍 {{ item.spot }}</text>
+                <text wx:if="{{ item.catchTimeDisplay }}" class="entry-chip">{{ item.catchTimeDisplay }}</text>
+                <text wx:if="{{ item.tideDisplay }}" class="entry-chip">🌊 {{ item.tideDisplay }}</text>
               </view>
             </view>
-            <view class="entry-right">
-              <!-- 主指标：长度 -->
+            <view class="entry-stats">
               <text class="entry-main-stat">{{ item.lengthDisplay }}</text>
-              <!-- 副指标：重量 -->
               <text wx:if="{{ item.total_weight_g }}" class="entry-sub-stat">{{ item.weightDisplay }}</text>
               <text wx:else class="entry-sub-stat entry-sub-pending">重量待定</text>
-              <!-- 详情箭头 -->
-              <text class="entry-arrow">›</text>
             </view>
+            <text class="entry-arrow">›</text>
           </view>
         </view>
       </view>
@@ -347,6 +392,31 @@
       </view>
     </view>
 
+    <!-- 认领申请：用户声明「这条记录是我」，确认后绑定 openid -->
+    <view class="review-section-title">
+      <text>🙋 认领申请</text>
+      <text class="review-section-count">{{ claimList.length }}</text>
+    </view>
+    <view wx:if="{{ claimLoading }}" class="review-loading">加载中…</view>
+    <view wx:elif="{{ claimList.length === 0 }}" class="review-empty">暂无待确认的认领</view>
+    <view wx:else class="review-list">
+      <view wx:for="{{ claimList }}" wx:key="_id" class="review-item">
+        <view class="review-item-header">
+          <text class="review-name">{{ item.player_name }}</text>
+          <text wx:if="{{ item.best_species }}" class="review-species">🐟 {{ item.best_species }}</text>
+        </view>
+        <view class="review-meta">
+          <text wx:if="{{ item.length_cm }}">{{ item.length_cm }}cm</text>
+          <text wx:if="{{ item.spot }}">📍 {{ item.spot }}</text>
+          <text wx:if="{{ item.nickname }}">微信昵称：{{ item.nickname }}</text>
+        </view>
+        <view class="review-actions">
+          <view class="review-btn review-approve" catchtap="approveClaim" data-id="{{ item._id }}">✓ 确认是他</view>
+          <view class="review-btn review-reject" catchtap="rejectClaim" data-id="{{ item._id }}">✕ 拒绝</view>
+        </view>
+      </view>
+    </view>
+
     <view class="panel-actions">
       <view class="btn-outline panel-cancel-btn" bindtap="closeReviewPanel">关闭</view>
     </view>
@@ -423,6 +493,18 @@
           <text class="detail-photo-empty-text">该记录暂无钓点环境图</text>
         </view>
       </view>
+      <!-- 认领入口：这条记录是我（确认后详情页会显示「我的成绩」） -->
+      <view
+        wx:if="{{ !detailEntry.isMe }}"
+        class="detail-claim-entry {{ detailEntry.claimStatus === 'pending' ? 'detail-claim-entry--pending' : '' }}"
+        hover-class="press-dim"
+        bindtap="claimEntry"
+      >
+        <text class="detail-claim-icon">{{ detailEntry.claimStatus === 'pending' ? '⏳' : '🙋' }}</text>
+        <text class="detail-claim-text">{{ detailEntry.claimStatus === 'pending' ? '已提交认领，等待管理员确认' : '这条记录是我（认领后显示「我的成绩」）' }}</text>
+        <text wx:if="{{ detailEntry.claimStatus !== 'pending' }}" class="menu-arrow">›</text>
+      </view>
+
       <!-- 数据纠错入口 -->
       <view class="detail-feedback-entry" hover-class="press-dim" bindtap="openFeedbackPanel">
         <text class="detail-feedback-icon">⚠️</text>
@@ -433,6 +515,14 @@
 
     <!-- 操作按钮 -->
     <view class="panel-actions">
+      <button
+        class="btn-outline panel-share-btn"
+        open-type="share"
+        data-entry-id="{{ detailEntry.id }}"
+        data-rank="{{ detailEntry.rank }}"
+        data-player="{{ detailEntry.player_name }}"
+        data-length="{{ detailEntry.lengthDisplay }}"
+      >📤 分享</button>
       <view class="btn-outline panel-cancel-btn" bindtap="closeDetailPanel">关闭</view>
       <block wx:if="{{ canEdit }}">
         <view class="btn-outline detail-edit-btn" bindtap="editFromDetail">✏️ 编辑</view>

@@ -1,6 +1,7 @@
 // pages/gear/gear-detail.js — 系列详情页
 const app = getApp();
 const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
+const { brandLabel } = require('../../utils/gearBrands');
 
 // 定位级别（依据官方产品线排序，仅作品级参考，不展示价格）
 const TIER_LABELS = {
@@ -8,12 +9,13 @@ const TIER_LABELS = {
   2: '进阶',
   3: '中端',
   4: '高阶',
-  5: '旗舰',
+  5: '顶级',
+  6: '顶级',
 };
 
 // 规格字段中的数值型字段（保存时转 number，空值转 null），其余按字符串处理
 const NUMERIC_FIELDS = {
-  rod: ['length_m', 'pieces', 'closed_length_cm', 'weight_g', 'tip_diameter_mm', 'standard_sinker', 'reel_seat_mm', 'carbon_percent'],
+  rod: ['length_m', 'pieces', 'closed_length_cm', 'weight_g', 'tip_diameter_mm', 'butt_diameter_mm', 'standard_sinker', 'reel_seat_mm', 'carbon_percent'],
   reel: ['gear_ratio', 'max_drag_kg', 'weight_g', 'max_retrieve_cm', 'handle_length_mm'],
 };
 
@@ -43,6 +45,9 @@ Page({
     // 规格表列配置
     specColumns: [],
 
+    // 导环配置（系列级）
+    guideText: '',
+
     // 规格编辑（仅超管）
     specEditing: false,
     editModels: [],
@@ -66,7 +71,15 @@ Page({
     if (options.id) {
       this.setData({ seriesId: options.id });
       this._recordView(options.id);   // 记录浏览
-      this.loadDetail(options.id);
+      const p = this.loadDetail(options.id);
+      // 从「新增系列」跳过来：加载完直接进入规格编辑，接着录型号
+      if (options.spec === '1' && app.globalData.role === 'super_admin') {
+        (p || Promise.resolve()).then(() => {
+          if (!this.data.series) return;
+          this.startSpecEdit();
+          if (!this.data.models.length) this.addModelRow();
+        });
+      }
     }
   },
 
@@ -128,6 +141,11 @@ Page({
         console.warn('[spec] 型号均无 sort_order：云函数未部署新版本，或保存时顺序未写入');
       }
       series.scenario = series.scenario || [];
+      // 品牌统一全大写展示（库里历史值可能是 Shimano / Daiwa）
+      series.brand_label = brandLabel(series.brand);
+
+      // 导环配置（系列级统一规格，渔轮不展示）
+      const guideText = this._buildGuideText(series);
 
       // 设置导航栏标题
       wx.setNavigationBarTitle({ title: series.series_name });
@@ -148,6 +166,7 @@ Page({
         heroSrc: series.image_thumb_fileid || series.image_fileid || '',
         models,
         tierLabel: TIER_LABELS[series.price_tier] || '',
+        guideText,
         detailTabs,
         specColumns,
         loading: false,
@@ -167,6 +186,15 @@ Page({
       wx.showToast({ title: '加载失败', icon: 'error' });
       this.setData({ loading: false });
     }
+  },
+
+  // 导环配置文案：共 N 个 · 最大导环 X · 其余 Y（无数据时返回空串，页面不展示）
+  _buildGuideText(series) {
+    const parts = [];
+    if (series.guide_count) parts.push('共 ' + series.guide_count + ' 个');
+    if (series.guide_main) parts.push('最大导环 ' + series.guide_main);
+    if (series.guide_other) parts.push('其余 ' + series.guide_other);
+    return parts.join(' · ');
   },
 
   // ──────────────────────────────────────────
@@ -247,6 +275,7 @@ Page({
       { key: 'closed_length_cm', label: '收竿长度(cm)' },
       { key: 'weight_g', label: '重量(g)' },
       { key: 'tip_diameter_mm', label: '先径(mm)' },
+      { key: 'butt_diameter_mm', label: '元径(mm)' },
       { key: 'sinker_load', label: '铅坠负荷(号)' },
       { key: 'standard_sinker', label: '标准铅坠(号)' },
       { key: 'reel_seat_mm', label: '渔轮座(mm)' },

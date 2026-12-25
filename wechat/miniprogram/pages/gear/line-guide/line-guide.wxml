@@ -3,7 +3,7 @@
 
   <!-- 配图：有图展示，无图回到汉字徽标 -->
   <view wx:if="{{imageFileId}}" class="guide-cover" bindtap="previewCover">
-    <image class="guide-cover-img" src="{{imageFileId}}" mode="aspectFill" />
+    <image class="guide-cover-img" src="{{imageFileId}}" mode="aspectFit" />
   </view>
 
   <view class="guide-hero guide-tone-{{item.tone}}">

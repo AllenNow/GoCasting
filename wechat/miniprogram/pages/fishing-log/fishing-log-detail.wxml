@@ -1,11 +1,12 @@
 <!-- pages/fishing-log/fishing-log-detail.wxml — 钓况实录详情 -->
 <view class="page-container">
 
-  <!-- 单页模式：云开发不可用，引导用户前往小程序 -->
-  <view wx:if="{{ singlePage }}" class="state-wrap">
-    <text class="state-icon">📱</text>
-    <text class="state-text">完整钓况需在小程序内查看</text>
-    <text class="state-hint">点击底部「前往小程序」即可加载</text>
+  <!-- 单页模式：云开发不可用，展示分享参数带的摘要 -->
+  <view wx:if="{{ singlePage }}" class="state-wrap single-wrap">
+    <text class="state-icon">🎣</text>
+    <text class="single-title">{{ single.title }}</text>
+    <text wx:if="{{ single.meta }}" class="single-meta">{{ single.meta }}</text>
+    <text class="state-hint">完整钓况含潮汐图表与出没地热度，点右下角「前往小程序」查看</text>
   </view>
 
   <view wx:elif="{{ loading }}" class="state-wrap">
@@ -37,26 +38,22 @@
       <text class="head-source">钓友供稿 · 管理员整理</text>
     </view>
 
-    <!-- 钓点位置：地图预览 + 点击导航 -->
-    <view wx:if="{{ view.hasGeo }}" class="card">
+    <!-- 钓友出没地：片区与热度，有坐标时提供定位入口 -->
+    <view wx:if="{{ view.areaText }}" class="card">
       <view class="card-head">
-        <text class="card-title">钓点位置</text>
-        <text class="card-hint">点按地图打开导航</text>
+        <text class="card-title">钓友出没地</text>
+        <text class="card-hint">片区热度，非具体钓位</text>
       </view>
-      <map
-        class="place-map"
-        latitude="{{ view.latitude }}"
-        longitude="{{ view.longitude }}"
-        scale="14"
-        markers="{{ view.mapMarkers }}"
-        show-location="{{ false }}"
-        bindtap="onNavigate"
-      ></map>
-      <view class="place-row" bindtap="onNavigate" hover-class="press">
-        <text class="place-name">📍 {{ view.placeName || view.placeText }}</text>
-        <text class="place-nav">导航 ›</text>
+      <view class="spot-row">
+        <text class="spot-name">{{ view.areaText }}</text>
+        <text wx:if="{{ view.spotHeatText }}" class="spot-heat">{{ view.spotHeatText }}</text>
       </view>
-      <text class="place-tip">位置来自钓友供稿，仅供参考，请以现场实际情况为准</text>
+      <!-- 定位：点按查看地图与导航 -->
+      <view wx:if="{{ view.hasGeo }}" class="spot-geo" hover-class="press" bindtap="onNavigate">
+        <text class="spot-geo-name">📍 {{ view.placeName || view.areaText }}</text>
+        <text class="spot-geo-action">地图 / 导航 ›</text>
+      </view>
+      <text class="spot-tip">这里展示的是钓友常出没的大致范围，不代表可下竿的具体位置；请遵守当地渔业与安全管理规定，自行评估天气、潮汐与人身安全风险。</text>
     </view>
 
     <!-- 现场图片：鱼获 / 环境全景 / 垂钓位置 -->
@@ -252,8 +249,20 @@
 
     <!-- 免责与来源 -->
     <view class="footer-note">
-      <text class="footer-text">钓友供稿 · 管理员整理，仅供参考。潮汐与海况存在误差，钓点信息不构成安全建议，请以现场情况为准。</text>
+      <text class="footer-text">钓友供稿 · 管理员整理，仅供参考。潮汐与海况存在误差，出没地信息仅表示大致片区热度，不构成安全或出行建议，请以现场情况为准。</text>
       <text wx:if="{{ view.tideSource }}" class="footer-text footer-source">潮汐数据来源：{{ view.tideSource }}</text>
+    </view>
+
+    <!-- 分享入口：好友卡片可直接唤起，朋友圈只能引导到右上角菜单 -->
+    <view class="share-bar">
+      <button class="share-btn share-btn-friend" open-type="share" hover-class="press">
+        <text class="share-btn-icon">💬</text>
+        <text>分享给好友</text>
+      </button>
+      <view class="share-btn share-btn-timeline" hover-class="press" bindtap="onTimelineShareTap">
+        <text class="share-btn-icon">🌤️</text>
+        <text>分享到朋友圈</text>
+      </view>
     </view>
 
     <view class="safe-bottom"></view>

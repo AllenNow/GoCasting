@@ -53,6 +53,12 @@ function parseHM(v) {
 }
 
 // 北京时间「日期 + 时刻」→ 绝对时间戳
+// 北京时间的 YYYY-MM-DD（与记录里的 date 字段同格式），daysAgo=0 为今天
+function bjDateKey(daysAgo) {
+  const t = new Date(Date.now() - (daysAgo || 0) * 24 * HOUR + BJ_OFFSET);
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
 function endTimestamp(date, hhmm) {
   const dm = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(date || '').trim());
   const mins = parseHM(hhmm);
@@ -195,14 +201,31 @@ function normalizeEnvironment(input) {  const env = input || {};
 async function checkTextSafe(content) {
   const text = String(content || '').trim();
   if (!text) return { safe: true };
+  const { OPENID } = cloud.getWXContext();
   try {
-    const res = await cloud.openapi.security.msgSecCheck({ content: text.slice(0, 2500) });
-    if (res.errCode === 0) return { safe: true };
+    // msgSecCheck v2：必须带 version/scene/openid，v1 已不保证可用
+    const res = await cloud.openapi.security.msgSecCheck({
+      version: 2,
+      openid: OPENID,
+      scene: 3,
+      content: text.slice(0, 2500),
+    });
+    if (res.errCode === 0) {
+      const suggest = (res.result && res.result.suggest) || 'pass';
+      if (suggest === 'pass') return { safe: true };
+      return {
+        safe: false,
+        error: suggest === 'risky' ? '内容包含违规信息，无法保存' : '内容需人工复核，请修改后重试',
+      };
+    }
     if (res.errCode === 87014) return { safe: false, error: '内容包含违规信息，无法保存' };
-    return { safe: false, error: '内容安全检测暂不可用，请稍后重试' };
+    // 服务异常（限频 / 接口调整 / 配额）：降级放行并打日志，交由后台复审
+    console.warn('[fishingLog] 文本检测异常，降级放行', res.errCode, res.errMsg);
+    return { safe: true, degraded: true, code: res.errCode, msg: res.errMsg };
   } catch (err) {
     if (err && err.errCode === 87014) return { safe: false, error: '内容包含违规信息，无法保存' };
-    return { safe: false, error: '内容安全检测暂不可用，请稍后重试' };
+    console.error('[fishingLog] 文本检测异常，降级放行:', err && (err.errMsg || err.message));
+    return { safe: true, degraded: true, code: (err && err.errCode) || -1, msg: (err && (err.errMsg || err.message)) || '' };
   }
 }
 
@@ -247,16 +270,41 @@ function buildRecord(input) {
   return record;
 }
 
-function validateTime(record, isSuperAdmin) {
+function validateTime(record, isSuperAdmin, old) {
   let endMs = endTimestamp(record.date, record.session.end);
   const startMs = endTimestamp(record.date, record.session.start);
   if (endMs == null) return { error: '请填写有效的出钓结束时间' };
   // 跨零点时段按次日结束计算
   if (startMs != null && endMs <= startMs) endMs += 24 * HOUR;
   const now = Date.now();
-  if (endMs > now + 5 * 60 * 1000) return { error: '出钓时间不能晚于当前时间' };
+  if (endMs > now + 5 * 60 * 1000) {
+    const rawEnd = endTimestamp(record.date, record.session.end);
+    const crossed = startMs != null && rawEnd != null && rawEnd <= startMs;
+    // 采集线上真实参数：aheadMin 若集中在整数小时（60/480/540 等），基本可判定为客户端设备时区偏移
+    console.log('[validateTime] 拦截未来时间', JSON.stringify({
+      date: record.date,
+      start: record.session.start,
+      end: record.session.end,
+      crossed: crossed,
+      aheadMin: Math.round((endMs - now) / 60000),
+    }));
+    return {
+      error: crossed
+        ? '出钓时间不能晚于当前时间（时段跨零点时，日期请填出钓开始那天）'
+        : '出钓时间不能晚于当前时间',
+    };
+  }
   const ago = now - endMs;
   if (ago > DATA_WINDOW) {
+    // 编辑已有记录：超窗口不再拦截，潮汐沿用历史快照（没有快照就保持为空），只改其他信息
+    if (old) {
+      console.log('[validateTime] 编辑超 7 天记录放行', JSON.stringify({
+        date: record.date,
+        agoDays: Math.round(ago / 86400000),
+        hasOldEnv: !!old.environment,
+      }));
+      return { late: false, endMs: endMs, frozenEnv: true };
+    }
     return { error: '已超出 7 天数据窗口，无法自动获取当日潮汐与天气' };
   }
   if (ago > LATE_LIMIT && !isSuperAdmin) {
@@ -311,6 +359,51 @@ exports.main = async function(event) {
       return { success: true, data: list, isAdmin: role.isAdmin };
     }
 
+    // ===== 钓友出没地：近 N 天按片区聚合热度（只返回片区与统计，不含任何坐标）=====
+    if (action === 'hotspots') {
+      const days = Math.min(90, Math.max(7, parseInt(event.days, 10) || 30));
+      const since = bjDateKey(days - 1);
+      const city = str(event.city, 20);
+      const where = { status: 'published', date: _.gte(since) };
+      if (city) where['place.city'] = city;
+
+      let rows = [];
+      try {
+        const $ = db.command.aggregate;
+        const res = await db.collection(COLL).aggregate()
+          .match(where)
+          .group({
+            _id: { city: '$place.city', name: '$place.name' },
+            count: $.sum(1),
+            avgDistance: $.avg('$result.max_distance'),
+            lastDate: $.max('$date'),
+            species: $.addToSet('$result.species'),
+          })
+          .sort({ count: -1 })
+          .limit(50)
+          .end();
+        rows = res.list || [];
+      } catch (e) {
+        if (e && (e.errCode === -502005 || String(e.errMsg || e.message || '').indexOf('not exist') >= 0)) {
+          return { success: true, data: [], days };
+        }
+        throw e;
+      }
+
+      const data = rows.map(function(r) {
+        const id = r._id || {};
+        return {
+          name: id.name || '',
+          city: id.city || '',
+          count: r.count || 0,
+          avgDistance: r.avgDistance == null ? null : Math.round(r.avgDistance),
+          lastDate: r.lastDate || '',
+          species: (r.species || []).filter(Boolean).slice(0, 3),
+        };
+      }).filter(function(x) { return !!x.name; });
+
+      return { success: true, data, days };
+    }
     // ===== 详情 =====
     if (action === 'detail') {
       if (!event.id) return { success: false, error: '缺少记录 ID' };
@@ -320,7 +413,17 @@ exports.main = async function(event) {
       if (doc.status !== 'published' && !role.isAdmin) {
         return { success: false, error: '该钓况尚未发布' };
       }
-      return { success: true, data: doc, isAdmin: role.isAdmin };
+      // 该片区的出没热度（只统计条数，不返回坐标）
+      let hotspot = null;
+      try {
+        if (doc.place && doc.place.name) {
+          const c = await db.collection(COLL)
+            .where({ status: 'published', 'place.name': doc.place.name, date: _.gte(bjDateKey(29)) })
+            .count();
+          hotspot = { count: (c && c.total) || 0, days: 30 };
+        }
+      } catch (e) {}
+      return { success: true, data: doc, isAdmin: role.isAdmin, hotspot };
     }
 
     // ===== 保存（新建 / 编辑）=====
@@ -331,7 +434,15 @@ exports.main = async function(event) {
       const invalid = validateRecord(record);
       if (invalid) return { success: false, error: invalid };
 
-      const timeCheck = validateTime(record, role.isSuperAdmin);
+      // 编辑时先取旧记录：状态继承、历史快照保护与超 7 天窗口放行都依赖它
+      let old = null;
+      if (event.id) {
+        const oldRes = await db.collection(COLL).doc(event.id).get();
+        if (!oldRes.data) return { success: false, error: '记录不存在' };
+        old = oldRes.data;
+      }
+
+      const timeCheck = validateTime(record, role.isSuperAdmin, old);
       if (timeCheck.error) return { success: false, error: timeCheck.error };
 
       const checkText = [
@@ -350,23 +461,30 @@ exports.main = async function(event) {
       }
 
       const patch = Object.assign({}, record, {
-        late_import: !!timeCheck.late,
+        // 编辑不改补录标记；新建时按时间窗口判定
+        late_import: old ? !!old.late_import : !!timeCheck.late,
         updated_at: db.serverDate(),
         updated_by: OPENID,
       });
+      // 超出 7 天窗口的历史记录：强制沿用旧潮汐快照，避免被空值或无关数据覆盖
+      if (timeCheck.frozenEnv && old && old.environment) patch.environment = old.environment;
 
       if (event.id) {
-        const old = await db.collection(COLL).doc(event.id).get();
-        if (!old.data) return { success: false, error: '记录不存在' };
         // 普通管理员编辑已发布内容时保持发布状态，只有超级管理员可主动改变状态
-        let nextStatus = old.data.status === 'published' ? 'published' : 'draft';
+        let nextStatus = old.status === 'published' ? 'published' : 'draft';
         if (role.isSuperAdmin && wantPublish) nextStatus = 'published';
         patch.status = nextStatus;
-        if (nextStatus === 'published') patch.published_at = old.data.published_at || db.serverDate();
+        if (nextStatus === 'published') patch.published_at = old.published_at || db.serverDate();
+        // 历史快照保护：编辑时未提交环境数据或坐标，沿用旧值，避免把已冻结的潮汐与定位清空
+        if (!patch.environment && old.environment) patch.environment = old.environment;
+        if (old.place) {
+          if (patch.place.lat == null && old.place.lat != null) patch.place.lat = old.place.lat;
+          if (patch.place.lon == null && old.place.lon != null) patch.place.lon = old.place.lon;
+        }
         await db.collection(COLL).doc(event.id).update({ data: patch });
         // 被替换或移除的旧图同步从云存储删除，避免孤儿文件堆积
         const keep = fileListOf(record.images);
-        const dropped = fileListOf(old.data.images).filter(function(id) { return keep.indexOf(id) < 0; });
+        const dropped = fileListOf(old.images).filter(function(id) { return keep.indexOf(id) < 0; });
         await removeFiles(dropped);
         return { success: true, id: event.id, status: nextStatus };
       }

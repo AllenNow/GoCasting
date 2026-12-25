@@ -6,7 +6,7 @@
   <!-- ===== A. 系列头部（仅在有实拍图时展示，无图不占位） ===== -->
   <!-- 图片只负责展示产品，品牌/系列名统一由下方 info-header 承担，避免重复 -->
   <view wx:if="{{heroSrc}}" class="hero-section hero-section-image">
-    <image class="hero-image" src="{{heroSrc}}" mode="aspectFill"
+    <image class="hero-image" src="{{heroSrc}}" mode="aspectFit"
            bindtap="previewSeriesImage" binderror="onHeroError" />
     <view class="hero-market-badge">{{series.market === 'CN' ? '中国行货' : '日版'}}</view>
   </view>
@@ -14,14 +14,14 @@
   <!-- ===== B. 系列信息头 ===== -->
   <view class="info-header">
     <view class="info-top-row">
-      <text class="info-brand">{{series.brand}}</text>
+      <text class="info-brand">{{series.brand_label}}</text>
     </view>
     <text class="info-name">{{series.series_name}}</text>
     <view class="info-tier-row">
       <text wx:if="{{tierLabel}}" class="tier-badge tier-{{series.price_tier}}">{{tierLabel}}</text>
       <text class="info-tier-hint">定位参考</text>
     </view>
-    <text class="tier-note">定位级别（入门/进阶/中端/高阶/旗舰）依据官方产品线排序整理，仅作品级参考，不代表官方定价或品质评价。</text>
+    <text class="tier-note">定位级别（入门/进阶/中端/高阶/顶级）依据官方产品线排序整理，仅作品级参考，不代表官方定价或品质评价。</text>
 
     <!-- 品牌官网入口：仅复制链接，不在小程序内展示官方内容 -->
     <view wx:if="{{series.official_url}}" class="official-link" hover-class="press-dim" bindtap="onCopyOfficialUrl">
@@ -35,6 +35,13 @@
         {{series.market === 'CN' ? '中国行货' : '日版'}}
       </view>
     </view>
+
+    <!-- 导环配置（系列级统一规格，无数据不展示） -->
+    <view wx:if="{{guideText}}" class="guide-row">
+      <text class="guide-label">导环配置</text>
+      <text class="guide-value">{{guideText}}</text>
+    </view>
+    <text wx:if="{{guideText && series.guide_note}}" class="guide-note">{{series.guide_note}}</text>
 
     <view wx:if="{{series.scenario.length > 0}}" class="scenario-row">
       <text wx:for="{{series.scenario}}" wx:for-item="sc" wx:key="*this" class="scenario-tag">{{sc}}</text>

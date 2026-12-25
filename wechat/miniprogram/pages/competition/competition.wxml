@@ -44,11 +44,25 @@
     </view>
   </view>
 
-  <!-- 加载骨架 -->
+  <!-- 加载骨架：结构对齐真实榜单卡（标题+状态 → 日期/地点 → 前三名 → 简介 → 上榜数） -->
   <view wx:if="{{ loading }}" class="skeleton-wrap">
-    <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="skeleton-card">
-      <view class="sk sk-title"></view>
-      <view class="sk sk-meta"></view>
+    <view wx:for="{{ [1, 2] }}" wx:key="*this" class="skeleton-card">
+      <view class="sk-row">
+        <view class="sk sk-name shimmer"></view>
+        <view class="sk sk-badge shimmer"></view>
+      </view>
+      <view class="sk-row sk-row--meta">
+        <view class="sk sk-period shimmer"></view>
+        <view class="sk sk-loc shimmer"></view>
+      </view>
+      <view class="sk-podium">
+        <view wx:for="{{ [1, 2, 3] }}" wx:for-item="p" wx:key="*this" class="sk sk-podium-line shimmer"></view>
+      </view>
+      <view class="sk sk-desc shimmer"></view>
+      <view class="sk-row sk-row--foot">
+        <view class="sk sk-count shimmer"></view>
+        <view class="sk sk-arrow shimmer"></view>
+      </view>
     </view>
   </view>
 

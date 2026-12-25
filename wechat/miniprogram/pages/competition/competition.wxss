@@ -97,7 +97,9 @@
   font-weight: 600;
 }
 
-/* ===== 骨架屏 ===== */
+/* ===== 骨架屏 =====
+   结构对齐真实榜单卡片：标题+状态 → 日期/地点 → 前三名 → 简介 → 上榜数
+   浅灰块统一扫光，两张卡错开延迟 */
 .skeleton-wrap { padding: 16rpx 24rpx; }
 
 .skeleton-card {
@@ -105,16 +107,70 @@
   border-radius: 20rpx;
   padding: 28rpx;
   margin-bottom: 16rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
 }
 
 .sk {
-  background: #ececec;
+  background: #eef1ef;
   border-radius: 8rpx;
-  margin-bottom: 16rpx;
 }
 
-.sk-title { height: 36rpx; width: 60%; }
-.sk-meta  { height: 26rpx; width: 80%; margin-bottom: 0; }
+.sk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.sk-name  { width: 62%; height: 34rpx; }
+.sk-badge { width: 88rpx; height: 30rpx; border-radius: 999rpx; }
+
+.sk-row--meta { margin-top: 20rpx; justify-content: flex-start; gap: 20rpx; }
+.sk-period { width: 44%; height: 24rpx; }
+.sk-loc    { width: 22%; height: 24rpx; }
+
+/* 前三名区域：对应真实卡片的浅黄底块 */
+.sk-podium {
+  margin-top: 20rpx;
+  padding: 12rpx 16rpx;
+  border-radius: 16rpx;
+  background: #fffdf7;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+.sk-podium-line { width: 100%; height: 24rpx; }
+
+.sk-desc { width: 86%; height: 24rpx; margin-top: 20rpx; }
+
+.sk-row--foot {
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #f0f0f0;
+}
+.sk-count { width: 132rpx; height: 24rpx; }
+.sk-arrow { width: 14rpx; height: 22rpx; border-radius: 4rpx; }
+
+/* 扫光：自左向右掠过 */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  animation: sk-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes sk-shimmer {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(260%); }
+}
+.skeleton-card:nth-child(2) .shimmer::after { animation-delay: 0.18s; }
 
 /* ===== 空状态 ===== */
 .empty-state {

@@ -155,6 +155,36 @@
   color: var(--color-accent);
 }
 
+/* 导环配置：系列级统一规格 */
+.guide-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  margin-top: 14rpx;
+  padding: 12rpx 18rpx;
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+}
+.guide-label {
+  flex-shrink: 0;
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+  line-height: 1.5;
+}
+.guide-value {
+  flex: 1;
+  font-size: 24rpx;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+.guide-note {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: var(--color-text-hint);
+  line-height: 1.5;
+}
+
 .scenario-row {
   display: flex;
   flex-wrap: wrap;
@@ -760,7 +790,8 @@
 .tier-2 { background: #e8f4ee; color: #2f8f6b; }
 .tier-3 { background: #e3f1ea; color: #1a7f5a; }
 .tier-4 { background: #e6eff9; color: #2f6fb5; }
-.tier-5 { background: #fbf0e2; color: #b47a2a; }
+.tier-5 { background: #f7e8ef; color: #a8447a; }
+.tier-6 { background: #f7e8ef; color: #a8447a; }
 
 /* 阵容卡内的规格提示 */
 .lineup-spec-hint {

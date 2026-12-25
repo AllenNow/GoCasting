@@ -393,15 +393,92 @@ const SPECIES_DATA = [
   },
 ];
 
+// 云端数据统一补齐字段，避免 wxml 取到 undefined
+function normalize(raw) {
+  const s = raw || {};
+  return {
+    id: Number(s.id),
+    name: s.name || '',
+    en: s.en || '',
+    pinyin: s.pinyin || '',
+    latin: s.latin || '',
+    icon: s.icon || '🐟',
+    category: s.category || '其他',
+    color: s.color || '#b8a060',
+    habitat: s.habitat || '',
+    season: s.season || '',
+    size: s.size || '',
+    weight: s.weight || '',
+    bait: s.bait || '',
+    rig: s.rig || '',
+    rodPower: s.rodPower || '',
+    tips: s.tips || '',
+    alias: s.alias || '',
+    image: s.image || '',
+    imageCredit: s.imageCredit || '',
+    imageSource: s.imageSource || '',
+    sort_order: s.sort_order == null ? 0 : Number(s.sort_order),
+  };
+}
+
 Page({
   data: {
-    allSpecies: SPECIES_DATA,
+    allSpecies: SPECIES_DATA,   // 当前展示的数据源（云端优先，未导入时用内置常量）
     filtered: SPECIES_DATA,
     categories: CATEGORIES,
     activeCategory: 'all',
     keyword: '',
     selectedId: null,
     selectedItem: null,
+    isAdmin: false,             // 超级管理员：显示编辑入口
+    serverEmpty: false,         // 云端集合为空：仍在内置数据上浏览
+  },
+
+  onLoad() {
+    this.loadSpecies();
+  },
+
+  onShow() {
+    // 从编辑页返回后刷新列表
+    if (this._needReload) {
+      this._needReload = false;
+      this.loadSpecies();
+    }
+  },
+
+  // 读取云端鱼种资料；集合为空或调用失败时沿用内置数据，保证页面始终可用
+  loadSpecies() {
+    const that = this;
+    return wx.cloud.callFunction({ name: 'speciesService', data: { action: 'list' } })
+      .then(res => {
+        const r = (res && res.result) || {};
+        if (!r.ok) throw new Error(r.message || '加载失败');
+        const list = r.list || [];
+        const isAdmin = !!r.isSuper;
+        if (!list.length) {
+          that.setData({ isAdmin, serverEmpty: true });
+          that._applyFilter(that.data.keyword, that.data.activeCategory);
+          return;
+        }
+        that.setData({
+          allSpecies: list.map(normalize),
+          isAdmin,
+          serverEmpty: false,
+        });
+        that._applyFilter(that.data.keyword, that.data.activeCategory);
+        that._syncSelected();
+      })
+      .catch(err => {
+        console.warn('鱼种资料加载失败，使用内置数据', err);
+      });
+  },
+
+  // 数据刷新后同步详情弹窗内容（编辑保存返回时避免看到旧文案）
+  _syncSelected() {
+    const id = this.data.selectedId;
+    if (!id) return;
+    const item = (this.data.allSpecies || []).find(s => s.id === id) || null;
+    this.setData({ selectedItem: item, selectedId: item ? id : null });
   },
 
   // ── 科目 Tab 切换 ──
@@ -420,15 +497,16 @@ Page({
 
   _applyFilter(kw, category) {
     const kwLow = (kw || '').toLowerCase();
-    let result = SPECIES_DATA;
+    const source = this.data.allSpecies || SPECIES_DATA;
+    let result = source;
 
     if (category && category !== 'all') {
       result = result.filter(s => s.category === category);
     }
     if (kwLow) {
       result = result.filter(s =>
-        s.name.toLowerCase().includes(kwLow) ||
-        s.en.toLowerCase().includes(kwLow) ||
+        (s.name || '').toLowerCase().includes(kwLow) ||
+        (s.en || '').toLowerCase().includes(kwLow) ||
         (s.latin && s.latin.toLowerCase().includes(kwLow)) ||
         (s.alias && s.alias.toLowerCase().includes(kwLow)) ||
         (s.tips && s.tips.includes(kw))
@@ -440,12 +518,56 @@ Page({
   // ── 卡片点击 ──
   onTap(e) {
     const id = Number(e.currentTarget.dataset.id);
-    const item = SPECIES_DATA.find(s => s.id === id);
+    const item = (this.data.allSpecies || []).find(s => s.id === id);
     this.setData({ selectedId: id, selectedItem: item });
   },
 
   closeDetail() {
     this.setData({ selectedId: null, selectedItem: null });
+  },
+
+  // ── 超管：编辑当前鱼种（保存后返回本页会重新拉取）──
+  onEditSpecies() {
+    const item = this.data.selectedItem;
+    if (!item) return;
+    if (this.data.serverEmpty) {
+      wx.showToast({ title: '请先把内置数据导入云端', icon: 'none' });
+      return;
+    }
+    this._needReload = true;
+    wx.navigateTo({ url: '/pages/admin/species-edit?id=' + item.id });
+  },
+
+  // ── 超管：把内置数据一次性导入云数据库 ──
+  onSeed() {
+    const that = this;
+    wx.showModal({
+      title: '导入到云端',
+      content: '把当前内置的 ' + SPECIES_DATA.length + ' 条鱼种资料写入云数据库，之后可在页面上直接编辑。已存在的记录会被跳过。',
+      confirmText: '开始导入',
+      success: function(res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '导入中', mask: true });
+        wx.cloud.callFunction({
+          name: 'speciesService',
+          data: { action: 'seed', items: SPECIES_DATA },
+        })
+          .then(function(r) {
+            wx.hideLoading();
+            const ret = (r && r.result) || {};
+            if (!ret.ok) {
+              wx.showToast({ title: ret.message || '导入失败', icon: 'none' });
+              return;
+            }
+            wx.showToast({ title: '已导入 ' + ret.inserted + ' 条', icon: 'success' });
+            that.loadSpecies();
+          })
+          .catch(function() {
+            wx.hideLoading();
+            wx.showToast({ title: '导入失败，请重试', icon: 'none' });
+          });
+      },
+    });
   },
 });
 

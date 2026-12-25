@@ -17,6 +17,23 @@
 
 .form-input-gap { margin-top: 12rpx; }
 
+/* 导环配置：两列材质选择 */
+.guide-edit-grid {
+  display: flex;
+  gap: 16rpx;
+}
+
+.guide-edit-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.guide-edit-label {
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+  margin-bottom: 8rpx;
+}
+
 .form-hint {
   display: block;
   font-size: 22rpx;
@@ -125,6 +142,63 @@
 }
 
 .btn-disabled { opacity: 0.6; }
+
+/* 新增模式：品类选择芯片 */
+.required {
+  color: #c2453a;
+}
+.cat-row {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+.cat-chip {
+  padding: 14rpx 40rpx;
+  border-radius: 100rpx;
+  border: 1rpx solid var(--color-border, #e5e5e5);
+  font-size: 26rpx;
+  color: var(--color-text-secondary);
+  background: #fff;
+}
+.cat-chip-on {
+  border-color: var(--color-primary, #1a7f5a);
+  color: var(--color-primary, #1a7f5a);
+  background: rgba(26, 127, 90, 0.08);
+  font-weight: 600;
+}
+
+/* 危险操作：彻底删除整个系列 */
+.danger-group {
+  margin-top: 56rpx;
+  padding: 24rpx;
+  border: 1rpx solid #f0d4d0;
+  border-radius: var(--radius-md);
+  background: #fdf6f5;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+.danger-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #b3382c;
+}
+.danger-hint {
+  font-size: 22rpx;
+  color: #a06b62;
+  line-height: 1.5;
+}
+.danger-btn {
+  margin-top: 8rpx;
+  text-align: center;
+  padding: 24rpx;
+  border-radius: var(--radius-md);
+  border: 1rpx solid #dc9a92;
+  color: #b3382c;
+  font-size: 28rpx;
+  font-weight: 600;
+  background: #fff;
+}
 
 /* 产品特性：逐条编辑 */
 .feature-edit-row {

@@ -31,6 +31,34 @@
     <text class="source-note-text">钓友供稿 · 管理员整理，含当日潮汐、海况与打法，可作出钓参照，仅供参考</text>
   </view>
 
+  <!-- 钓友出没地：近 30 天片区热度，只到片区不到具体钓位 -->
+  <view wx:if="{{ !singlePage && hotspots.length }}" class="hotspot-block">
+    <view class="hotspot-head">
+      <text class="hotspot-title">钓友出没地</text>
+      <text class="hotspot-sub">近 30 天 · 点按只看该片区</text>
+    </view>
+    <scroll-view scroll-x class="hotspot-scroll" enable-flex>
+      <view
+        wx:for="{{ hotspots }}"
+        wx:key="name"
+        class="hotspot-card {{ activeSpot === item.name ? 'hotspot-card--active' : '' }}"
+        hover-class="press-dim"
+        bindtap="onSpotTap"
+        data-name="{{ item.name }}"
+      >
+        <text class="hotspot-name">{{ item.displayName }}</text>
+        <text class="hotspot-heat">{{ item.heatText }}</text>
+        <text wx:if="{{ item.metaText }}" class="hotspot-meta">{{ item.metaText }}</text>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 已选片区 -->
+  <view wx:if="{{ !singlePage && activeSpot }}" class="spot-filter-bar">
+    <text class="spot-filter-text">只看「{{ activeSpot }}一带」</text>
+    <text class="spot-filter-clear" catchtap="onSpotTap" data-name="{{ activeSpot }}">取消</text>
+  </view>
+
   <!-- 单页模式：云开发不可用，引导用户前往小程序 -->
   <view wx:if="{{ singlePage }}" class="empty-state page-reveal">
     <text class="empty-icon">📱</text>
@@ -39,9 +67,19 @@
   </view>
 
   <view wx:elif="{{ loading }}" class="skeleton-wrap">
-    <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="skeleton-card">
-      <view class="sk sk-title"></view>
-      <view class="sk sk-meta"></view>
+    <!-- 骨架卡片：结构对齐真实钓况卡（日期/潮汐 → 钓点 → 鱼种主行 → 天气 → 钓友） -->
+    <view wx:for="{{ [1, 2, 3] }}" wx:key="*this" class="skeleton-card">
+      <view class="sk-row">
+        <view class="sk sk-date shimmer"></view>
+        <view class="sk sk-pill shimmer"></view>
+      </view>
+      <view class="sk sk-place shimmer"></view>
+      <view class="sk sk-catch shimmer"></view>
+      <view class="sk sk-weather shimmer"></view>
+      <view class="sk-row sk-row--foot">
+        <view class="sk sk-author shimmer"></view>
+        <view class="sk sk-arrow shimmer"></view>
+      </view>
     </view>
   </view>
 

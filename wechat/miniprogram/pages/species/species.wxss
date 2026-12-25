@@ -232,6 +232,49 @@
   text-align: center;
 }
 
+/* ===== 超管：数据导入提示条 ===== */
+.admin-tip {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin: 16rpx 20rpx 0;
+  padding: 16rpx 20rpx;
+  background: #fff8e6;
+  border-radius: var(--radius-sm);
+}
+
+.admin-tip-text {
+  flex: 1;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: var(--color-accent);
+}
+
+.admin-tip-btn {
+  flex-shrink: 0;
+  padding: 8rpx 24rpx;
+  font-size: 22rpx;
+  color: #fff;
+  background: var(--color-primary);
+  border-radius: 100rpx;
+}
+
+/* ===== 详情头部操作区 ===== */
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  align-self: flex-start;
+}
+
+.detail-edit {
+  font-size: 22rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 100rpx;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
 /* ===== 鱼种实拍图（有授权图片时展示） ===== */
 .species-photo {
   width: 100%;

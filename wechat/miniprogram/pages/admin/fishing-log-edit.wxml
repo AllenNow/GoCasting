@@ -28,8 +28,8 @@
     </view>
 
     <view class="row">
-      <text class="row-label">沙滩名称</text>
-      <input class="row-input" value="{{ form.placeName }}" data-field="placeName" bindinput="onFieldInput" placeholder="如 白城沙滩（不公开精确坐标）" placeholder-class="ph" />
+      <text class="row-label">钓点名称</text>
+      <input class="row-input" value="{{ form.placeName }}" data-field="placeName" bindinput="onFieldInput" placeholder="填写片区级名称，如 五缘湾" placeholder-class="ph" />
     </view>
 
     <view class="row row--action" hover-class="press" bindtap="onPickLocation">
@@ -78,7 +78,7 @@
   <view class="card">
     <view class="card-head">
       <text class="card-title">当日潮汐与海况</text>
-      <text class="card-hint">{{ envState === 'ready' ? '系统已自动获取' : '' }}</text>
+      <text class="card-hint">{{ envState === 'ready' ? (envTip || (isEdit ? '历史快照，编辑不重算' : '系统已自动获取')) : '' }}</text>
     </view>
 
     <view wx:if="{{ envState === 'loading' }}" class="env-state">正在获取当日 24 小时数据…</view>

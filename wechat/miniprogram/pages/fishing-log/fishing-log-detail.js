@@ -17,6 +17,7 @@ Page({
     loading: true,
     errorMsg: '',
     singlePage: false,
+    single: { title: '', meta: '' },
     isAdmin: false,
     view: {},
     chart: {},
@@ -25,18 +26,56 @@ Page({
   },
 
   onLoad: function(options) {
-    this.id = options.id || '';
-    // 单页模式（未打开过小程序的用户点开分享卡片）：云开发不可用，直接展示引导
+    this.id = (options && options.id) || '';
+    // 单页模式（未打开过小程序的用户点开分享卡片/朋友圈）：云开发不可用，
+    // 只能用分享时带过来的参数渲染摘要
     if (isSinglePageMode()) {
-      this.setData({ singlePage: true, loading: false });
+      this.setData({
+        singlePage: true,
+        loading: false,
+        single: this._singleFromQuery(options),
+      });
       return;
     }
+    // 朋友圈分享只支持右上角菜单触发，这里同时开启两个菜单项
+    this._timelineReady = this._supportTimeline();
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     if (!this.id) {
       this.setData({ loading: false, errorMsg: '缺少钓况 ID' });
       return;
     }
     this.load();
+  },
+
+  // 朋友圈分享需要基础库 2.11.3+
+  _supportTimeline: function() {
+    try {
+      var sdk = (wx.getAppBaseInfo ? wx.getAppBaseInfo().SDKVersion : wx.getSystemInfoSync().SDKVersion) || '';
+      var p = sdk.split('.').map(function(n) { return parseInt(n, 10) || 0; });
+      if (p[0] > 2) return true;
+      if (p[0] < 2) return false;
+      if (p[1] > 11) return true;
+      if (p[1] < 11) return false;
+      return p[2] >= 3;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  // 单页模式的参数摘要：p=地点 d=日期 s=鱼种与数量
+  _singleFromQuery: function(options) {
+    var o = options || {};
+    var dec = function(v) {
+      if (!v) return '';
+      try { return decodeURIComponent(v); } catch (e) { return String(v); }
+    };
+    var p = dec(o.p);
+    var d = dec(o.d);
+    var s = dec(o.s);
+    return {
+      title: [p, s].filter(Boolean).join(' · ') || '钓况实录',
+      meta: [d, s].filter(Boolean).join(' · '),
+    };
   },
 
   load: function() {
@@ -51,7 +90,7 @@ Page({
         that.setData({ loading: false, errorMsg: result.error || '钓况不存在' });
         return;
       }
-      that._render(result.data, result.isAdmin);
+      that._render(result.data, result.isAdmin, result.hotspot);
     }).catch(function(err) {
       // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
       if (isSinglePageError(err)) {
@@ -63,7 +102,7 @@ Page({
     });
   },
 
-  _render: function(doc, isAdmin) {
+  _render: function(doc, isAdmin, hotspot) {
     var env = doc.environment || {};
     var session = doc.session || {};
     var bite = doc.bite_window || {};
@@ -72,12 +111,23 @@ Page({
     var place = doc.place || {};
     var chart = chartUtil.buildDayChart(env);
 
-    // 钓点坐标：仅当经纬度都有效时展示地图与导航入口
+    // 定位：经纬度都有效时提供地图查看与导航入口
     var lat = place.lat != null ? Number(place.lat) : null;
     var lon = place.lon != null ? Number(place.lon) : null;
     var hasGeo = lat != null && lon != null
       && isFinite(lat) && isFinite(lon)
       && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+
+    // 出没地：片区文字 + 热度；同时在有坐标时提供定位入口
+    var areaText = '';
+    if (place.name) {
+      areaText = /一带$|沿海$/.test(place.name) ? place.name : place.name + '一带';
+    } else if (place.city) {
+      areaText = place.city + '沿海';
+    }
+    var spotHeatText = (hotspot && hotspot.count)
+      ? '近 ' + (hotspot.days || 30) + ' 天 ' + hotspot.count + ' 条钓况'
+      : '';
 
     var sessionBand = chartUtil.bandOf(session.start, session.end);
     var biteBand = (bite.start && bite.end) ? chartUtil.bandOf(bite.start, bite.end) : null;
@@ -115,12 +165,12 @@ Page({
         placeText: [place.city, place.name].filter(Boolean).join(' · ') || '未填写地点',
         placeName: place.name || '',
         placeCity: place.city || '',
+        // 出没地：片区文字 + 热度
+        areaText: areaText,
+        spotHeatText: spotHeatText,
         hasGeo: hasGeo,
         latitude: hasGeo ? lat : 0,
         longitude: hasGeo ? lon : 0,
-        mapMarkers: hasGeo
-          ? [{ id: 1, latitude: lat, longitude: lon, width: 28, height: 28 }]
-          : [],
         sessionText: session.start && session.end
           ? session.start + '–' + session.end + (sessionBand ? '（' + sunUtil.durationText(sessionBand.minutes) + '）' : '')
           : '',
@@ -147,22 +197,23 @@ Page({
         tideSource: env.tideSource || '',
       },
     });
+    this._prepareShareImage(gallery);
   },
 
   onEdit: function() {
     wx.navigateTo({ url: '/pages/admin/fishing-log-edit?id=' + this.id });
   },
 
-  // 打开地图导航（地图卡片或「导航」按钮点击）
+  // 定位：打开微信内置地图，可直接查看位置并导航
   onNavigate: function() {
     var v = this.data.view || {};
     if (!v.hasGeo) return;
     wx.openLocation({
       latitude: v.latitude,
       longitude: v.longitude,
-      name: v.placeName || v.placeText || '钓点',
+      name: v.placeName || v.areaText || '钓点位置',
       address: v.placeText || '',
-      scale: 16,
+      scale: 15,
       fail: function(err) {
         console.error('[fishing-log-detail] 打开地图失败', err);
         wx.showToast({ title: '打开地图失败', icon: 'none' });
@@ -200,14 +251,61 @@ Page({
     return parts.join(' · ');
   },
 
+  // 朋友圈卡片图：用首张鱼获照的 https 临时链接（fileID 不支持直接作为分享图）
+  _prepareShareImage: function(images) {
+    var that = this;
+    var first = (images || [])[0];
+    if (!first || !first.fileID) return;
+    var fid = first.fileID;
+    if (fid.indexOf('cloud://') !== 0) {
+      that._shareImage = fid;
+      return;
+    }
+    wx.cloud.getTempFileURL({ fileList: [fid] }).then(function(res) {
+      var f = (res.fileList || [])[0];
+      if (f && f.tempFileURL) that._shareImage = f.tempFileURL;
+    }).catch(function() {});
+  },
+
+  // 微信限制：朋友圈分享只能由右上角菜单触发，按钮只能做引导
+  onTimelineShareTap: function() {
+    if (!this._timelineReady) {
+      wx.showModal({
+        title: '当前微信版本不支持',
+        content: '分享到朋友圈需要微信 7.0.9 及以上版本，请升级微信后再试。',
+        showCancel: false,
+        confirmText: '知道了',
+      });
+      return;
+    }
+    wx.showModal({
+      title: '分享到朋友圈',
+      content: '微信不支持按钮直接唤起朋友圈分享。请点击右上角「···」，选择「分享到朋友圈」。',
+      showCancel: false,
+      confirmText: '知道了',
+    });
+  },
+
   onShareAppMessage: function() {
-    return {
+    var payload = {
       title: this._shareTitle(),
       path: '/pages/fishing-log/fishing-log-detail?id=' + this.id,
     };
+    if (this._shareImage) payload.imageUrl = this._shareImage;
+    return payload;
   },
 
   onShareTimeline: function() {
-    return { title: this._shareTitle(), query: 'id=' + this.id };
+    var v = this.data.view || {};
+    var q = 'id=' + this.id;
+    // 朋友圈打开是单页模式，云开发不可用，摘要靠参数带过去
+    if (v.placeText) q += '&p=' + encodeURIComponent(v.placeText);
+    if (v.dateText) q += '&d=' + encodeURIComponent(v.dateText);
+    if (v.species && v.species !== '—') {
+      q += '&s=' + encodeURIComponent(v.species + (v.countText ? ' ' + v.countText : ''));
+    }
+    var payload = { title: this._shareTitle(), query: q };
+    if (this._shareImage) payload.imageUrl = this._shareImage;
+    return payload;
   },
 });

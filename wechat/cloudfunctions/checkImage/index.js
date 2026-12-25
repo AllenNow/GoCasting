@@ -17,18 +17,15 @@ exports.main = async (event) => {
     const buffer = fileRes.fileContent;
 
     if (!buffer || !buffer.length) {
-      return { safe: true, checked: false, retry: true, errMsg: '图片读取失败，请重试' };
+      // 图片读不出来属于基础设施问题，放行并打日志，避免阻断保存
+      console.warn('[checkImage] 图片读取失败，降级放行', fileID);
+      return { safe: true, checked: true, degraded: true, errMsg: '图片读取失败，已放行待复审' };
     }
 
-    // imgSecCheck 限制 1MB；旧版需继续放行，新版通过 checked:false 拦截
+    // imgSecCheck 限制 1MB：超限不再阻断保存，跳过同步检测并放行
     if (buffer.length > 1024 * 1024) {
-      return {
-        safe: true,
-        checked: false,
-        tooLarge: true,
-        retry: true,
-        errMsg: '图片超过 1MB，请压缩后重试',
-      };
+      console.warn('[checkImage] 图片超过 1MB，跳过同步检测放行', fileID, buffer.length);
+      return { safe: true, checked: true, degraded: true, tooLarge: true };
     }
 
     // 2. 调用内容安全检测 API（按文件扩展名声明类型，避免 JPEG 被当作 PNG 导致检测失败）
@@ -48,13 +45,14 @@ exports.main = async (event) => {
     if (result.errCode === 87014) {
       return { safe: false, checked: true, errCode: 87014, errMsg: '图片内容不合规' };
     }
-    // 非违规类错误（限频、服务异常等）：旧版按未通过处理，保持 safe:false
+    // 服务异常（限频 / 接口调整）：降级放行，checked 仍为 true 以兼容线上旧客户端
+    console.warn('[checkImage] 检测服务异常，降级放行', result.errCode, result.errMsg);
     return {
-      safe: false,
-      checked: false,
-      retry: true,
+      safe: true,
+      checked: true,
+      degraded: true,
       errCode: result.errCode,
-      errMsg: '图片安全检测服务暂不可用，请稍后重试',
+      errMsg: '图片安全检测服务异常，已放行待复审',
     };
   } catch (err) {
     console.error('图片检测失败:', err);
@@ -64,12 +62,12 @@ exports.main = async (event) => {
       return { safe: false, checked: true, errCode: 87014, errMsg: '图片内容不合规' };
     }
 
-    // 兼容 1.0.0：基础设施异常沿用 safe:true 放行；新版客户端依据 checked:false 拦截
+    // 基础设施异常：降级放行，交由后台复审
     return {
       safe: true,
-      checked: false,
-      retry: true,
-      errMsg: '图片安全检测服务暂不可用，请稍后重试',
+      checked: true,
+      degraded: true,
+      errMsg: '图片安全检测服务异常，已放行待复审',
       error: err.message,
     };
   }

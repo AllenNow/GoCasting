@@ -3,6 +3,25 @@
 
   <view class="form-body">
 
+    <!-- 新增系列：选品类 + 可选自定义系列 ID -->
+    <block wx:if="{{isCreate}}">
+      <view class="form-group">
+        <text class="form-label">品类 <text class="required">*</text></text>
+        <view class="cat-row">
+          <view wx:for="{{categoryOptions}}" wx:key="v"
+                class="cat-chip {{categoryIdx === index ? 'cat-chip-on' : ''}}"
+                bindtap="onCategoryChange" data-value="{{index}}">{{item.l}}</view>
+        </view>
+      </view>
+      <view class="form-group">
+        <text class="form-label">系列 ID</text>
+        <text class="form-hint">留空自动生成（custom_xxx）。仅小写字母、数字、下划线，创建后不可改</text>
+        <input class="form-input" value="{{seriesIdInput}}"
+               bindinput="onInput" data-field="seriesIdInput"
+               placeholder-class="input-placeholder" placeholder="如 shimano_xxx_rod_cn" />
+      </view>
+    </block>
+
     <view class="form-group">
       <text class="form-label">系列名称 <text class="required">*</text></text>
       <input class="form-input" value="{{form.series_name}}"
@@ -27,7 +46,7 @@
       <text class="form-hint">建议使用自己拍摄的实物照片，一张即可，推荐 3:2 横向构图、白底效果最佳；请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
       <view class="img-picker">
         <view wx:if="{{imageFileId}}" class="img-preview-wrap">
-          <image class="img-preview" src="{{imageFileId}}" mode="aspectFill" bindtap="previewImage" />
+          <image class="img-preview" src="{{imageFileId}}" mode="aspectFit" bindtap="previewImage" />
           <view class="img-remove" catchtap="removeImage">移除</view>
         </view>
         <view wx:else class="img-empty" bindtap="chooseSeriesImage">
@@ -89,6 +108,29 @@
       <input class="form-input" type="number" value="{{form.sort_order}}"
              bindinput="onInput" data-field="sort_order"
              placeholder-class="input-placeholder" placeholder="如：10" />
+    </view>
+
+    <view wx:if="{{isRod}}" class="form-group">
+      <text class="form-label">导环配置（渔竿）</text>
+      <text class="form-hint">系列内统一配置。混合材质就把两项填成不同材质，如「最大导环 钛合金 + 其余 不锈钢」</text>
+      <view class="guide-edit-grid">
+        <picker class="guide-edit-col" range="{{guideMaterials}}" value="{{guideMainIdx}}"
+                data-field="guide_main" bindchange="onGuideChange">
+          <view class="guide-edit-label">最大导环</view>
+          <view class="picker-value">{{guideMaterials[guideMainIdx]}}</view>
+        </picker>
+        <picker class="guide-edit-col" range="{{guideMaterials}}" value="{{guideOtherIdx}}"
+                data-field="guide_other" bindchange="onGuideChange">
+          <view class="guide-edit-label">其余导环</view>
+          <view class="picker-value">{{guideMaterials[guideOtherIdx]}}</view>
+        </picker>
+      </view>
+      <input class="form-input form-input-gap" type="number" value="{{form.guide_count}}"
+             bindinput="onInput" data-field="guide_count"
+             placeholder-class="input-placeholder" placeholder="导环数量（含顶环），留空不展示" />
+      <input class="form-input form-input-gap" value="{{form.guide_note}}"
+             bindinput="onInput" data-field="guide_note"
+             placeholder-class="input-placeholder" placeholder="配置备注，如：K 型导环、SIC 内环" />
     </view>
 
     <view class="form-group">
@@ -154,6 +196,15 @@
 
     <view class="submit-btn {{saving ? 'btn-disabled' : ''}}" bindtap="submit">
       {{saving ? '保存中…' : '保存修改'}}
+    </view>
+
+    <!-- 彻底删除整个系列（含全部型号），物理删除不可恢复 -->
+    <view wx:if="{{!isCreate}}" class="danger-group">
+      <text class="danger-title">删除整个系列</text>
+      <text class="danger-hint">会同时删除该系列下的全部型号数据（物理删除，无法恢复），并从「同步装备数据」的种子里剔除，之后同步也不会再写回</text>
+      <view class="danger-btn {{deleting ? 'btn-disabled' : ''}}" bindtap="deleteSeries">
+        {{deleting ? '删除中…' : '删除整个系列'}}
+      </view>
     </view>
 
   </view>

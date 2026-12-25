@@ -10,6 +10,10 @@ var STATUS_MAP = {
   finished: { label: '已结束',   color: '#999999' },
 };
 
+// 分享/朋友圈封面：临时链接约 2 小时有效，超过 110 分钟不再复用，避免卡片图裂
+var coverCache = { url: '', ts: 0 };
+var COVER_TTL = 110 * 60 * 1000;
+
 function todayStr() {
   var d = new Date();
   var m = String(d.getMonth() + 1).padStart(2, '0');
@@ -181,6 +185,7 @@ Page({
         that.setData({ competitions: competitions });
         that._applyFilter();
         that.setData({ loading: false });
+        that._prepareShareCover(competitions);
       })
       .catch(function(err) {
         if (err.errCode === -502005 || (err.message || '').indexOf('not exist') >= 0) {
@@ -265,6 +270,40 @@ Page({
     return Promise.resolve(this.loadCompetitions());
   },
 
+  // 榜单列表页没有单条鱼获详情，这里取第一条带图的上榜记录作为分享封面，
+  // cloud:// 需先换成 https 临时链接（分享卡片 / 朋友圈都只认 https）
+  _prepareShareCover: function(list) {
+    if (coverCache.url && Date.now() - coverCache.ts < COVER_TTL) return;
+    var fileId = '';
+    for (var i = 0; i < (list || []).length; i++) {
+      var entries = list[i].entries || [];
+      for (var j = 0; j < entries.length; j++) {
+        if (entries[j].deleted) continue;
+        var url = entries[j].catch_photo_url || entries[j].photo_url || '';
+        if (/^https:\/\//i.test(url)) {
+          coverCache.url = url;
+          coverCache.ts = Date.now();
+          return;
+        }
+        if (/^cloud:\/\//.test(url)) { fileId = url; break; }
+      }
+      if (fileId) break;
+    }
+    if (!fileId) return;
+    wx.cloud.getTempFileURL({ fileList: [fileId] }).then(function(res) {
+      var f = (res.fileList || [])[0];
+      if (f && f.status === 0 && /^https:\/\//i.test(f.tempFileURL || '')) {
+        coverCache.url = f.tempFileURL;
+        coverCache.ts = Date.now();
+      }
+    }).catch(function() {});
+  },
+
+  _shareImage: function() {
+    if (coverCache.url && Date.now() - coverCache.ts < COVER_TTL) return coverCache.url;
+    return '';
+  },
+
   // 分享文案：优先用正在打榜的赛事，带上榜首，比通用文案更有传播力
   _shareTitle: function() {
     var list = this.data.competitions || [];
@@ -279,15 +318,22 @@ Page({
   },
 
   onShareAppMessage: function() {
-    return {
+    var payload = {
       title: this._shareTitle(),
       path: '/pages/competition/competition',
     };
+    var img = this._shareImage();
+    if (img) payload.imageUrl = img;
+    return payload;
   },
 
+  // 朋友圈分享必须带图：优先用榜单鱼获图，没有则交给微信截取当前页
   onShareTimeline: function() {
-    return {
+    var payload = {
       title: this._shareTitle(),
     };
+    var img = this._shareImage();
+    if (img) payload.imageUrl = img;
+    return payload;
   },
 });

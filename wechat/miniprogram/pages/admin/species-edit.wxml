@@ -1,0 +1,172 @@
+<!-- pages/admin/species-edit.wxml — 鱼种资料编辑（超管） -->
+<view class="page-container" wx:if="{{ !loading }}">
+
+  <view class="form-body">
+
+    <view class="form-section">基本信息</view>
+
+    <view class="form-group">
+      <text class="form-label">中文名称 <text class="required">*</text></text>
+      <input class="form-input" value="{{ form.name }}" bindinput="onInput" data-field="name"
+             placeholder-class="input-placeholder" placeholder="如：多鳞鱚（沙尖）" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">英文名</text>
+      <input class="form-input" value="{{ form.en }}" bindinput="onInput" data-field="en"
+             placeholder-class="input-placeholder" placeholder="如：Silver Biddy" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">拼音</text>
+      <input class="form-input" value="{{ form.pinyin }}" bindinput="onInput" data-field="pinyin"
+             placeholder-class="input-placeholder" placeholder="如：duō lín xǐ（shā jiān）" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">拉丁学名</text>
+      <input class="form-input" value="{{ form.latin }}" bindinput="onInput" data-field="latin"
+             placeholder-class="input-placeholder" placeholder="如：Sillago sihama" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">科目分类</text>
+      <text class="form-hint">决定鱼种出现在哪个科目 Tab 下</text>
+      <picker range="{{ categories }}" value="{{ catIdx }}" bindchange="onCategoryChange">
+        <view class="picker-value">{{ categories[catIdx] }}</view>
+      </picker>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">卡片图标</text>
+      <text class="form-hint">没有实拍图时用 emoji 占位，如 🐟 / 🦀 / 🦑 / 🐠</text>
+      <input class="form-input" value="{{ form.icon }}" bindinput="onInput" data-field="icon"
+             placeholder-class="input-placeholder" placeholder="🐟" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">主题色</text>
+      <text class="form-hint">列表图标底色与详情头部配色</text>
+      <view class="color-row">
+        <view wx:for="{{ colorPresets }}" wx:key="*this"
+              class="color-dot {{ form.color === item ? 'color-dot-active' : '' }}"
+              style="background: {{ item }}" bindtap="selectColor" data-color="{{ item }}"></view>
+      </view>
+      <input class="form-input form-input-gap" value="{{ form.color }}" bindinput="onInput" data-field="color"
+             placeholder-class="input-placeholder" placeholder="#b8a060" />
+    </view>
+
+    <view class="form-section">实拍图</view>
+
+    <view class="form-group">
+      <text class="form-label">鱼种图片</text>
+      <text class="form-hint">建议 800×600 以内、横向构图；上传前会自动压缩并做内容安全检测</text>
+      <view class="img-picker">
+        <view wx:if="{{ form.image }}" class="img-preview-wrap">
+          <image class="img-preview" src="{{ form.image }}" mode="aspectFit" bindtap="previewImage" />
+          <view class="img-remove" catchtap="removeImage">移除</view>
+        </view>
+        <view wx:else class="img-empty" bindtap="chooseImage">
+          <text class="img-empty-icon">{{ uploading ? '⏳' : '+' }}</text>
+          <text class="img-empty-text">{{ uploading ? '上传中…' : '选择图片' }}</text>
+        </view>
+        <view wx:if="{{ form.image }}" class="img-replace" bindtap="chooseImage">
+          {{ uploading ? '上传中…' : '更换图片' }}
+        </view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">图片来源</text>
+      <text class="form-hint">作者与许可，例：Wikimedia Commons / CC BY-SA 4.0；留空则前台不显示</text>
+      <input class="form-input" value="{{ form.imageCredit }}" bindinput="onInput" data-field="imageCredit"
+             placeholder-class="input-placeholder" placeholder="作者 / 许可协议" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">来源链接</text>
+      <input class="form-input" value="{{ form.imageSource }}" bindinput="onInput" data-field="imageSource"
+             placeholder-class="input-placeholder" placeholder="https://..." />
+    </view>
+
+    <view class="form-section">识别与分布</view>
+
+    <view class="form-group">
+      <text class="form-label">福建俗称</text>
+      <input class="form-input" value="{{ form.alias }}" bindinput="onInput" data-field="alias"
+             placeholder-class="input-placeholder" placeholder="如：沙尖、沙钻、沙追" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">栖息地</text>
+      <textarea class="form-textarea" auto-height value="{{ form.habitat }}" bindinput="onInput" data-field="habitat"
+                placeholder-class="input-placeholder" placeholder="如：纯沙质海滩，受惊会钻入沙层" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">最佳季节</text>
+      <textarea class="form-textarea" auto-height value="{{ form.season }}" bindinput="onInput" data-field="season"
+                placeholder-class="input-placeholder" placeholder="如：春末至秋季，夏季最旺" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">常见体长</text>
+      <textarea class="form-textarea" auto-height value="{{ form.size }}" bindinput="onInput" data-field="size"
+                placeholder-class="input-placeholder" placeholder="如：14-24cm，极少数可达30cm" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">常见重量</text>
+      <textarea class="form-textarea" auto-height value="{{ form.weight }}" bindinput="onInput" data-field="weight"
+                placeholder-class="input-placeholder" placeholder="如：50-200g" />
+    </view>
+
+    <view class="form-section">钓法参考</view>
+
+    <view class="form-group">
+      <text class="form-label">推荐饵料</text>
+      <textarea class="form-textarea" auto-height value="{{ form.bait }}" bindinput="onInput" data-field="bait"
+                placeholder-class="input-placeholder" placeholder="如：粉虫、沙蚕细绑、赤虫" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">推荐钓组</text>
+      <textarea class="form-textarea" auto-height value="{{ form.rig }}" bindinput="onInput" data-field="rig"
+                placeholder-class="input-placeholder" placeholder="如：天秤远投、游动铅" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">推荐竿力</text>
+      <textarea class="form-textarea" auto-height value="{{ form.rodPower }}" bindinput="onInput" data-field="rodPower"
+                placeholder-class="input-placeholder" placeholder="如：light（20-25号铅）" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">钓手心得</text>
+      <textarea class="form-textarea form-textarea-lg" auto-height value="{{ form.tips }}" bindinput="onInput" data-field="tips"
+                placeholder-class="input-placeholder" placeholder="识别要点、作钓经验、注意事项等" />
+    </view>
+
+    <view class="form-section">展示顺序</view>
+
+    <view class="form-group">
+      <text class="form-label">排序权重</text>
+      <text class="form-hint">数字越小越靠前，默认与鱼种编号一致</text>
+      <input class="form-input" type="number" value="{{ form.sort_order }}" bindinput="onInput" data-field="sort_order"
+             placeholder-class="input-placeholder" placeholder="如：1" />
+    </view>
+
+    <view class="safe-bottom"></view>
+  </view>
+
+  <!-- 底部固定保存栏 -->
+  <view class="submit-bar">
+    <button class="submit-btn {{ saving ? 'submit-btn-disabled' : '' }}" bindtap="submit" disabled="{{ saving }}">
+      {{ saving ? '保存中…' : '保存' }}
+    </button>
+  </view>
+</view>
+
+<view wx:else class="loading-wrap">
+  <text class="loading-text">加载中…</text>
+</view>

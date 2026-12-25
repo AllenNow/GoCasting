@@ -11,6 +11,66 @@
     </view>
   </view>
 
+  <!-- 日活（DAU）：默认今天，可选历史某天 -->
+  <view class="card dau-card">
+    <view class="dau-head">
+      <text class="card-title dau-title">日活用户 DAU</text>
+      <picker mode="date" value="{{ dauDate }}" end="{{ todayKey }}" bindchange="onDauDateChange">
+        <view class="dau-date">{{ dauDateLabel }} ▾</view>
+      </picker>
+    </view>
+
+    <view class="dau-main">
+      <text class="dau-num">{{ dau.usersText }}</text>
+      <text class="dau-unit">人</text>
+      <text wx:if="{{ dau.isToday }}" class="dau-live">实时</text>
+    </view>
+    <view class="dau-meta">
+      <text>访问 {{ dau.visitsText }} 次</text>
+      <text>人均 {{ dau.avgVisits }} 次</text>
+    </view>
+    <view class="dau-meta">
+      <text>API 调用 {{ dayStats.callsText }} 次</text>
+      <text>每 DAU 成本 ¥{{ dayStats.costPerDau }}</text>
+    </view>
+
+    <view wx:if="{{ dau.missing }}" class="dau-hint">
+      daily_active_users 集合尚未建立，首次有用户进入时自动创建。
+    </view>
+
+    <view wx:if="{{ dauTrend.length }}" class="dau-trend">
+      <view class="dau-col" wx:for="{{ dauTrend }}" wx:key="date">
+        <text class="dau-bar-val">{{ item.users }}</text>
+        <view class="dau-bar-wrap">
+          <view class="dau-bar" style="height: {{ item.height }}%"></view>
+        </view>
+        <text class="chart-x">{{ item.x }}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 用户增长：新增与次日留存 -->
+  <view class="card">
+    <view class="card-title">用户增长</view>
+    <view class="kpi-row">
+      <view class="kpi-item">
+        <text class="kpi-num">{{ cohort.newUsersText }}</text>
+        <text class="kpi-label">新增用户</text>
+      </view>
+      <view class="kpi-item">
+        <text class="kpi-num">{{ cohort.retentionRate }}%</text>
+        <text class="kpi-label">次日留存</text>
+      </view>
+      <view class="kpi-item">
+        <text class="kpi-num">{{ cohort.prevRetainedText }}/{{ cohort.prevNewText }}</text>
+        <text class="kpi-label">昨日新增留存</text>
+      </view>
+    </view>
+    <view class="kpi-note">
+      新增口径：近 {{ cohort.windowDays }} 天内首次出现；留存口径：前一日新增用户中当日仍活跃的比例。
+    </view>
+  </view>
+
   <!-- 汇总卡 -->
   <view class="summary">
     <view class="summary-main">
@@ -50,6 +110,35 @@
     <view wx:else class="empty">本月暂无调用记录</view>
   </view>
 
+  <!-- 版本 / 基础库分布 -->
+  <view class="card">
+    <view class="card-title">版本分布（当日活跃）</view>
+    <view wx:if="{{ versions.length === 0 }}" class="empty">暂无版本数据</view>
+    <view wx:for="{{ versions }}" wx:key="key" class="v-row">
+      <view class="v-head">
+        <text class="v-label">{{ item.label }}</text>
+        <text class="v-value">{{ item.usersText }} 人 · {{ item.rate }}%</text>
+      </view>
+      <view class="v-track">
+        <view class="v-bar" style="width: {{ item.width }}%"></view>
+      </view>
+      <text wx:if="{{ item.sdk }}" class="v-sdk">基础库 {{ item.sdk }}</text>
+    </view>
+  </view>
+
+  <!-- 本月异常 Top -->
+  <view class="card">
+    <view class="card-title">本月异常 Top</view>
+    <view wx:if="{{ errors.length === 0 }}" class="empty">本月无失败调用</view>
+    <view wx:for="{{ errors }}" wx:key="key" class="err-row">
+      <view class="err-head">
+        <text class="err-label">{{ item.label }}</text>
+        <text class="err-count">{{ item.countText }} 次</text>
+      </view>
+      <text class="err-msg">{{ item.error }}</text>
+    </view>
+  </view>
+
   <!-- 按接口明细 -->
   <view class="card">
     <view class="card-title">按接口明细</view>
@@ -76,6 +165,6 @@
     </view>
   </view>
 
-  <view class="tip">仅统计真实回源到第三方的调用，缓存命中不计费。</view>
+  <view class="tip">日活按北京时间自然日去重统计（含所有在网版本）；API 用量仅统计真实回源到第三方的调用，缓存命中不计费。</view>
   <view class="safe-bottom"></view>
 </view>

@@ -23,6 +23,11 @@ const DEFAULT_PLACE = {
   isDefault: true,
 };
 
+// 上次定位快照的有效期：窗口内直接用旧坐标出首屏，避免每次冷启动都等 wx.getLocation
+const LAST_GEO_TTL_MS = 30 * 60 * 1000;
+// 后台重新定位后，位移超过该距离才重新拉数据（米）
+const LAST_GEO_RECALC_M = 1000;
+
 // ── 月相（朔望月近似算法，不依赖接口）──────────────────────
 const SYNODIC_MONTH = 29.530588853;       // 朔望月天数
 const KNOWN_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14); // 2000-01-06 18:14 UTC 新月
@@ -971,25 +976,39 @@ Page({
         errorMsg: `未同意隐私授权，已显示${DEFAULT_PLACE.name}；可点击上方地点搜索其他城市`,
       });
     } else {
-      // GPS 定位
-      this.setData({ isLocating: true, city: '定位中…' });
-      try {
-        const pos = await this._getLocation();
-        lat = pos.latitude;
-        lon = pos.longitude;
+      // 上次定位仍在有效期内：先用旧坐标出首屏（大概率命中本地缓存），再后台校正位置
+      const cachedGeo = forceRefresh ? null : this._readLastGeo();
+      if (cachedGeo) {
+        lat = cachedGeo.lat;
+        lon = cachedGeo.lon;
         displayCity = null;  // 由 getWeather 返回城市名
-        // 记录真实定位，供首页/我的出钓指数复用，避免两地数据不一致
-        try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
-        this._privacyDeclined = false;
-      } catch (err) {
-        console.error('[weather] 定位失败:', err && err.code, err && err.message);
-        // 定位不可用时兜底默认城市，保证页面有数据
-        lat = DEFAULT_PLACE.lat;
-        lon = DEFAULT_PLACE.lon;
-        displayCity = DEFAULT_PLACE.name;
-        this._handleLocateFail(err);
+        this.setData({ isLocating: false });
+        // 每个页面实例只校正一次，避免「校正 → 重新加载 → 又校正」的循环
+        if (!this._geoCorrected) {
+          this._geoCorrected = true;
+          this._refreshGeoInBackground(seq, lat, lon);
+        }
+      } else {
+        // GPS 定位
+        this.setData({ isLocating: true, city: '定位中…' });
+        try {
+          const pos = await this._getLocation();
+          lat = pos.latitude;
+          lon = pos.longitude;
+          displayCity = null;  // 由 getWeather 返回城市名
+          // 记录真实定位，供首页/我的出钓指数复用，避免两地数据不一致
+          try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
+          this._privacyDeclined = false;
+        } catch (err) {
+          console.error('[weather] 定位失败:', err && err.code, err && err.message);
+          // 定位不可用时兜底默认城市，保证页面有数据
+          lat = DEFAULT_PLACE.lat;
+          lon = DEFAULT_PLACE.lon;
+          displayCity = DEFAULT_PLACE.name;
+          this._handleLocateFail(err);
+        }
+        this.setData({ isLocating: false });
       }
-      this.setData({ isLocating: false });
     }
 
     // 定位期间用户已切换地点：本次结果作废
@@ -2293,6 +2312,43 @@ Page({
     if (info && info.needAuthorization) {
       throw this._locateError('PRIVACY_DENIED', '隐私保护指引待用户同意');
     }
+  },
+
+  // 读取上次定位快照（有效期内的坐标）；没有或已过期返回 null
+  _readLastGeo() {
+    try {
+      const g = wx.getStorageSync('lastGeo');
+      if (!g || typeof g.lat !== 'number' || typeof g.lon !== 'number') return null;
+      if (!g.ts || Date.now() - g.ts > LAST_GEO_TTL_MS) return null;
+      return g;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  // 后台重新定位校正：拿到新坐标后，位移超过阈值才重新拉数据，避免无意义刷新
+  _refreshGeoInBackground(seq, usedLat, usedLon) {
+    this._getLocation().then(pos => {
+      const lat = pos.latitude;
+      const lon = pos.longitude;
+      try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
+      this._privacyDeclined = false;
+
+      // 期间已切换地点 / 已发起新的加载批次：以用户操作为准，不打断
+      if (this._loadSeq !== seq || this.data.activePlace) return;
+
+      // 粗略距离（米），城市级精度足够判断是否需要重拉
+      const dLat = (lat - usedLat) * 111000;
+      const dLon = (lon - usedLon) * 111000 * Math.cos((lat * Math.PI) / 180);
+      const dist = Math.sqrt(dLat * dLat + dLon * dLon);
+      if (dist < LAST_GEO_RECALC_M) return;
+
+      console.log('[weather] 定位变化 ' + Math.round(dist) + 'm，按新坐标重新加载');
+      this.loadAll();
+    }).catch(err => {
+      // 后台校正失败不影响首屏：继续用 lastGeo 的数据，不弹定位失败提示
+      console.warn('[weather] 后台定位校正失败，沿用上次定位:', err && err.code);
+    });
   },
 
   async _getLocation() {

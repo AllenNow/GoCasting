@@ -1,0 +1,27 @@
+<view class="page-container">
+  <view wx:if="{{loading}}" class="empty-state">加载中…</view>
+
+  <block wx:else>
+    <view wx:if="{{list.length === 0}}" class="empty-state">
+      没有已删除的系列
+    </view>
+
+    <block wx:else>
+      <view class="list-head">
+        <text class="list-head-text">共 {{list.length}} 个已删除系列（同步不会写回）</text>
+        <view class="list-head-btn {{busy ? 'btn-disabled' : ''}}" bindtap="restoreAll">全部恢复</view>
+      </view>
+
+      <view class="row" wx:for="{{list}}" wx:key="series_id">
+        <view class="row-main">
+          <text class="row-title">{{item.series_name || item.series_id}}</text>
+          <text class="row-sub">{{item.series_id}}</text>
+          <text wx:if="{{item.time_text}}" class="row-time">删除于 {{item.time_text}}</text>
+        </view>
+        <view class="row-btn {{busy ? 'btn-disabled' : ''}}" bindtap="restore" data-sid="{{item.series_id}}">恢复</view>
+      </view>
+    </block>
+  </block>
+
+  <view class="safe-bottom"></view>
+</view>

@@ -71,24 +71,67 @@
   color: #8a6d3b;
 }
 
-/* ===== 骨架屏 ===== */
+/* ===== 骨架屏 =====
+   结构与真实卡片一致：日期 + 潮汐 → 钓点 → 鱼种主行 → 天气 → 钓友
+   浅灰块统一走扫光 shimmer，三张卡错开延迟，避免整屏同步闪 */
 .skeleton-wrap { padding: 16rpx 24rpx; }
 
 .skeleton-card {
   background: #fff;
   border-radius: 20rpx;
-  padding: 28rpx;
-  margin-bottom: 16rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.05);
+  padding: 26rpx 28rpx;
+  margin-bottom: 18rpx;
 }
 
 .sk {
-  background: #ececec;
+  background: #eef1ef;
   border-radius: 8rpx;
-  margin-bottom: 16rpx;
 }
 
-.sk-title { height: 34rpx; width: 55%; }
-.sk-meta  { height: 24rpx; width: 78%; margin-bottom: 0; }
+.sk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sk-date   { width: 210rpx; height: 30rpx; }
+.sk-pill   { width: 64rpx;  height: 26rpx; border-radius: 999rpx; }
+.sk-place  { width: 70%; height: 30rpx; margin-top: 20rpx; }
+.sk-catch  { width: 46%; height: 38rpx; margin-top: 24rpx; }   /* 对应 34rpx 绿色主行 */
+.sk-weather{ width: 88%; height: 24rpx; margin-top: 24rpx; }
+
+.sk-row--foot {
+  margin-top: 20rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #f0f3f0;
+}
+.sk-author { width: 120rpx; height: 22rpx; }
+.sk-arrow  { width: 14rpx;  height: 22rpx; border-radius: 4rpx; }
+
+/* 扫光：自左向右掠过，比整体闪烁更克制 */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 60%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  animation: sk-shimmer 1.5s ease-in-out infinite;
+}
+@keyframes sk-shimmer {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(260%); }
+}
+
+/* 三张卡依次错开，营造"数据逐条进来"的节奏感 */
+.skeleton-card:nth-child(2) .shimmer::after { animation-delay: 0.16s; }
+.skeleton-card:nth-child(3) .shimmer::after { animation-delay: 0.32s; }
 
 /* ===== 空状态 ===== */
 .empty-state {
@@ -298,3 +341,62 @@
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+
+/* ===== 钓友出没地（片区热度） ===== */
+.hotspot-block { margin: 8rpx 0 4rpx; }
+
+.hotspot-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4rpx 12rpx;
+}
+
+.hotspot-title { font-size: 28rpx; font-weight: 600; color: #1a1a1a; }
+.hotspot-sub { font-size: 20rpx; color: #999; }
+
+.hotspot-scroll { width: 100%; white-space: nowrap; }
+
+.hotspot-card {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6rpx;
+  min-width: 210rpx;
+  margin-right: 16rpx;
+  padding: 18rpx 24rpx;
+  background: #fff;
+  border: 2rpx solid #e8efeb;
+  border-radius: 20rpx;
+  box-sizing: border-box;
+}
+
+.hotspot-card--active {
+  border-color: #1a7f5a;
+  background: rgba(26, 127, 90, 0.06);
+}
+
+.hotspot-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #1a1a1a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320rpx;
+}
+
+.hotspot-heat { font-size: 21rpx; color: #1a7f5a; }
+.hotspot-meta { font-size: 20rpx; color: #999; }
+
+.spot-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8rpx 0 4rpx;
+  padding: 14rpx 20rpx;
+  background: rgba(26, 127, 90, 0.08);
+  border-radius: 16rpx;
+}
+
+.spot-filter-text { font-size: 24rpx; color: #1a7f5a; }
+.spot-filter-clear { font-size: 22rpx; color: #666; padding: 4rpx 12rpx; }

@@ -6,7 +6,7 @@ const {
   compressImageToLimit,
   makeThumbnail,
 } = require('../../utils/image');
-const { BRAND_EDIT_OPTIONS } = require('../../utils/gearBrands');
+const { BRAND_EDIT_OPTIONS, brandLabel } = require('../../utils/gearBrands');
 
 // 定位级别，与前台 TIER_LABELS 保持一致
 const TIER_OPTIONS = [
@@ -14,16 +14,25 @@ const TIER_OPTIONS = [
   { v: 2, l: '进阶' },
   { v: 3, l: '中端' },
   { v: 4, l: '高阶' },
-  { v: 5, l: '旗舰' },
+  { v: 6, l: '顶级' },
 ];
 
 // 品牌「其他」选项下标（用于手输自定义品牌）
 const BRAND_CUSTOM_IDX = BRAND_EDIT_OPTIONS.indexOf('其他');
 
+// 导环材质枚举：首项为空表示未填写（详情页不展示该项）
+const GUIDE_MATERIALS = ['未填写', '不锈钢', '钛合金', 'AGS（碳纤维支架）'];
+
 Page({
   data: {
     seriesId: '',
+    isCreate: false,      // 新增模式：不走 updateSeries，改调 createSeries
+    category: 'reel',     // 新增时的品类
+    categoryOptions: [{ v: 'reel', l: '渔轮' }, { v: 'rod', l: '渔竿' }],
+    categoryIdx: 0,
+    seriesIdInput: '',    // 自定义系列 ID（可留空自动生成）
     saving: false,
+    deleting: false,
     uploading: false,
     imageFileId: '',   // 当前选中的系列图（cloud:// fileID）
     imageThumbFileId: '', // 列表用缩略图（cloud:// fileID），没有时列表回退原图
@@ -31,6 +40,10 @@ Page({
     brandOptions: BRAND_EDIT_OPTIONS,
     brandIdx: 0,
     brandCustom: '',
+    guideMaterials: GUIDE_MATERIALS,
+    guideMainIdx: 0,
+    guideOtherIdx: 0,
+    isRod: false,     // 仅渔竿展示导环配置
     form: {
       series_name: '',
       brand: '',
@@ -44,15 +57,43 @@ Page({
       features: [],     // 产品特性：[{ name }]，渔竿详情页展示
       technologies: [], // 产品技术：[{ name, description }]，渔轮详情页展示
       documents: [],    // 资料下载：[{ title, type, url }]
+      // 导环配置（系列级统一规格）：混合配置 = 两个材质字段不同
+      guide_main: '',
+      guide_other: '',
+      guide_count: '',
+      guide_note: '',
     },
   },
 
   onLoad(options) {
     if (app.globalData.role !== 'super_admin') { wx.navigateBack(); return; }
+    // 新增模式：空表单，只填系列资料；保存后跳详情页直接录型号
+    if (options.mode === 'create') {
+      const category = options.category === 'rod' ? 'rod' : 'reel';
+      const categoryIdx = category === 'rod' ? 1 : 0;
+      wx.setNavigationBarTitle({ title: '新增系列' });
+      this.setData({
+        isCreate: true,
+        category,
+        categoryIdx,
+        isRod: category === 'rod',
+      });
+      return;
+    }
     if (options.id) {
       this.setData({ seriesId: options.id });
       this.loadSeries(options.id);
     }
+  },
+
+  onCategoryChange(e) {
+    // 兼容两种触发：picker 的 detail.value / 芯片的 dataset.value
+    const raw = (e.detail && e.detail.value !== undefined && e.detail.value !== null)
+      ? e.detail.value
+      : e.currentTarget.dataset.value;
+    const idx = Number(raw) || 0;
+    const category = (this.data.categoryOptions[idx] || {}).v || 'reel';
+    this.setData({ categoryIdx: idx, category, isRod: category === 'rod' });
   },
 
   // 离开页面时清理本次上传但未保存的图片，避免云存储残留
@@ -71,7 +112,8 @@ Page({
       const res = await db.collection('gear_series').doc(id).get();
       const s = res.data;
 
-      const brand = s.brand || '';
+      // 库里历史品牌可能是 Shimano / Daiwa，先归一再匹配选项，否则会落到「其他」
+      const brand = brandLabel(s.brand || '');
       let brandIdx = BRAND_EDIT_OPTIONS.indexOf(brand);
       let brandCustom = '';
       if (brandIdx < 0) {
@@ -112,6 +154,13 @@ Page({
               url: (d && d.url) || '',
             }))
           : [],
+        'form.guide_main': s.guide_main || '',
+        'form.guide_other': s.guide_other || '',
+        'form.guide_count': s.guide_count != null ? String(s.guide_count) : '',
+        'form.guide_note': s.guide_note || '',
+        guideMainIdx: Math.max(0, GUIDE_MATERIALS.indexOf(s.guide_main || '')),
+        guideOtherIdx: Math.max(0, GUIDE_MATERIALS.indexOf(s.guide_other || '')),
+        isRod: s.category === 'rod',
       });
       this._savedImageFileId = s.image_fileid || '';
       this._savedThumbFileId = s.image_thumb_fileid || '';
@@ -125,7 +174,10 @@ Page({
 
   onInput(e) {
     const field = e.currentTarget.dataset.field;
-    const patch = { [`form.${field}`]: e.detail.value };
+    // 非表单字段（如新增模式的自定义系列 ID）直接写在顶层
+    const patch = field === 'seriesIdInput'
+      ? { seriesIdInput: e.detail.value }
+      : { [`form.${field}`]: e.detail.value };
     if (field === 'brand') patch.brandCustom = e.detail.value;
     this.setData(patch);
   },
@@ -141,6 +193,18 @@ Page({
 
   selectTier(e) {
     this.setData({ 'form.price_tier': Number(e.currentTarget.dataset.val) });
+  },
+
+  // 导环材质选择：field = guide_main（最大导环）/ guide_other（其余导环）
+  onGuideChange(e) {
+    const field = e.currentTarget.dataset.field;
+    const idx = Number(e.detail.value);
+    const val = idx > 0 ? GUIDE_MATERIALS[idx] : '';
+    if (field === 'guide_other') {
+      this.setData({ guideOtherIdx: idx, 'form.guide_other': val });
+    } else {
+      this.setData({ guideMainIdx: idx, 'form.guide_main': val });
+    }
   },
 
   selectMarket(e) {
@@ -329,7 +393,7 @@ Page({
     try {
       const updateData = {
         series_name: form.series_name.trim(),
-        brand: form.brand.trim(),
+        brand: brandLabel(form.brand.trim()),
         description: form.description,
         official_url: officialUrl,
         price_tier: form.price_tier,
@@ -353,10 +417,38 @@ Page({
         })),
         image_fileid: this.data.imageFileId || '',
         image_thumb_fileid: this.data.imageThumbFileId || '',
+        // 导环配置（系列级）：空串表示未填写
+        guide_main: form.guide_main || '',
+        guide_other: form.guide_other || '',
+        guide_count: (form.guide_count === '' || !isFinite(Number(form.guide_count)))
+          ? null : Number(form.guide_count),
+        guide_note: (form.guide_note || '').trim(),
       };
 
       // gear_series 前端仅有读权限，直接 update 会命中 0 条且不报错，
       // 因此统一由 gearModelService 以服务端身份写入（含超管校验）
+      if (this.data.isCreate) {
+        const payload = Object.assign({}, updateData, { category: this.data.category });
+        const sid = (this.data.seriesIdInput || '').trim();
+        if (sid) payload.series_id = sid;
+        const res = await wx.cloud.callFunction({
+          name: 'gearModelService',
+          data: { action: 'createSeries', data: payload },
+        });
+        const r = (res && res.result) || {};
+        if (!r.ok) throw new Error(r.message || '创建失败');
+
+        this._saved = true;
+        app.globalData.gearDirty = true;
+        wx.hideLoading();
+        wx.showToast({ title: '已创建，请录入型号', icon: 'none', duration: 1500 });
+        // 直接进详情页并自动打开规格编辑，接着录型号
+        setTimeout(() => {
+          wx.redirectTo({ url: `/pages/gear/gear-detail?id=${r.id}&spec=1` });
+        }, 800);
+        return;
+      }
+
       const res = await wx.cloud.callFunction({
         name: 'gearModelService',
         data: { action: 'updateSeries', id: this.data.seriesId, data: updateData },
@@ -376,6 +468,8 @@ Page({
         wx.cloud.deleteFile({ fileList: [oldThumbId] }).catch(() => {});
       }
       this._saved = true;
+      // 让装备列表返回时静默刷新，避免继续显示旧数据
+      app.globalData.gearDirty = true;
 
       wx.showToast({ title: '保存成功', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 1200);
@@ -391,6 +485,80 @@ Page({
     } finally {
       wx.hideLoading();
       this.setData({ saving: false });
+    }
+  },
+
+  // ──────────────────────────────────────────
+  // 彻底删除整个系列（含全部型号数据，不可恢复）
+  // ──────────────────────────────────────────
+  async deleteSeries() {
+    if (this.data.deleting || this.data.saving) return;
+    const name = (this.data.form.series_name || '').trim() || '该系列';
+
+    const confirm = await new Promise(resolve => {
+      wx.showModal({
+        title: '删除整个系列',
+        content: `将彻底删除「${name}」及其全部型号数据（物理删除，不留标记），同时从「同步装备数据」的种子里剔除，删除后无法恢复。`,
+        confirmText: '彻底删除',
+        confirmColor: '#c0392b',
+        success: r => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!confirm) return;
+
+    // 二次确认：物理删除不可恢复
+    const again = await new Promise(resolve => {
+      wx.showModal({
+        title: '再次确认',
+        content: '删除后该系列会立即从装备列表消失，之后的「同步装备数据」也不会再写回。确定继续？',
+        confirmText: '确定删除',
+        confirmColor: '#c0392b',
+        success: r => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      });
+    });
+    if (!again) return;
+
+    this.setData({ deleting: true });
+    wx.showLoading({ title: '删除中…', mask: true });
+    try {
+      const res = await wx.cloud.callFunction({
+        name: 'gearModelService',
+        data: { action: 'deleteSeries', seriesId: this.data.seriesId },
+      });
+      const r = (res && res.result) || {};
+      if (!r.ok) throw new Error(r.message || '删除失败');
+
+      // 数据删掉后，云存储里的系列图 / 缩略图一并清理，避免留下孤儿文件
+      const files = [this.data.imageFileId, this.data.imageThumbFileId]
+        .filter(id => id && String(id).indexOf('cloud://') === 0);
+      if (files.length) {
+        wx.cloud.deleteFile({ fileList: files }).catch(() => {});
+      }
+      // onUnload 还会清理未保存的图片，这里标记成已处理，避免重复删除
+      this._saved = true;
+      // 让装备列表返回时静默刷新，删掉的系列不应继续显示
+      app.globalData.gearDirty = true;
+
+      wx.hideLoading();
+      wx.showModal({
+        title: '已删除',
+        content: `「${name}」及其 ${r.deletedModels || 0} 个型号已删除`
+          + (r.seedRemoval ? '，同步时也不会再写回' : '；但删除台账写入失败，下次同步可能会恢复该系列'),
+        showCancel: false,
+      });
+      setTimeout(() => wx.navigateBack(), 1000);
+    } catch (e) {
+      console.error('删除系列失败', e);
+      wx.hideLoading();
+      wx.showModal({
+        title: '删除失败',
+        content: String((e && (e.errMsg || e.message)) || '未知错误').slice(0, 140),
+        showCancel: false,
+      });
+    } finally {
+      this.setData({ deleting: false });
     }
   },
 });

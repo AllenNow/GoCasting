@@ -7,7 +7,7 @@ const SERIES_DATA = [
   // ============================================================
   {
     series_id: 'shimano_kisu_special_45_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'KISU SPECIAL 45',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -52,7 +52,7 @@ const SERIES_DATA = [
   // ============================================================
   {
     series_id: 'shimano_aero_technium_mgs_xtd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'AERO TECHNIUM MGS XTD',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -72,7 +72,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_aero_technium_mgs_xsd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'AERO TECHNIUM MGS XSD',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -92,7 +92,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_fliegen_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'FLIEGEN',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -129,7 +129,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_power_aero_td_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'POWER AERO TD',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -149,7 +149,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_ultegra_xr_bigpit_xtd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ULTEGRA XR BIG PIT XTD',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -169,7 +169,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_ultegra_xr_bigpit_xsd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ULTEGRA XR BIG PIT XSD',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -189,7 +189,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_ultegra_xt_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ULTEGRA XT',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -209,7 +209,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_ultegra_xs_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ULTEGRA XS',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -229,7 +229,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_super_aero_spinjoy_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SUPER AERO SPINJOY',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -253,7 +253,7 @@ const SERIES_DATA = [
   // ============================================================
   {
     series_id: 'shimano_surf_leader_reel_2025_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LEADER 2025',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -283,7 +283,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_kisu_special_reel_2022_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'KISU SPECIAL 2022',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -303,7 +303,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'daiwa_castizm_reel_2019_jdm',
-    brand: 'Daiwa',
+    brand: 'DAIWA',
     series_name: 'CASTIZM 2019',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -323,7 +323,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_activecast_reel_2010_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ACTIVECAST',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -343,7 +343,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_activecast_sd_reel_2025_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ACTIVECAST SD 2025',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -363,7 +363,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_spin_joy_reel_2015_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SUPER AERO SPIN JOY SD 2015',
     category: 'reel',
     type: 'surfcasting_fixed_spool',
@@ -387,7 +387,7 @@ const SERIES_DATA = [
   // ============================================================
   {
     series_id: 'shimano_aerlex_xsc_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'AERLEX XSC',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1050, price_max: 1050, price_tier: 1,
@@ -396,7 +396,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_aerlex_xtc_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'AERLEX XTC',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1050, price_max: 1050, price_tier: 1,
@@ -405,7 +405,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_activecast_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'ACTIVECAST',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 541, price_max: 563, price_tier: 1,
@@ -424,7 +424,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_speedmaster_xsd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SPEEDMASTER XSD',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1260, price_max: 1260, price_tier: 1,
@@ -433,7 +433,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_speedmaster_xtd_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SPEEDMASTER XTD',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1336, price_max: 1336, price_tier: 1,
@@ -442,7 +442,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_power_aero_xsc_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'POWER AERO XSC',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 3880, price_max: 3880, price_tier: 3,
@@ -451,7 +451,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_power_aero_xtc_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'POWER AERO XTC',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 3880, price_max: 3880, price_tier: 3,
@@ -460,7 +460,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_bulls_eye_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: "BULL'S EYE",
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1722, price_max: 2048, price_tier: 2,
@@ -469,7 +469,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_baitrunner_ci4_xtb_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'BAITRUNNER CI4+ XTB',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1773, price_max: 1828, price_tier: 2,
@@ -478,7 +478,7 @@ const SERIES_DATA = [
   },
   {
     series_id: 'shimano_surf_leader_reel_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LEADER',
     category: 'reel', type: 'surfcasting_fixed_spool', type_label: '远投专用轮',
     year: null, market: 'CN', price_min: 1714, price_max: 1821, price_tier: 2,
@@ -503,7 +503,7 @@ const SERIES_DATA_RODS = [
   // ============================================================
   {
     series_id: 'shimano_surf_chaser_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF CHASER (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -531,7 +531,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_spinjoy_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SPINJOY (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -551,7 +551,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'daiwa_prime_surf_t_rod_cn',
-    brand: 'Daiwa',
+    brand: 'DAIWA',
     series_name: 'PRIME SURF T (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -575,7 +575,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_leader_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LEADER (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -603,7 +603,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_gazer_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF GAZER (并继)',
     category: 'rod',
     type: 'put-in_joint',
@@ -631,7 +631,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_lander_tele_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LANDER (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -660,7 +660,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_lander_joint_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LANDER (并继)',
     category: 'rod',
     type: 'put-in_joint',
@@ -684,11 +684,15 @@ const SERIES_DATA_RODS = [
     ],
     documents: [],
     images: [],
+    // 导环配置（系列级统一）：尾环（最大导环）为钛合金，其余为不锈钢
+    guide_main: '钛合金',
+    guide_other: '不锈钢',
+    guide_note: '尾环（最大导环）采用钛合金框架，其余导环为不锈钢；搭配 X 导环配置提升防缠线性能。',
     sort_order: 231
   },
   {
     series_id: 'shimano_prosurf_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'PROSURF (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -714,7 +718,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_pro_select_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'PRO SELECT (振出)',
     category: 'rod',
     type: 'telescopic',
@@ -742,7 +746,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_axelspin_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'AXELSPIN TYPE R/F',
     category: 'rod',
     type: 'put-in_joint',
@@ -767,7 +771,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_spin_power_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SPIN POWER (并继)',
     category: 'rod',
     type: 'put-in_joint',
@@ -796,7 +800,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_kisu_special_rod_cn',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'KISU SPECIAL (并继)',
     category: 'rod',
     type: 'put-in_joint',
@@ -806,8 +810,8 @@ const SERIES_DATA_RODS = [
     price_min: 10796,
     price_max: 12525,
     price_tier: 6,
-    model_count: 8,
-    description: '追求抛投距离、控制性能、感度，搭载发挥鱼竿性能的钛合金抛投用X导环。\n\n沙梭钓法追求抛投距离、操控性和感度等三大要素融合进了KISU SP这款鱼竿中，从AX到FX+的规格可以满足大家的需求。DX+和EX+在保持竿梢柔软性的同时，能有效抑制抛投时距离的损失，FX+则是考虑上鱼性能，无论是个人休闲钓还是经济比赛都可准确捕捉咬讯。\nAX~FX+的规格继承了历代KISU SP的感度，将海底状况以及鱼带来的讯息传达给钓手，无论是顶级钓手还是刚入门的爱好者都来享受这个沙梭钓法带来的乐趣吧。',
+    model_count: 14,
+    description: '追求抛投距离、控制性能、感度，搭载发挥鱼竿性能的钛合金抛投用X导环。\n\n沙梭钓法追求抛投距离、操控性和感度等三大要素融合进了KISU SP这款鱼竿中，从AX到FX+的规格可以满足大家的需求。DX+和EX+在保持竿梢柔软性的同时，能有效抑制抛投时距离的损失，FX+则是考虑上鱼性能，无论是个人休闲钓还是经济比赛都可准确捕捉咬讯。\nAX~FX+的规格继承了历代KISU SP的感度，将海底状况以及鱼带来的讯息传达给钓手，无论是顶级钓手还是刚入门的爱好者都来享受这个沙梭钓法带来的乐趣吧。\n\n本系列同时提供裸竿（ST）规格：不含导环，供自行配置导环方案，命名为「型号(ST)」。',
     technologies: [
       { tech_id: 'spiral_x', name: 'SPIRAL X', description: '从根本提升鱼竿性能，克服了扭和变形的问题。【SPIRAL X】是鱼竿碳纤维的内层和外层将碳布由逆斜向密编织的三层构造，内外斜向编织能够保持鱼竿轻量并且实现高强度和防歪扭的性能。无论是抛投还是博鱼时能更好展瞬间爆发力，保持整体轻量并提升上鱼能力的SHIMANO自创鱼竿基本构造。', logo_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_spiral_x_img.png', image_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_spiral_x_img.png' },
       { tech_id: 'x_guide', name: 'X导环', description: 'SHIMANO自创导环[X导环]，进一步发挥出鱼竿的性能。根据鱼竿制造商观点所诞生的[X导环]是能够将竿身具备的潜在能力120%发挥而诞生的。融合了抛投性能的高次元SHIMANO高性能导环。', logo_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_x_guide_img.png', image_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_x_guide_img.png' },
@@ -816,6 +820,7 @@ const SERIES_DATA_RODS = [
     features: [
       { name: '抛投握把', description: '', image_url: '' },
       { name: '闪亮表面设计', description: '', image_url: '' },
+      { name: '裸竿（ST）规格可选', description: '不含导环，供自行配置导环方案', image_url: '' },
       { name: '防滑槽', description: '', image_url: '' },
       { name: 'P环', description: '', image_url: '' },
       { name: '可变式配置（4分段型）', description: '', image_url: '' },
@@ -827,39 +832,13 @@ const SERIES_DATA_RODS = [
     images: [],
     sort_order: 280
   },
-  {
-    series_id: 'shimano_kisu_special_strip_rod_cn',
-    brand: 'Shimano',
-    series_name: 'KISU SPECIAL (并继)(裸竿)',
-    category: 'rod',
-    type: 'put-in_joint',
-    type_label: '并继',
-    year: null,
-    market: 'CN',
-    price_min: 7515,
-    price_max: 9244,
-    price_tier: 5,
-    model_count: 6,
-    description: 'KISU SPECIAL旗舰系列的裸竿规格，不含导环，供钓友自行配置导环方案。\n\n竿身与标准版KISU SPECIAL完全相同，搭载SPIRAL X和HI-POWER X构造，轻量高强度。适合对导环有个人偏好或参加特定比赛规则的专业钓手，自行定制导环方案以发挥竿身的最大潜力。',
-    technologies: [
-      { tech_id: 'spiral_x', name: 'SPIRAL X', description: '从根本提升鱼竿性能，克服了扭和变形的问题。【SPIRAL X】是鱼竿碳纤维的内层和外层将碳布由逆斜向密编织的三层构造，内外斜向编织能够保持鱼竿轻量并且实现高强度和防歪扭的性能。', logo_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_spiral_x_img.png', image_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_spiral_x_img.png' },
-      { tech_id: 'hi_power_x', name: 'HI-POWER X', description: '有效减少抛投、搏鱼时鱼竿的扭曲和晃动。在SPIRAL X 结构外层或普通纵横交织碳布的最外层之上卷上X形碳布。根据这一特性，尽可能使鱼竿的弯曲方向与钓友的意图一致，充分发挥出鱼竿具备的能力。', logo_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_hi_power_x_img.png', image_url: 'cloud://cloud1-d4gkci99i21e9bfe9.636c-cloud1-d4gkci99i21e9bfe9-1319417052/tech/tech_rod_hi_power_x_img.png' }
-    ],
-    features: [
-      { name: '裸竿规格（不含导环）', description: '供钓友自行配置导环，ST规格', image_url: '' },
-      { name: '抛投握把', description: '', image_url: '' }
-    ],
-    documents: [],
-    images: [],
-    sort_order: 281
-  },
 
   // ============================================================
   // 渔竿 — JDM
   // ============================================================
   {
     series_id: 'shimano_surf_lander_rod_2023_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LANDER (振出) 2023',
     category: 'rod',
     type: 'telescopic',
@@ -879,7 +858,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_leader_rod_2024_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF LEADER (振出) 2024',
     category: 'rod',
     type: 'telescopic',
@@ -899,7 +878,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_surf_gazer_rod_2022_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'SURF GAZER (并继) 2022',
     category: 'rod',
     type: 'put-in_joint',
@@ -919,7 +898,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'shimano_kisu_special_rod_2022_jdm',
-    brand: 'Shimano',
+    brand: 'SHIMANO',
     series_name: 'KISU SPECIAL (并继) 2022',
     category: 'rod',
     type: 'put-in_joint',
@@ -943,7 +922,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'daiwa_castizm_rod_2020_jdm',
-    brand: 'Daiwa',
+    brand: 'DAIWA',
     series_name: "CAST'IZM 2020",
     category: 'rod',
     type: 'spinning',
@@ -963,7 +942,7 @@ const SERIES_DATA_RODS = [
   },
   {
     series_id: 'daiwa_prime_surf_t_rod_jdm',
-    brand: 'Daiwa',
+    brand: 'DAIWA',
     series_name: 'PRIME SURF T (振出) 日行',
     category: 'rod',
     type: 'telescopic',
@@ -984,6 +963,58 @@ const SERIES_DATA_RODS = [
     documents: [],
     images: [],
     sort_order: 350
+  },
+  {
+    series_id: 'muyu_pink_rod_cn',
+    brand: 'MUYU',
+    series_name: '粉棍 30-405',
+    category: 'rod',
+    type: 'telescopic',
+    type_label: '振出',
+    year: null,
+    market: 'CN',
+    price_min: null,
+    price_max: null,
+    price_tier: 1,
+    model_count: 1,
+    description: '高碳远投竿，30 号 4.05 米，主打性能与性价比（沐屿 MUYU，禅诺代工）。\n\n标称可抛投 200 克，以 100 克作为标准负荷时距离最远，官方口径为「百克轻松破百米」。配置红锆石导环与富士轮座，自重 470 克，其中地插后堵约 20 克可自行卸下以进一步减重。\n\n适合只追求性能、不纠结外观细节的实用派，批量出货的摊主，偏好粉色外观的钓友，刚接触远投的新手，以及看重配节便宜、方便的钓友。',
+    technologies: [],
+    features: [
+      { name: '30 号 / 4.05 米', description: '标称可抛 200 克，100 克标准负荷下距离最远', image_url: '' },
+      { name: '红锆石导环 + 富士轮座', description: '红锆石陶瓷环，富士轮座', image_url: '' },
+      { name: '自重 470 克', description: '地插后堵约 20 克可自行卸下，减轻整体重量', image_url: '' },
+      { name: '禅诺代工', description: 'MUYU（沐屿）出品，主打性能与配节便利', image_url: '' }
+    ],
+    documents: [],
+    images: [],
+    guide_note: '红锆石导环（陶瓷环）',
+    sort_order: 360
+  },
+  {
+    series_id: 'muyu_orange_rod_cn',
+    brand: 'MUYU',
+    series_name: '橙棍 30-385',
+    category: 'rod',
+    type: 'put-in_joint',
+    type_label: '并继',
+    year: null,
+    market: 'CN',
+    price_min: null,
+    price_max: null,
+    price_tier: 1,
+    model_count: 1,
+    description: '高碳并继远投竿，30 号 3.85 米（沐屿 MUYU，禅诺代工），可兼作岸投与库钓/欧鲤。\n\n收纳长度 135cm，自重 403 克，先径 3.0（标称 2.9）、元径 20.3（标称 20）。标称可抛投 200 克，以 100 克作为标准负荷时距离最远，官方口径为「百克轻松破百米」。配置国产导环与富士卡式轮座。\n\n适合只追求性能、不纠结外观细节的实用派，批量出货的摊主，喜好橙色外观的钓友，远投入门新手，以及看重配节便宜、方便的钓友。',
+    technologies: [],
+    features: [
+      { name: '30 号 / 3.85 米并继', description: '收纳长度 135cm，便携性优于长节振出', image_url: '' },
+      { name: '国产导环 + 富士卡式轮座', description: '兼顾成本与可靠性', image_url: '' },
+      { name: '自重 403 克', description: '先径 3.0（标称 2.9）、元径 20.3（标称 20）', image_url: '' },
+      { name: '禅诺代工', description: 'MUYU（沐屿）出品，主打性能与配节便利', image_url: '' }
+    ],
+    documents: [],
+    images: [],
+    guide_note: '国产导环（陶瓷环）',
+    sort_order: 370
   }
 ];
 

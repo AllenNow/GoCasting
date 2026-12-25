@@ -4,7 +4,7 @@
 
     <!-- 榜单名称 -->
     <view class="form-group">
-      <text class="form-label required">榜单名称 *</text>
+      <text class="form-label required">榜单名称</text>
       <input
         class="form-input"
         placeholder="例：2026 夏季远投榜单"
@@ -17,7 +17,7 @@
 
     <!-- 比赛起止日期 -->
     <view class="form-group">
-      <text class="form-label required">开始日期 *</text>
+      <text class="form-label required">开始日期</text>
       <picker mode="date" value="{{ form.start_date }}" bindchange="onStartDateChange">
         <view class="picker-row">
           <text class="picker-value">{{ form.start_date || '选择开始日期' }}</text>

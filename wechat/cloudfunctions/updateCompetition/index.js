@@ -4,6 +4,17 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
+// 认领记录：用户声明「这条榜单记录是我」，管理员确认后绑定 openid
+const CLAIM_COLL = 'entry_claims';
+
+async function ensureClaimCollection() {
+  try {
+    await db.collection(CLAIM_COLL).limit(1).get();
+  } catch (e) {
+    try { await db.createCollection(CLAIM_COLL); } catch (err) {}
+  }
+}
+
 // 获取用户对指定榜单的权限
 async function getPermission(OPENID, compId) {
   // 检查是否超级管理员
@@ -348,6 +359,111 @@ exports.main = async (event) => {
         isAssignedAdmin: perm.isAssignedAdmin,
         isSuperAdmin: perm.isSuperAdmin
       };
+    }
+
+    // ===== 认领「这条记录是我」=====
+    // 榜单记录由管理员录入，用户认领并经管理员确认后绑定 openid，
+    // 之后详情页就能稳定显示「我的成绩」，不再依赖昵称是否一致
+    if (action === 'claimEntry') {
+      const cid = String(competitionId || '').trim();
+      const eid = String(entryId || '').trim();
+      if (!cid || !eid) return { success: false, error: '参数不完整' };
+
+      const compRes = await db.collection('competitions').doc(cid).get().catch(() => ({ data: null }));
+      const comp = compRes && compRes.data;
+      if (!comp) return { success: false, error: '榜单不存在' };
+
+      const target = (comp.entries || []).filter(e => e.id === eid && !e.deleted)[0];
+      if (!target) return { success: false, error: '记录不存在' };
+
+      await ensureClaimCollection();
+      const dup = await db.collection(CLAIM_COLL)
+        .where({ competition_id: cid, entry_id: eid }).limit(1).get();
+      if (dup.data.length) {
+        const row = dup.data[0];
+        if (row.openid === OPENID) {
+          return { success: true, status: row.status, duplicated: true };
+        }
+        return { success: false, error: '该记录已被其他用户认领' };
+      }
+
+      await db.collection(CLAIM_COLL).add({
+        data: {
+          competition_id: cid,
+          entry_id: eid,
+          player_name: target.player_name || '',
+          openid: OPENID,
+          nickname: String(event.nickname || '').slice(0, 20),
+          status: 'pending',
+          created_at: db.serverDate(),
+          reviewed_by: '',
+          reviewed_at: null,
+          reject_reason: '',
+        },
+      });
+      return { success: true, status: 'pending' };
+    }
+
+    // ===== 我的认领记录（当前 openid 的 approved / pending）=====
+    if (action === 'getMyClaims') {
+      try {
+        const res = await db.collection(CLAIM_COLL)
+          .where({ openid: OPENID }).limit(200).get();
+        const list = (res.data || [])
+          .filter(d => !competitionId || d.competition_id === competitionId)
+          .map(d => ({ entry_id: d.entry_id, status: d.status, competition_id: d.competition_id }));
+        return { success: true, list };
+      } catch (e) {
+        // 集合不存在 = 还没人认领过
+        return { success: true, list: [] };
+      }
+    }
+
+    // ===== 待审核的认领申请（管理员）=====
+    if (action === 'getPendingClaims') {
+      const perm = await getPermission(OPENID, competitionId);
+      if (!perm.canEdit) return { success: false, error: '无权限' };
+      try {
+        const res = await db.collection(CLAIM_COLL)
+          .where({ competition_id: competitionId, status: 'pending' }).limit(100).get();
+        const comp = perm.competition ||
+          (await db.collection('competitions').doc(competitionId).get()).data || {};
+        const entryMap = {};
+        (comp.entries || []).forEach(e => { entryMap[e.id] = e; });
+        const list = (res.data || []).map(d => {
+          const e = entryMap[d.entry_id] || {};
+          return {
+            _id: d._id,
+            entry_id: d.entry_id,
+            player_name: d.player_name || e.player_name || '',
+            nickname: d.nickname || '',
+            length_cm: e.length_cm || null,
+            best_species: e.best_species || '',
+            spot: e.spot || '',
+            created_at: d.created_at || null,
+          };
+        });
+        return { success: true, list };
+      } catch (e) {
+        return { success: true, list: [] };
+      }
+    }
+
+    // ===== 审核认领申请（管理员）=====
+    if (action === 'reviewClaim') {
+      const perm = await getPermission(OPENID, competitionId);
+      if (!perm.canEdit) return { success: false, error: '无权限' };
+      const claimId = String(event.claimId || '').trim();
+      if (!claimId) return { success: false, error: '缺少申请 ID' };
+      await db.collection(CLAIM_COLL).doc(claimId).update({
+        data: {
+          status: event.approved ? 'approved' : 'rejected',
+          reviewed_by: OPENID,
+          reviewed_at: db.serverDate(),
+          reject_reason: event.approved ? '' : String(event.reason || '').slice(0, 100),
+        },
+      });
+      return { success: true };
     }
 
     // 注：用户上报/审核相关接口（submitEntry、getPendingEntries、reviewEntry、

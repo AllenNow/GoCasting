@@ -92,6 +92,9 @@ Page({
     fixedSpecies: '',
     top3: [],
     rest: [],
+    myEntry: null,   // 与当前用户匹配上的榜单记录
+    claimList: [],   // 待审核的认领申请（管理员）
+    claimLoading: false,
     loading: true,
     singlePage: false,
     isAdmin: false,
@@ -164,6 +167,7 @@ Page({
     reviewLoading: false,
     lastDeleted: null,
     showUndoBar: false,
+    highlightEntryId: '',
     TIDE_DIRECTION_MAP: { rising: '涨潮', falling: '退潮' },
     TIDE_TYPE_MAP: { big: '大潮', medium: '中潮', small: '小潮' },
   },
@@ -181,6 +185,8 @@ Page({
       return;
     }
     this._id = id;
+    // 从「某个名次」的分享卡片进入时，定位并高亮这一条记录
+    this._focusEntryId = options.entry || '';
     // 榜单所有人可转发，用于拉新
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this.loadCompetition(id);
@@ -239,6 +245,18 @@ Page({
     if (!silent) this.setData({ loading: true });
     
     var db = app.globalData.db;
+    // 先取当前用户的认领关系：approved 才算「我的记录」，优先于昵称匹配
+    var claimsPromise = wx.cloud.callFunction({
+      name: 'updateCompetition',
+      data: { action: 'getMyClaims', competitionId: id },
+    }).then(function(r) {
+      return (r && r.result && r.result.success) ? (r.result.list || []) : [];
+    }).catch(function() { return []; });
+
+    return claimsPromise.then(function(claimRows) {
+    var claimMap = {};
+    (claimRows || []).forEach(function(c) { claimMap[c.entry_id] = c.status; });
+
     return db.collection('competitions').doc(id).get().then(function(res) {
       var competition = res.data;
       var competitionName = competition.name || '';
@@ -252,6 +270,9 @@ Page({
       wx.setNavigationBarTitle({ title: competition.name });
 
       var entries = (competition.entries || []).filter(function(e) { return !e.deleted; });
+      // 当前用户昵称：榜单记录由管理员录入，按「钓友昵称」与微信昵称匹配出「我的成绩」
+      var info = app.globalData.userInfo || wx.getStorageSync('userInfo') || {};
+      var myName = String(info.nickName || info.nickname || '').trim();
       var sorted = entries.sort(function(a, b) {
         var lenA = a.length_cm || 0;
         var lenB = b.length_cm || 0;
@@ -297,8 +318,35 @@ Page({
             return parts.join('·');
           })(),
           isTop3: i < 3,
+          claimStatus: claimMap[e.id] || '',
+          // 认领通过（openid 绑定）优先；未认领时退回昵称匹配
+          isMe: claimMap[e.id] === 'approved'
+            || (!claimMap[e.id] && !!myName && String(e.player_name || '').trim() === myName),
         };
       });
+
+      // 我的成绩卡：名次 + 与上一名的差距（同长度视为并列）
+      var myIdx = -1;
+      for (var mi = 0; mi < sorted.length; mi++) {
+        if (sorted[mi].isMe) { myIdx = mi; break; }
+      }
+      var myEntry = null;
+      if (myIdx >= 0) {
+        var mine = sorted[myIdx];
+        var gapText = '暂列第一';
+        if (myIdx > 0) {
+          var prev = sorted[myIdx - 1];
+          var diff = (prev.length_cm || 0) - (mine.length_cm || 0);
+          gapText = diff > 0 ? '距上一名 ' + diff.toFixed(1) + ' cm' : '与上一名并列';
+        }
+        myEntry = {
+          id: mine.id,
+          rank: mine.rank,
+          lengthDisplay: mine.lengthDisplay,
+          weightDisplay: mine.weightDisplay,
+          gapText: gapText,
+        };
+      }
 
       competition.entries = sorted;
       var startDate = competition.start_date || competition.date || '';
@@ -317,8 +365,11 @@ Page({
         fixedSpecies: fixedSpecies,
         top3: sorted.slice(0, 3),
         rest: sorted.slice(3),
+        myEntry: myEntry,
         loading: false,
       });
+
+      that._focusEntry();
 
       that._attachPhotoTempUrls(sorted);
 
@@ -332,6 +383,7 @@ Page({
       console.error('加载比赛详情失败', err);
       if (!silent) wx.showToast({ title: '加载失败', icon: 'error' });
       that.setData({ loading: false });
+    });
     });
   },
 
@@ -609,8 +661,8 @@ Page({
   _uploadOne: function(tempPath) {
     return new Promise(function(resolve, reject) {
       if (!tempPath) { resolve(''); return; }
-      // 已经是云文件，直接复用，避免重复上传
-      if (tempPath.indexOf('cloud://') === 0) { resolve(tempPath); return; }
+      // 已经是云文件或外部链接，直接复用，避免重复上传
+      if (tempPath.indexOf('cloud://') === 0 || /^https:\/\//i.test(tempPath)) { resolve(tempPath); return; }
       var parts = tempPath.split('.');
       var ext = (parts[parts.length - 1] || 'jpg').split('?')[0];
       if (!/^[a-zA-Z0-9]{2,5}$/.test(ext)) ext = 'jpg';
@@ -808,18 +860,30 @@ Page({
         });
         return Promise.reject({ handled: true });
       }
-      // 2. 上传图片到云存储
+      // 2. 上传图片：仅当本次真的选了本地新图；已有图片直接复用，不重复上传
+      var hasNewLocal = !!(that.data.catchPhotoTemp || that.data.spotPhoto1Temp || that.data.spotPhoto2Temp);
+      if (!hasNewLocal) {
+        return {
+          reused: true,
+          catch_photo_url: entryForm.catch_photo_url || '',
+          spot_photo1_url: entryForm.spot_photo1_url || '',
+          spot_photo2_url: entryForm.spot_photo2_url || '',
+        };
+      }
       wx.showLoading({ title: '上传图片…' });
       return that.uploadAllPhotos();
     }).then(function(photos) {
-      // 上传结果必须是云文件，否则入库后无法展示
-      if (!photos.catch_photo_url || photos.catch_photo_url.indexOf('cloud://') !== 0) {
+      // 上传结果必须是云文件或已托管的外部链接，否则入库后无法展示
+      var catchUrl = photos.catch_photo_url || '';
+      var validUrl = catchUrl.indexOf('cloud://') === 0 || /^https:\/\//i.test(catchUrl);
+      if (!validUrl) {
         wx.hideLoading();
         that.setData({ saving: false });
         wx.showToast({ title: '图片上传失败，请重试', icon: 'none' });
         return Promise.reject({ handled: true });
       }
-      // 3. 图片内容安全检测
+      // 3. 图片内容安全检测：复用的已有图片初次上传时已检测过，无需重复检测
+      if (photos.reused) return photos;
       return that._checkAllImages(photos).then(function(imgResult) {
         if (!imgResult.safe) {
           // 未通过检测的图片不能留在云存储
@@ -1069,11 +1133,124 @@ Page({
   },
 
   // ===== 管理员审核面板 =====
+  // 认领「这条记录是我」：提交后等管理员确认，确认后 openid 与记录绑定
+  claimEntry: function() {
+    var that = this;
+    var entry = this.data.detailEntry;
+    if (!entry) return;
+    if (entry.claimStatus === 'pending') {
+      wx.showToast({ title: '已提交，等待管理员确认', icon: 'none' });
+      return;
+    }
+    var info = app.globalData.userInfo || wx.getStorageSync('userInfo') || {};
+    var nickname = String(info.nickName || info.nickname || '').trim();
+    wx.showModal({
+      title: '认领这条记录',
+      content: '确认「' + entry.player_name + ' · ' + entry.lengthDisplay + '」是你本人的成绩？提交后需管理员确认。',
+      confirmText: '提交认领',
+      success: function(res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '提交中…' });
+        wx.cloud.callFunction({
+          name: 'updateCompetition',
+          data: { action: 'claimEntry', competitionId: that._id, entryId: entry.id, nickname: nickname },
+        }).then(function(r) {
+          wx.hideLoading();
+          var rr = (r && r.result) || {};
+          if (!rr.success) {
+            wx.showToast({ title: rr.error || '提交失败', icon: 'none', duration: 2500 });
+            return;
+          }
+          wx.showToast({
+            title: rr.duplicated && rr.status === 'approved' ? '你已经认领过了' : '已提交，等待确认',
+            icon: 'none',
+          });
+          that.closeDetailPanel();
+          that.loadCompetition(that._id, true);
+        }).catch(function(err) {
+          console.error('claimEntry 失败', err);
+          wx.hideLoading();
+          wx.showToast({ title: '提交失败', icon: 'none' });
+        });
+      }
+    });
+  },
+
   openReviewPanel: function() {
-    this.setData({ showReviewPanel: true, pendingList: [] });
+    this.setData({ showReviewPanel: true, pendingList: [], claimList: [] });
     this.loadPendingEntries();
+    this.loadPendingClaims();
   },
   closeReviewPanel: function() { this.setData({ showReviewPanel: false }); },
+
+  // 待审核的「这条是我」认领申请
+  loadPendingClaims: function() {
+    var that = this;
+    this.setData({ claimLoading: true });
+    wx.cloud.callFunction({
+      name: 'updateCompetition',
+      data: { action: 'getPendingClaims', competitionId: this._id },
+    }).then(function(res) {
+      var r = (res && res.result) || {};
+      that.setData({
+        claimLoading: false,
+        claimList: r.success ? (r.list || []) : [],
+      });
+    }).catch(function() { that.setData({ claimLoading: false, claimList: [] }); });
+  },
+
+  approveClaim: function(e) {
+    var that = this;
+    var id = e.currentTarget.dataset.id;
+    wx.showModal({
+      title: '确认认领',
+      content: '确认该记录属于此用户？确认后他的详情页会显示「我的成绩」。',
+      success: function(res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '处理中…' });
+        wx.cloud.callFunction({
+          name: 'updateCompetition',
+          data: { action: 'reviewClaim', competitionId: that._id, claimId: id, approved: true },
+        }).then(function(r) {
+          wx.hideLoading();
+          var rr = (r && r.result) || {};
+          if (rr.success) {
+            wx.showToast({ title: '已确认', icon: 'success' });
+            that.loadPendingClaims();
+          } else {
+            wx.showToast({ title: rr.error || '操作失败', icon: 'none' });
+          }
+        }).catch(function() { wx.hideLoading(); wx.showToast({ title: '操作失败', icon: 'none' }); });
+      }
+    });
+  },
+
+  rejectClaim: function(e) {
+    var that = this;
+    var id = e.currentTarget.dataset.id;
+    wx.showModal({
+      title: '拒绝认领',
+      editable: true,
+      placeholderText: '请输入原因（可选）',
+      success: function(res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '处理中…' });
+        wx.cloud.callFunction({
+          name: 'updateCompetition',
+          data: { action: 'reviewClaim', competitionId: that._id, claimId: id, approved: false, reason: res.content || '' },
+        }).then(function(r) {
+          wx.hideLoading();
+          var rr = (r && r.result) || {};
+          if (rr.success) {
+            wx.showToast({ title: '已拒绝', icon: 'none' });
+            that.loadPendingClaims();
+          } else {
+            wx.showToast({ title: rr.error || '操作失败', icon: 'none' });
+          }
+        }).catch(function() { wx.hideLoading(); wx.showToast({ title: '操作失败', icon: 'none' }); });
+      }
+    });
+  },
 
   loadPendingEntries: function() {
     var that = this;
@@ -1455,6 +1632,35 @@ Page({
       });
   },
 
+  // 阻止名次上的分享按钮把点击冒泡到列表行（否则会同时打开详情）
+  noop: function() {},
+
+  // 按 id 取列表中的记录（含已解析出的 https 图片地址）
+  _entryById: function(id) {
+    var entries = (this.data.competition && this.data.competition.entries) || [];
+    for (var i = 0; i < entries.length; i++) {
+      if (String(entries[i].id) === String(id)) return entries[i];
+    }
+    return null;
+  },
+
+  // 定位到分享卡片带来的名次：高亮 + 滚动到可视区
+  _focusEntry: function() {
+    var id = this._focusEntryId;
+    if (!id) return;
+    var entry = this._entryById(id);
+    if (!entry) return;
+    this.setData({ highlightEntryId: entry.id });
+    setTimeout(function() {
+      wx.createSelectorQuery()
+        .select('#entry-' + id)
+        .boundingClientRect(function(rect) {
+          if (rect) wx.pageScrollTo({ scrollTop: Math.max(0, rect.top - 120), duration: 300 });
+        })
+        .exec();
+    }, 400);
+  },
+
   // 分享卡片图：取第一条真正有图的记录；临时链接有效期约 2 小时，超 110 分钟不再使用，避免卡片图裂
   _shareImage: function() {
     if (!this._photoTs || Date.now() - this._photoTs > 110 * 60 * 1000) return '';
@@ -1466,9 +1672,32 @@ Page({
     return '';
   },
 
-  onShareAppMessage: function() {
+  onShareAppMessage: function(res) {
     var competition = this.data.competition;
     var path = '/pages/competition/competition-detail?id=' + this._id;
+
+    // 从「某个名次」的分享按钮触发：卡片只带这一条记录，并跳到该名次
+    if (res && res.from === 'button' && res.target && res.target.dataset && res.target.dataset.entryId) {
+      var ds = res.target.dataset || {};
+      var entry = this._entryById(ds.entryId);
+      var rank = entry ? entry.rank : (parseInt(ds.rank, 10) || 0);
+      var player = (entry && entry.player_name) || ds.player || '钓友';
+      var lenText = (entry && entry.lengthDisplay) || ds.length || '';
+
+      var entryTitle = '🏆 ' + ((competition && competition.name) || '钓鱼榜单') + ' · 第' + rank + '名 ' + player;
+      if (lenText && lenText !== '—') entryTitle += ' ' + lenText;
+
+      var entryPayload = {
+        title: entryTitle,
+        path: path + '&entry=' + encodeURIComponent(ds.entryId),
+      };
+      // 优先用这条记录自己的鱼获图，没有才退回榜单首图
+      var entryImg = (entry && entry.catch_photo_url_display) || '';
+      if (!/^https:\/\//i.test(entryImg)) entryImg = this._shareImage();
+      if (entryImg) entryPayload.imageUrl = entryImg;
+      return entryPayload;
+    }
+
     if (!competition) {
       return { title: '钓鱼榜单 · 看看本期排名', path: path };
     }

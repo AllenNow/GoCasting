@@ -18,6 +18,12 @@
     <text class="legal-notice-text">鱼种资料仅供参考。请遵守当地禁渔期、最小可捕尺寸与保护物种规定，误捕保护动物请立即放生。</text>
   </view>
 
+  <!-- 超管：云端还没有鱼种数据时，一键把内置资料导入 -->
+  <view wx:if="{{ isAdmin && serverEmpty }}" class="admin-tip">
+    <text class="admin-tip-text">当前展示的是内置资料，导入云端后即可在页面上直接编辑。</text>
+    <view class="admin-tip-btn" catchtap="onSeed">导入</view>
+  </view>
+
   <!-- 科目 Tab 横滑 -->
   <scroll-view class="category-scroll" scroll-x enable-flex>
     <view wx:for="{{ categories }}" wx:key="key"
@@ -64,7 +70,10 @@
           <text class="detail-latin">{{ selectedItem.latin }}</text>
           <text class="detail-en">{{ selectedItem.en }}</text>
         </view>
-        <view class="detail-close" bindtap="closeDetail">✕</view>
+        <view class="detail-actions">
+          <view wx:if="{{ isAdmin }}" class="detail-edit" catchtap="onEditSpecies">编辑</view>
+          <view class="detail-close" bindtap="closeDetail">✕</view>
+        </view>
       </view>
 
       <scroll-view scroll-y class="detail-body">

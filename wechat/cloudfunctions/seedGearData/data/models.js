@@ -47,7 +47,7 @@ const MODELS_DATA = [
     model_image: '',
     category: 'reel',
     gear_ratio: 3.5,
-    max_drag_kg: 0,
+    max_drag_kg: null,
     weight_g: 455,
     spool_spec: '73.5/35',
     line_capacity_pe: '0.6-250, 0.8-200, 1-160',
@@ -63,7 +63,7 @@ const MODELS_DATA = [
     model_image: '',
     category: 'reel',
     gear_ratio: 3.5,
-    max_drag_kg: 0,
+    max_drag_kg: null,
     weight_g: 455,
     spool_spec: '73.5/35',
     line_capacity_pe: '0.8-250, 1-200, 1.2-165',
@@ -99,7 +99,7 @@ const MODELS_DATA = [
     model_image: '',
     category: 'reel',
     gear_ratio: 3.5,
-    max_drag_kg: 0,
+    max_drag_kg: null,
     weight_g: 400,
     spool_spec: '67/45',
     line_capacity_pe: '0.6-250, 0.8-200, 1-160',
@@ -115,7 +115,7 @@ const MODELS_DATA = [
     model_image: '',
     category: 'reel',
     gear_ratio: 3.5,
-    max_drag_kg: 0,
+    max_drag_kg: null,
     weight_g: 405,
     spool_spec: '67/45',
     line_capacity_pe: '0.6-250, 0.8-200, 1-160',
@@ -339,7 +339,13 @@ const MODELS_DATA_RODS = [
   { series_id: 'daiwa_castizm_rod_2020_jdm', model: '23-385 R', model_image: null, category: 'rod', length_m: 3.85, pieces: 3, closed_length_cm: 136, weight_g: 320, tip_diameter_mm: 2.0, sinker_load: '10-27', standard_sinker: null, reel_seat_mm: 680, carbon_percent: 99, price_cn: null, product_code: '' },
   { series_id: 'daiwa_castizm_rod_2020_jdm', model: '30-385 R', model_image: null, category: 'rod', length_m: 3.85, pieces: 3, closed_length_cm: 136, weight_g: 345, tip_diameter_mm: 2.5, sinker_load: '15-35', standard_sinker: null, reel_seat_mm: 800, carbon_percent: 99, price_cn: null, product_code: '' },
   { series_id: 'daiwa_castizm_rod_2020_jdm', model: 'T25-405 V', model_image: null, category: 'rod', length_m: 4.05, pieces: 3, closed_length_cm: 141, weight_g: 350, tip_diameter_mm: 1.8, sinker_load: '10-30', standard_sinker: null, reel_seat_mm: 740, carbon_percent: 99, price_cn: null, product_code: '' },
-  { series_id: 'daiwa_castizm_rod_2020_jdm', model: 'T25-470 V', model_image: null, category: 'rod', length_m: 4.70, pieces: 4, closed_length_cm: 132, weight_g: 390, tip_diameter_mm: 1.8, sinker_load: '10-30', standard_sinker: null, reel_seat_mm: 740, carbon_percent: 99, price_cn: null, product_code: '' }
+  { series_id: 'daiwa_castizm_rod_2020_jdm', model: 'T25-470 V', model_image: null, category: 'rod', length_m: 4.70, pieces: 4, closed_length_cm: 132, weight_g: 390, tip_diameter_mm: 1.8, sinker_load: '10-30', standard_sinker: null, reel_seat_mm: 740, carbon_percent: 99, price_cn: null, product_code: '' },
+
+  // --- MUYU（沐屿）沙滩远投 ---
+  // 粉棍：标称可抛 200g，100g 为标准负荷最远；自重 470g（含地插后堵约 20g）；红锆石导环 + 富士轮座
+  { series_id: 'muyu_pink_rod_cn', model: '30-405', model_image: null, category: 'rod', length_m: 4.05, pieces: null, closed_length_cm: null, weight_g: 470, tip_diameter_mm: 3.0, butt_diameter_mm: 21.6, sinker_load: null, standard_sinker: 30, reel_seat_mm: null, carbon_percent: null, price_cn: null, product_code: '' },
+  // 橙棍：并继，收纳 135cm；自重 403g；先径 3.0（标称 2.9）、元径 20.3（标称 20）；国产导环 + 富士卡式轮座
+  { series_id: 'muyu_orange_rod_cn', model: '30-385', model_image: null, category: 'rod', length_m: 3.85, pieces: null, closed_length_cm: 135, weight_g: 403, tip_diameter_mm: 3.0, butt_diameter_mm: 20.3, sinker_load: null, standard_sinker: 30, reel_seat_mm: null, carbon_percent: null, price_cn: null, product_code: '' }
 ];
 
 module.exports.MODELS_DATA_RODS = MODELS_DATA_RODS;

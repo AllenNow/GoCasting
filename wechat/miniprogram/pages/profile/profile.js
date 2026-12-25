@@ -49,7 +49,7 @@ Page({
     if (cv.ver) return '版本 ' + cv.ver;
     if (cv.env === 'trial') return '体验版';
     if (cv.env === 'develop') return '开发版';
-    return '版本 2.1.0';
+    return '版本 2.2.0';
   },
 
   // 资料完整度判断 + 引导展示逻辑
