@@ -16,7 +16,7 @@
   </view>
 
   <!-- 城市切换：默认厦门 -->
-  <scroll-view scroll-x class="city-scroll" enable-flex>
+  <scroll-view scroll-x class="city-scroll">
     <view
       wx:for="{{ cities }}"
       wx:key="*this"
@@ -37,7 +37,7 @@
       <text class="hotspot-title">钓友出没地</text>
       <text class="hotspot-sub">近 30 天 · 点按只看该片区</text>
     </view>
-    <scroll-view scroll-x class="hotspot-scroll" enable-flex>
+    <scroll-view scroll-x class="hotspot-scroll">
       <view
         wx:for="{{ hotspots }}"
         wx:key="name"

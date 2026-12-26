@@ -13,6 +13,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const { SERIES_DATA, SERIES_DATA_RODS } = require('./data/series');
 const { MODELS_DATA, MODELS_DATA_RODS, MODELS_DATA_SPIN_POWER, MODELS_DATA_AXELSPIN, MODELS_DATA_FLIEGEN, MODELS_DATA_SURF_LANDER_JOINT, MODELS_DATA_SURF_LANDER_TELE, MODELS_DATA_SURF_GAZER_CN, MODELS_DATA_SURF_CHASER_CN, MODELS_DATA_SPINJOY_CN, MODELS_DATA_ACTIVECAST_CN, MODELS_DATA_PRIME_SURF_CN, MODELS_DATA_PRIME_SURF_JDM } = require('./data/models');
 const { SCENARIO_MAP } = require('./data/scenarios');
+const { USAGE_MAP } = require('./data/usage');
 
 // 合并渔轮 + 渔竿数据
 const ALL_SERIES = [...SERIES_DATA, ...SERIES_DATA_RODS];
@@ -497,6 +498,9 @@ exports.main = async (event, context) => {
       delete out.price_min;
       delete out.price_max;
       out.scenario = SCENARIO_MAP[s.series_id] || [];
+      // 钓友怎么用（主观经验）：种子里有就带上，库内已有值不会被覆盖
+      const usage = USAGE_MAP[s.series_id];
+      if (usage) out.usage = usage;
       if (Array.isArray(out.technologies)) {
         out.technologies = out.technologies.map(t => {
           const c = Object.assign({}, t);

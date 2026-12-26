@@ -1,7 +1,14 @@
 /* pages/fishing-log/fishing-log.wxss */
 
+/* 横向滚动区用 inline 布局，禁止整页横向溢出（避免左右滑动时页面被拖动） */
+page {
+  overflow-x: hidden;
+}
+
 .page-container {
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
   background: #f4f6f4;
   padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
@@ -34,12 +41,14 @@
 
 /* ===== 城市切换 ===== */
 .city-scroll {
+  width: 100%;
   white-space: nowrap;
   padding: 18rpx 20rpx 6rpx;
 }
 
 .city-chip {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   padding: 10rpx 28rpx;
   margin-right: 14rpx;
@@ -359,6 +368,7 @@
 
 .hotspot-card {
   display: inline-flex;
+  flex-shrink: 0;
   flex-direction: column;
   justify-content: center;
   gap: 6rpx;

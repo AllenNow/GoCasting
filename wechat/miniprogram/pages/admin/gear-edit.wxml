@@ -194,6 +194,21 @@
                 maxlength="800" auto-height />
     </view>
 
+    <view class="form-group">
+      <text class="form-label">钓友怎么用（经验参考）</text>
+      <text class="form-hint">详情页单独展示，属主观经验，请写明场景和原因；三项都留空则不展示</text>
+      <input class="form-input" value="{{form.usage.headline}}"
+             bindinput="onInput" data-field="usage.headline"
+             placeholder-class="input-placeholder" placeholder="一句结论，如：大部分钓友拿它在沙滩拖钓" />
+      <textarea class="form-textarea form-input-gap" value="{{form.usage.reason}}"
+                bindinput="onInput" data-field="usage.reason"
+                placeholder="为什么好用，尽量对应实参，如：竿身轻、弹性好，可以一直拿在手上搜索鱼群"
+                maxlength="300" auto-height />
+      <input class="form-input form-input-gap" value="{{form.usage.tip}}"
+             bindinput="onInput" data-field="usage.tip"
+             placeholder-class="input-placeholder" placeholder="打法提示（可选），如：沿沙滩边走边抛" />
+    </view>
+
     <view class="submit-btn {{saving ? 'btn-disabled' : ''}}" bindtap="submit">
       {{saving ? '保存中…' : '保存修改'}}
     </view>

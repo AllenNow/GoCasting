@@ -165,6 +165,18 @@ function buildSeriesPatch(src) {
     patch.guide_note = str(src.guide_note).trim().slice(0, 300);
   }
 
+  // 钓友怎么用（主观经验）：一句结论 + 原因 + 可选打法提示
+  // 三项都为空时存 null，详情页据此不展示该卡片
+  if (src.usage !== undefined) {
+    const u = src.usage || {};
+    const usage = {
+      headline: str(u.headline).trim().slice(0, 60),
+      reason: str(u.reason).trim().slice(0, 300),
+      tip: str(u.tip).trim().slice(0, 120),
+    };
+    patch.usage = (usage.headline || usage.reason) ? usage : null;
+  }
+
   if (!Object.keys(patch).length) {
     return { error: '没有需要更新的字段' };
   }

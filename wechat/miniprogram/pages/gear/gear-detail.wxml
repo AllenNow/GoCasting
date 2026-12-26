@@ -53,6 +53,21 @@
       <text class="info-desc {{descExpanded ? '' : 'desc-clamp'}}">{{series.description}}</text>
       <text class="desc-toggle" bindtap="toggleDesc">{{descExpanded ? '收起 ▴' : '展开全文 ▾'}}</text>
     </view>
+
+    <!-- 钓友怎么用：主观经验，与上方官方参数区分展示 -->
+    <view wx:if="{{series.usage}}" class="usage-card">
+      <view class="usage-head">
+        <text class="usage-title">钓友怎么用</text>
+        <text class="usage-badge">经验参考</text>
+      </view>
+      <text wx:if="{{series.usage.headline}}" class="usage-headline">{{series.usage.headline}}</text>
+      <text wx:if="{{series.usage.reason}}" class="usage-reason">{{series.usage.reason}}</text>
+      <view wx:if="{{series.usage.tip}}" class="usage-tip">
+        <text class="usage-tip-label">打法</text>
+        <text class="usage-tip-text">{{series.usage.tip}}</text>
+      </view>
+      <text class="usage-note">整理自钓友实战经验，含主观判断，仅供参考</text>
+    </view>
   </view>
 
   <!-- ===== C. 详情 Tab 栏 ===== -->

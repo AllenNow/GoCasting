@@ -83,11 +83,11 @@ Component({
       },
       onChange: () => this._updateDebugLabel(),
     });
-    // 仅在开发版 / 体验版显示调试开关
+    // 仅在开发者工具（develop）显示调试开关，体验版 / 预览 / 正式版一律隐藏
     try {
       const info = wx.getAccountInfoSync();
-      const env = info && info.miniProgram ? info.miniProgram.envVersion : 'develop';
-      if (env !== 'release') {
+      const env = info && info.miniProgram ? info.miniProgram.envVersion : '';
+      if (env === 'develop') {
         this.setData({ skyDebug: true });
         this._updateDebugLabel();
       }

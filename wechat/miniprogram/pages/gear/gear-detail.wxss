@@ -227,6 +227,85 @@
   display: inline-block;
 }
 
+/* 钓友怎么用：主观经验块，左侧色条 + 浅绿底，与官方参数区分 */
+.usage-card {
+  margin-top: 24rpx;
+  padding: 20rpx 22rpx 18rpx;
+  background: rgba(26, 127, 90, 0.06);
+  border-left: 6rpx solid var(--color-primary);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.usage-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.usage-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.usage-badge {
+  font-size: 18rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 100rpx;
+  background: rgba(26, 127, 90, 0.12);
+  color: var(--color-primary);
+  line-height: 1.6;
+}
+
+.usage-headline {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.usage-reason {
+  display: block;
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  color: var(--color-text-secondary);
+  line-height: 1.7;
+}
+
+.usage-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.usage-tip-label {
+  flex-shrink: 0;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: #fff;
+  color: var(--color-primary);
+  font-size: 20rpx;
+  line-height: 1.7;
+}
+
+.usage-tip-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+.usage-note {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 20rpx;
+  color: var(--color-text-hint);
+  line-height: 1.5;
+}
+
 /* ===== C. 详情 Tab 栏 ===== */
 .detail-tab-bar {
   display: flex;

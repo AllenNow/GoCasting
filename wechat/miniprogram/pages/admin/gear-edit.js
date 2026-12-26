@@ -62,6 +62,8 @@ Page({
       guide_other: '',
       guide_count: '',
       guide_note: '',
+      // 钓友怎么用（主观经验）：结论 / 原因 / 打法提示
+      usage: { headline: '', reason: '', tip: '' },
     },
   },
 
@@ -158,6 +160,9 @@ Page({
         'form.guide_other': s.guide_other || '',
         'form.guide_count': s.guide_count != null ? String(s.guide_count) : '',
         'form.guide_note': s.guide_note || '',
+        'form.usage.headline': (s.usage && s.usage.headline) || '',
+        'form.usage.reason': (s.usage && s.usage.reason) || '',
+        'form.usage.tip': (s.usage && s.usage.tip) || '',
         guideMainIdx: Math.max(0, GUIDE_MATERIALS.indexOf(s.guide_main || '')),
         guideOtherIdx: Math.max(0, GUIDE_MATERIALS.indexOf(s.guide_other || '')),
         isRod: s.category === 'rod',
@@ -423,6 +428,16 @@ Page({
         guide_count: (form.guide_count === '' || !isFinite(Number(form.guide_count)))
           ? null : Number(form.guide_count),
         guide_note: (form.guide_note || '').trim(),
+        // 钓友怎么用（主观经验）：三项全空时存 null，详情页不展示该卡片
+        usage: (() => {
+          const u = form.usage || {};
+          const out = {
+            headline: (u.headline || '').trim(),
+            reason: (u.reason || '').trim(),
+            tip: (u.tip || '').trim(),
+          };
+          return (out.headline || out.reason) ? out : null;
+        })(),
       };
 
       // gear_series 前端仅有读权限，直接 update 会命中 0 条且不报错，

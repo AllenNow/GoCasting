@@ -141,6 +141,8 @@ Page({
         console.warn('[spec] 型号均无 sort_order：云函数未部署新版本，或保存时顺序未写入');
       }
       series.scenario = series.scenario || [];
+      // 钓友怎么用（主观经验）：只保留有内容的字段，没内容时整块不展示
+      series.usage = this._normalizeUsage(series.usage);
       // 品牌统一全大写展示（库里历史值可能是 Shimano / Daiwa）
       series.brand_label = brandLabel(series.brand);
 
@@ -195,6 +197,14 @@ Page({
     if (series.guide_main) parts.push('最大导环 ' + series.guide_main);
     if (series.guide_other) parts.push('其余 ' + series.guide_other);
     return parts.join(' · ');
+  },
+
+  // 钓友怎么用：headline / reason / tip 三个字段，全空则返回 null，页面不展示该卡片
+  _normalizeUsage(usage) {
+    const u = usage || {};
+    const pick = v => String(v == null ? '' : v).trim();
+    const out = { headline: pick(u.headline), reason: pick(u.reason), tip: pick(u.tip) };
+    return (out.headline || out.reason) ? out : null;
   },
 
   // ──────────────────────────────────────────
