@@ -1,0 +1,158 @@
+<!-- pages/admin/accessory-edit.wxml — 配件商品新增 / 编辑 -->
+<view class="page-container">
+
+  <view class="form-body">
+
+    <view class="form-group">
+      <text class="form-label">配件分类 <text class="required">*</text></text>
+      <text class="form-hint">决定这个配件展示在「线组配件」哪个分类页下（如 指套 / 天平 / 串钩）</text>
+      <picker range="{{categories}}" range-key="name" value="{{categoryIdx}}" bindchange="onCategoryChange">
+        <view class="picker-value">{{categories[categoryIdx].name || '选择分类'}}</view>
+      </picker>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">品牌 <text class="required">*</text></text>
+      <picker range="{{brandOptions}}" value="{{brandIdx}}" bindchange="onBrandChange">
+        <view class="picker-value">
+          {{brandOptions[brandIdx] === '其他' ? (form.brand || '选择品牌') : brandOptions[brandIdx]}}
+        </view>
+      </picker>
+      <input wx:if="{{brandOptions[brandIdx] === '其他'}}" class="form-input form-input-gap" value="{{form.brand}}"
+             bindinput="onInput" data-field="brand"
+             placeholder-class="input-placeholder" placeholder="输入品牌名" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">配件名称 <text class="required">*</text></text>
+      <input class="form-input" value="{{form.name}}"
+             bindinput="onInput" data-field="name"
+             placeholder-class="input-placeholder" placeholder="如：八色达人 远投指套" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">型号 / 款号</text>
+      <input class="form-input" value="{{form.model}}"
+             bindinput="onInput" data-field="model"
+             placeholder-class="input-placeholder" placeholder="选填，如：FS-01" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">一句话卖点</text>
+      <textarea class="form-textarea" value="{{form.summary}}"
+                bindinput="onInput" data-field="summary"
+                placeholder="用一句话说明它适合什么场景、有什么特点"
+                maxlength="300" auto-height />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">价位等级</text>
+      <text class="form-hint">只标注档位、不写具体价格，前台会注明「具体售价以市场为准」；选中的档位再点一次可取消（不展示）</text>
+      <view class="tier-row">
+        <view wx:for="{{tierOptions}}" wx:key="v"
+              class="tier-btn {{form.tier === item.v ? 'tier-active' : ''}}"
+              bindtap="selectTier" data-val="{{item.v}}">{{item.l}}</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">规格参数</text>
+      <text class="form-hint">按行填写「参数名 + 参数值」，不同品类字段不同：指套填材质/尺码，天平填长度/适用铅坠，串钩填钩数/钩号/线号。留空的行不会保存</text>
+      <view wx:for="{{form.specs}}" wx:key="index" class="spec-edit-row">
+        <input class="form-input spec-edit-k" value="{{item.k}}"
+               data-idx="{{index}}" data-field="k" bindinput="onSpecInput"
+               placeholder-class="input-placeholder" placeholder="参数名，如：材质" />
+        <input class="form-input spec-edit-v" value="{{item.v}}"
+               data-idx="{{index}}" data-field="v" bindinput="onSpecInput"
+               placeholder-class="input-placeholder" placeholder="参数值，如：牛皮" />
+        <view class="feature-del" catchtap="removeSpec" data-idx="{{index}}">删除</view>
+      </view>
+      <view class="feature-add" bindtap="addSpec">+ 添加一行规格</view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">排序权重</text>
+      <text class="form-hint">数字越小越靠前，留空按 0 处理</text>
+      <input class="form-input" type="number" value="{{form.sort}}"
+             bindinput="onInput" data-field="sort"
+             placeholder-class="input-placeholder" placeholder="如：10" />
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">显示状态</text>
+      <text class="form-hint">隐藏后前台分类页不展示，但数据保留</text>
+      <view class="tier-row">
+        <view class="tier-btn {{form.status === 'published' ? 'tier-active' : ''}}"
+              bindtap="selectStatus" data-val="published">已发布</view>
+        <view class="tier-btn {{form.status === 'hidden' ? 'tier-active' : ''}}"
+              bindtap="selectStatus" data-val="hidden">隐藏</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">主图</text>
+      <text class="form-hint">分类页列表与详情页顶部展示；建议使用自己拍摄的实物照片，请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
+      <view class="img-picker">
+        <view wx:if="{{imageFileId}}" class="img-preview-wrap">
+          <image class="img-preview" src="{{imageFileId}}" mode="aspectFit" bindtap="previewImage" />
+          <view class="img-remove" catchtap="removeImage">移除</view>
+        </view>
+        <view wx:else class="img-empty" bindtap="chooseMainImage">
+          <text class="img-empty-icon">{{uploading ? '⏳' : '+'}}</text>
+          <text class="img-empty-text">{{uploading ? '上传中…' : '选择主图'}}</text>
+        </view>
+        <view wx:if="{{imageFileId}}" class="img-replace {{uploading ? 'img-btn-disabled' : ''}}"
+              bindtap="chooseMainImage">{{uploading ? '上传中…' : '更换主图'}}</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">细节图（选填）</text>
+      <text class="form-hint">可上传多张细节实拍，按列表顺序展示，最多 {{maxDetailImages}} 张；未上传时详情页不展示该区域。上传前会自动压缩并做内容安全检测。</text>
+      <view class="detail-grid">
+        <view wx:for="{{detailImages}}" wx:key="*this" class="detail-img-wrap">
+          <image class="detail-img" src="{{item}}" mode="aspectFill"
+                 bindtap="previewDetailImage" data-idx="{{index}}" />
+          <view class="detail-img-remove" catchtap="removeDetailImage" data-idx="{{index}}">移除</view>
+        </view>
+        <view wx:if="{{detailImages.length < maxDetailImages}}"
+              class="detail-add {{detailUploading ? 'img-btn-disabled' : ''}}"
+              bindtap="chooseDetailImages">
+          <text class="img-empty-icon">{{detailUploading ? '⏳' : '+'}}</text>
+          <text class="img-empty-text">{{detailUploading ? '上传中…' : '添加细节图'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">钓友怎么用（经验参考）</text>
+      <text class="form-hint">详情页单独展示，属主观经验，请写明场景和原因；三项都留空则不展示</text>
+      <input class="form-input" value="{{form.usage.headline}}"
+             bindinput="onInput" data-field="usage.headline"
+             placeholder-class="input-placeholder" placeholder="一句结论，如：大部分钓友用于沙滩远投打沙尖" />
+      <textarea class="form-textarea form-input-gap" value="{{form.usage.reason}}"
+                bindinput="onInput" data-field="usage.reason"
+                placeholder="为什么好用，尽量对应实参，如：牛皮指腹面抓线稳，抛重铅不打滑"
+                maxlength="300" auto-height />
+      <input class="form-input form-input-gap" value="{{form.usage.tip}}"
+             bindinput="onInput" data-field="usage.tip"
+             placeholder-class="input-placeholder" placeholder="打法提示（可选），如：沾水后更贴手" />
+    </view>
+
+    <view class="submit-btn {{saving ? 'btn-disabled' : ''}}" bindtap="submit">
+      {{saving ? '保存中…' : (isCreate ? '新增配件' : '保存修改')}}
+    </view>
+
+    <!-- 删除配件（物理删除，主图与细节图一并清理） -->
+    <view wx:if="{{!isCreate}}" class="danger-group">
+      <text class="danger-title">删除这个配件</text>
+      <text class="danger-hint">物理删除，不可恢复；云存储里的主图、缩略图、细节图会一并清理</text>
+      <view class="danger-btn {{deleting ? 'btn-disabled' : ''}}" bindtap="deleteItem">
+        {{deleting ? '删除中…' : '删除配件'}}
+      </view>
+    </view>
+
+  </view>
+
+  <view class="safe-bottom"></view>
+</view>

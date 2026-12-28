@@ -60,6 +60,33 @@
     </view>
   </view>
 
+  <!-- 品牌配件：本分类下已发布的品牌单品，没有时不展示该区块 -->
+  <view wx:if="{{accessories.length > 0}}" class="guide-card acc-card">
+    <view class="guide-child-head acc-head">
+      <text class="guide-child-heading">品牌配件</text>
+      <text class="guide-child-count">共 {{accessories.length}} 款</text>
+    </view>
+    <view wx:for="{{accessories}}" wx:key="_id"
+          class="acc-row" hover-class="press-dim"
+          bindtap="onGoAccessory" data-id="{{item._id}}">
+      <image wx:if="{{item.thumb}}" class="acc-thumb" src="{{item.thumb}}" mode="aspectFill" lazy-load />
+      <view wx:else class="acc-thumb acc-thumb-empty">
+        <text class="acc-thumb-char">{{item.badge_char}}</text>
+      </view>
+      <view class="acc-main">
+        <view class="acc-title-row">
+          <text class="acc-brand">{{item.brand}}</text>
+          <text class="acc-name">{{item.name}}</text>
+          <text wx:if="{{item.tier_label}}" class="acc-tier-chip acc-tier-{{item.tier}}">{{item.tier_label}}</text>
+        </view>
+        <text wx:if="{{item.spec_text}}" class="acc-spec">{{item.spec_text}}</text>
+      </view>
+      <view class="acc-right">
+        <text class="acc-arrow">›</text>
+      </view>
+    </view>
+  </view>
+
   <view class="guide-foot">
     <text>以上为通用经验整理，具体以目标鱼情、竿轮标注与当地法规为准。</text>
   </view>

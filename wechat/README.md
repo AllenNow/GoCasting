@@ -33,7 +33,7 @@ env: 'cloud1-d4gkci99i21e9bfe9',
 
 ### 2. 高德 API Key
 
-`cloudfunctions/getWeather` 与 `cloudfunctions/searchPlace` 优先读取环境变量：
+`cloudfunctions/getWeatherBundle` 与 `cloudfunctions/searchPlace` 优先读取环境变量：
 
 ```bash
 AMAP_KEY=你的高德Web服务Key
@@ -50,7 +50,7 @@ AMAP_KEY=你的高德Web服务Key
 | 云函数 | 用途 |
 |---|---|
 | `getMarineData` | 验潮站潮汐，覆盖 Open-Meteo 模型潮位 |
-| `getWeatherExtra` | 日出日落、月升月落、钓鱼指数、天气预警、分钟级降水 |
+| `getWeatherBundle` | 实况/逐小时/气压，以及日出日落、月升月落、钓鱼指数、天气预警、分钟级降水 |
 
 未配置或请求失败时自动降级：潮汐回退模型数据，天光回退本地推算，预警/指数/降水隐藏，不影响功能。
 
@@ -97,9 +97,7 @@ QWEATHER_API_KEY=你的APIKey
 在开发者工具中右键 `cloudfunctions` 下目录 → 上传并部署（云端安装依赖）：
 
 - `getMarineData`（Open-Meteo 海况 + 和风天气潮汐）
-- `getWeather`（高德实况 + 预报）
-- `getWeatherForecast`（Open-Meteo，气压/风速/降水）
-- `getWeatherExtra`（和风天文/钓鱼指数/预警/分钟降水，新增；需单独配置和风凭据）
+- `getWeatherBundle`（实况 + 逐小时气压 + 天文/指数/预警/分钟降水，聚合调用；和风凭据需在本函数上单独配置）
 - `searchPlace`（高德 POI / 城市搜索）
 - `seedGearData`（装备参考数据，仅超级管理员可执行）
 - `gearGuideMedia`（配件介绍配图与文案读写，超级管理员可编辑；集合在首次写入时自动创建）
@@ -109,7 +107,19 @@ QWEATHER_API_KEY=你的APIKey
 
 ### 5. 初始化装备数据
 
-用超级管理员账号进入「装备」Tab，点击「初始化装备数据」；或直接在云开发控制台调用 `seedGearData`。非管理员调用会被拒绝。
+用超级管理员账号进入「装备」Tab，点击右上角「同步装备数据」（缺失的系列/型号新增，已存在的只补空缺字段）；或在云开发控制台调用 `seedGearData`。非管理员调用会被拒绝。
+
+### 6. 旧版本升级门禁
+
+`getWeather` / `getWeatherForecast` / `getWeatherExtra` 已下线，天气数据统一由 `getWeatherBundle` 提供（海况仍走 `getMarineData`）。**老客户端调用已删除的函数会直接失败**，按下述顺序切换：
+
+1. 部署 `getWeatherBundle`，确认控制台能看到它的调用记录与 `success: true`；
+2. 发布新版小程序（包含 `weatherApi.js` 的聚合改造），灰度到全量；
+3. 在 `admin_config` 文档中把 `min_version` 设为本次发布版本号（如 `2.2.0`）——老客户端启动时会被提示升级，该字段可在控制台随时调整，无需重新发版；
+4. 最后再删除云端已部署的三个旧函数（代码目录已移除）。
+
+> 若第 3 步之前旧客户端仍在跑，它们会因函数不存在而报错，请务必先发布新版再收紧 `min_version`。
+
 
 ---
 

@@ -11,6 +11,21 @@
     <view class="hero-market-badge">{{series.market === 'CN' ? '中国行货' : '日版'}}</view>
   </view>
 
+  <!-- ===== A2. 细节实拍：仅在上传了细节图时展示，可横滑，点击全屏预览 ===== -->
+  <view wx:if="{{detailImages.length > 0}}" class="detail-gallery">
+    <view class="detail-gallery-head">
+      <text class="detail-gallery-title">细节实拍</text>
+      <text class="detail-gallery-count">{{detailImages.length}} 张</text>
+    </view>
+    <scroll-view class="detail-gallery-scroll" scroll-x>
+      <view class="detail-gallery-row">
+        <image wx:for="{{detailImages}}" wx:key="*this"
+               class="detail-gallery-img" src="{{item}}" mode="aspectFill"
+               bindtap="previewDetailImage" data-idx="{{index}}" lazy-load />
+      </view>
+    </scroll-view>
+  </view>
+
   <!-- ===== B. 系列信息头 ===== -->
   <view class="info-header">
     <view class="info-top-row">

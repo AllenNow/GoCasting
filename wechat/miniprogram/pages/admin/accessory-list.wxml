@@ -1,0 +1,54 @@
+<!-- pages/admin/accessory-list.wxml — 配件商品管理（指套 / 天平 / 串钩等品牌单品） -->
+<view class="page-container">
+
+  <view class="top-bar">
+    <text class="top-count">共 {{total}} 件配件</text>
+    <view class="top-add" hover-class="press-dim" bindtap="addAccessory">+ 新增配件</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty-state">加载中…</view>
+
+  <view wx:elif="{{groups.length === 0}}" class="empty-state">
+    <text class="empty-line">还没有配件</text>
+    <text class="empty-sub">点右上角「+ 新增配件」，按分类录入品牌单品</text>
+  </view>
+
+  <block wx:else>
+    <view wx:for="{{groups}}" wx:key="id" class="group">
+      <view class="group-head">
+        <text class="group-name">{{item.name}}</text>
+        <text class="group-count">{{item.items.length}} 件</text>
+      </view>
+
+      <view wx:for="{{item.items}}" wx:for-item="acc" wx:key="_id"
+            class="acc-row" hover-class="press-dim" bindtap="onEdit" data-id="{{acc._id}}">
+        <image wx:if="{{acc.thumb}}" class="acc-thumb" src="{{acc.thumb}}" mode="aspectFill" />
+        <view wx:else class="acc-thumb acc-thumb-empty">
+          <text class="acc-thumb-char">{{acc.badge_char}}</text>
+        </view>
+
+        <view class="acc-main">
+          <view class="acc-title-row">
+            <text class="acc-brand">{{acc.brand}}</text>
+            <text class="acc-name">{{acc.name}}</text>
+          </view>
+          <view class="acc-sub-row">
+            <text wx:if="{{acc.tier_text}}" class="acc-tier-chip acc-tier-{{acc.tier}}">{{acc.tier_text}}</text>
+            <text wx:if="{{acc.spec_text}}" class="acc-spec">{{acc.spec_text}}</text>
+          </view>
+          <text wx:if="{{acc.hidden}}" class="acc-hidden-tag">已隐藏（前台不展示）</text>
+        </view>
+
+        <view class="acc-actions">
+          <view class="acc-btn" catchtap="onEdit" data-id="{{acc._id}}">编辑</view>
+          <view class="acc-btn" catchtap="toggleStatus" data-id="{{acc._id}}" data-hidden="{{acc.hidden}}">
+            {{acc.hidden ? '显示' : '隐藏'}}
+          </view>
+          <view class="acc-btn acc-btn-danger" catchtap="removeAccessory" data-id="{{acc._id}}" data-name="{{acc.name}}">删除</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view class="safe-bottom"></view>
+</view>

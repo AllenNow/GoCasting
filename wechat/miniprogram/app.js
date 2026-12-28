@@ -12,6 +12,7 @@ const WRITE_FUNCTIONS = [
   'importShajianEntries',
   'seedGearData',
   'gearModelService',
+  'gearAccessoryService',
   'seedLeaderboard',
   'initAdminConfig',
   'migrateAdminConfig',
@@ -23,6 +24,8 @@ const READ_ONLY_ACTIONS = {
   updateCompetition: ['checkPermission', 'getAdmins'],
   competitionFeedback: ['list', 'pendingCount'],
   userProfile: ['get'],
+  // 配件商品的公开读取（列表 / 详情）低版本也要放行
+  gearAccessoryService: ['list', 'get'],
 };
 
 App({

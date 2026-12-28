@@ -42,8 +42,8 @@
     </view>
 
     <view class="form-group">
-      <text class="form-label">系列图片</text>
-      <text class="form-hint">建议使用自己拍摄的实物照片，一张即可，推荐 3:2 横向构图、白底效果最佳；请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
+      <text class="form-label">主图</text>
+      <text class="form-hint">列表与详情页顶部展示的主图，一张即可；建议使用自己拍摄的实物照片，3:2 横向构图、白底效果最佳，请勿使用品牌官网或宣传册图片。上传前会自动压缩并做内容安全检测。</text>
       <view class="img-picker">
         <view wx:if="{{imageFileId}}" class="img-preview-wrap">
           <image class="img-preview" src="{{imageFileId}}" mode="aspectFit" bindtap="previewImage" />
@@ -51,10 +51,28 @@
         </view>
         <view wx:else class="img-empty" bindtap="chooseSeriesImage">
           <text class="img-empty-icon">{{uploading ? '⏳' : '+'}}</text>
-          <text class="img-empty-text">{{uploading ? '上传中…' : '选择图片'}}</text>
+          <text class="img-empty-text">{{uploading ? '上传中…' : '选择主图'}}</text>
         </view>
         <view wx:if="{{imageFileId}}" class="img-replace {{uploading ? 'img-btn-disabled' : ''}}"
-              bindtap="chooseSeriesImage">{{uploading ? '上传中…' : '更换图片'}}</view>
+              bindtap="chooseSeriesImage">{{uploading ? '上传中…' : '更换主图'}}</view>
+      </view>
+    </view>
+
+    <view class="form-group">
+      <text class="form-label">细节图（选填）</text>
+      <text class="form-hint">可上传多张细节实拍，如导环、轮座、竿节、握把；按列表顺序展示，最多 {{maxDetailImages}} 张。未上传时详情页不展示该区域。上传前会自动压缩并做内容安全检测。</text>
+      <view class="detail-grid">
+        <view wx:for="{{detailImages}}" wx:key="*this" class="detail-img-wrap">
+          <image class="detail-img" src="{{item}}" mode="aspectFill"
+                 bindtap="previewDetailImage" data-idx="{{index}}" />
+          <view class="detail-img-remove" catchtap="removeDetailImage" data-idx="{{index}}">移除</view>
+        </view>
+        <view wx:if="{{detailImages.length < maxDetailImages}}"
+              class="detail-add {{detailUploading ? 'img-btn-disabled' : ''}}"
+              bindtap="chooseDetailImages">
+          <text class="img-empty-icon">{{detailUploading ? '⏳' : '+'}}</text>
+          <text class="img-empty-text">{{detailUploading ? '上传中…' : '添加细节图'}}</text>
+        </view>
       </view>
     </view>
 

@@ -1,0 +1,9 @@
+{
+  "name": "gearAccessoryService",
+  "version": "1.0.0",
+  "description": "配件商品维护（gear_accessories），公开读取 + 管理员维护",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

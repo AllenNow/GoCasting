@@ -1,13 +1,10 @@
 // utils/weatherApi.js — 天气数据聚合请求
 //
-// 背景：天气首页原先并发调用 getMarineData / getWeather / getWeatherForecast /
-// getWeatherExtra 四个云函数，一次进页消耗 4 次调用额度。这里把后三个合并到
-// getWeatherBundle（服务端内部复用同一套实现与缓存），进页降到 2 次。
+// 实况 / 气压逐小时 / 扩展数据统一由 getWeatherBundle 提供（服务端复用同一套实现
+// 与缓存），天气首页进页只需 1 次调用；海况潮汐仍由 getMarineData 单独提供。
 //
-// 兼容性：
-//   · 聚合函数未部署或调用失败时，自动回退到三个旧云函数，行为与旧版一致；
-//   · 连续失败（函数不存在）会记一个 6 小时标记，期间直接走旧路径，避免每次进页
-//     都白跑一次必然失败的调用。
+// 旧云函数 getWeather / getWeatherForecast / getWeatherExtra 已下线，
+// 聚合函数调用失败（未部署、超时等）时记录 6 小时标记，期间直接跳过网络请求。
 
 const BROKEN_KEY = 'wx_bundle_broken_at';
 const BROKEN_TTL_MS = 6 * 60 * 60 * 1000;
@@ -68,40 +65,8 @@ async function fetchBundle(opts) {
   }
 }
 
-/**
- * 回退路径：分别调用旧的三个云函数（返回结构与本模块 fetchBundle 的 result.data 保持一致）
- * @returns {Promise<{weather:object|null, atmos:object|null, extra:object|null}>}
- */
-async function callSingles(opts) {
-  const o = opts || {};
-  const tasks = [];
-  if (o.needWeather) {
-    tasks.push({ key: 'weather', fn: wx.cloud.callFunction({ name: 'getWeather', data: { lat: o.lat, lon: o.lon } }) });
-  }
-  if (o.needAtmos) {
-    tasks.push({ key: 'atmos', fn: wx.cloud.callFunction({ name: 'getWeatherForecast', data: { lat: o.lat, lon: o.lon } }) });
-  }
-  if (o.needExtra) {
-    tasks.push({
-      key: 'extra',
-      fn: wx.cloud.callFunction({ name: 'getWeatherExtra', data: { lat: o.lat, lon: o.lon, needRain: o.needRain === true } }),
-    });
-  }
-  const out = { weather: null, atmos: null, extra: null };
-  if (!tasks.length) return out;
-  const results = await Promise.allSettled(tasks.map(t => t.fn));
-  results.forEach((r, i) => {
-    if (r.status !== 'fulfilled') return;
-    const res = r.value && r.value.result;
-    if (!res || !res.success || !res.data) return;
-    out[tasks[i].key] = res;
-  });
-  return out;
-}
-
 module.exports = {
   fetchBundle,
-  callSingles,
   isBroken,
   markBroken,
 };

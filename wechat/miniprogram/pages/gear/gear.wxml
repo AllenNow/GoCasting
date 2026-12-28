@@ -239,6 +239,7 @@
     <view class="admin-tool-btn" hover-class="press-dim" bindtap="repairData">修复</view>
     <view class="admin-tool-btn" hover-class="press-dim" bindtap="seedData">同步</view>
     <view class="admin-tool-btn" hover-class="press-dim" bindtap="openRemoved">已删除</view>
+    <view class="admin-tool-btn" hover-class="press-dim" bindtap="openAccessories">配件管理</view>
   </view>
 
   <!-- 超管：发现资料缺失（无系列名）的脏文档时提示 -->
@@ -355,6 +356,7 @@
         </view>
         <text class="line-tagline">{{item.tagline}}</text>
         <view class="line-tags">
+          <text wx:if="{{item.accessory_count > 0}}" class="line-accessory-count">{{item.accessory_count}} 款配件</text>
           <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" class="line-tag">{{tag}}</text>
         </view>
       </view>

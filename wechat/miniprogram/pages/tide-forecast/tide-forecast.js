@@ -336,8 +336,6 @@ Page({
       let marine = mEntry ? mEntry.data : null;
       let weather = wEntry ? wEntry.data : null;
       let atmos = aEntry ? aEntry.data : null;
-      let gotWeather = false;
-      let gotAtmos = false;
 
       if (tasks.length) {
         const results = await Promise.allSettled(tasks.map(t => t.fn));
@@ -350,12 +348,10 @@ Page({
             const bd = b.result.data || {};
             if (bd.weather) {
               weather = bd.weather;
-              gotWeather = true;
               apiCache.set(weatherKey, weather, apiCache.TTL.weather_live);
             }
             if (bd.atmos) {
               atmos = bd.atmos;
-              gotAtmos = true;
               apiCache.set(atmosKey, atmos, apiCache.TTL.atmos);
             }
             return;
@@ -369,23 +365,7 @@ Page({
         });
       }
 
-      // 聚合函数没拿到的那部分回退旧云函数（云函数未部署时也能正常工作）
-      if ((needWeather && !gotWeather) || (needAtmos && !gotAtmos)) {
-        const fb = await weatherApi.callSingles({
-          lat, lon,
-          needWeather: needWeather && !gotWeather,
-          needAtmos:   needAtmos && !gotAtmos,
-          needExtra:   false,
-        });
-        if (fb.weather && fb.weather.data) {
-          weather = fb.weather.data;
-          apiCache.set(weatherKey, weather, apiCache.TTL.weather_live);
-        }
-        if (fb.atmos && fb.atmos.data) {
-          atmos = fb.atmos.data;
-          apiCache.set(atmosKey, atmos, apiCache.TTL.atmos);
-        }
-      }
+      // 聚合函数没拿到的那部分直接按失败处理（旧云函数已下线，不再回退）
 
       if (!isValidMarine(marine)) {
         this.setData({ loading: false, errorMsg: '海况数据加载失败，请下拉刷新重试' });

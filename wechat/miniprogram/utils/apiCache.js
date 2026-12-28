@@ -9,7 +9,7 @@ const CACHE_PREFIX = 'apicache_';
 // 调云函数又拿到同一份云端缓存”的无谓调用。
 const TTL = {
   regeo:            30 * 24 * 60 * 60 * 1000,  // 30天（城市名几乎不变）
-  weather_live:     15 * 60 * 1000,             // 15分钟（与 getWeather 对齐）
+  weather_live:     15 * 60 * 1000,             // 15分钟（与 getWeatherBundle 实况缓存对齐）
   weather_forecast:  3 * 60 * 60 * 1000,        // 3小时
   marine:           60 * 60 * 1000,             // 1小时（潮汐逐小时更新）
   atmos:            60 * 60 * 1000,             // 1小时（气压/鱼口，与云端对齐）

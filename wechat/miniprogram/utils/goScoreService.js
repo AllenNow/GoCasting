@@ -1,9 +1,10 @@
 // utils/goScoreService.js — 出钓指数统一数据服务
 // 首页 / 我的 / 评分详情 都从这里取分，保证同一时刻同一地点分数完全一致
-// 数据来源：getMarineData（验潮站潮汐）+ getWeather（实况），复用现有 apiCache
+// 数据来源：getMarineData（验潮站潮汐）+ getWeatherBundle（实况），复用现有 apiCache
 
 const apiCache = require('./apiCache');
 const gs = require('./goScore');
+const { fetchBundle } = require('./weatherApi');
 
 const SCORE_TTL = 30 * 60 * 1000;      // 同一地点、同一小时 30 分钟
 const DEFAULT_GEO = { lat: 24.479, lon: 118.089, source: 'default' }; // 厦门
@@ -77,8 +78,8 @@ async function loadWeather(lat, lon, errors) {
   if (cached && cached.current) return cached;
 
   try {
-    const res = await wx.cloud.callFunction({ name: 'getWeather', data: { lat, lon } });
-    const data = res.result && res.result.data;
+    const b = await fetchBundle({ lat, lon, withWeather: true, withAtmos: false, withExtra: false });
+    const data = b && b.ok && b.result && b.result.data ? b.result.data.weather : null;
     if (data && data.current) {
       apiCache.set(key, data, apiCache.TTL.weather_live);
       return data;

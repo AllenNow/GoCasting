@@ -26,6 +26,7 @@ Page({
     models: [],
     seriesId: '',
     heroSrc: '',          // 顶部实拍图（优先缩略图，失败回退原图）
+    detailImages: [],     // 细节图列表（未上传时为空数组，页面不展示该区域）
 
     // 页面状态
     loading: true,
@@ -143,6 +144,9 @@ Page({
       series.scenario = series.scenario || [];
       // 钓友怎么用（主观经验）：只保留有内容的字段，没内容时整块不展示
       series.usage = this._normalizeUsage(series.usage);
+      // 细节图（可选）：未上传或数据为空时页面不展示该区域
+      const detailImages = (Array.isArray(series.detail_images) ? series.detail_images : [])
+        .filter(v => v && typeof v === 'string');
       // 品牌统一全大写展示（库里历史值可能是 Shimano / Daiwa）
       series.brand_label = brandLabel(series.brand);
 
@@ -166,6 +170,7 @@ Page({
         series,
         // 顶部实拍图：缩略图优先（体积约为原图 1/20），没有缩略图时回退原图
         heroSrc: series.image_thumb_fileid || series.image_fileid || '',
+        detailImages,
         models,
         tierLabel: TIER_LABELS[series.price_tier] || '',
         guideText,
@@ -271,6 +276,26 @@ Page({
     wx.cloud.getTempFileURL({ fileList: [fileID] }).then(res => {
       const item = res.fileList && res.fileList[0];
       if (item && item.tempFileURL) wx.previewImage({ urls: [item.tempFileURL] });
+    }).catch(() => {});
+  },
+
+  // 细节图预览：cloud:// 先换临时链接，支持左右滑动看全部
+  previewDetailImage(e) {
+    const list = this.data.detailImages || [];
+    const idx = Number(e.currentTarget.dataset.idx) || 0;
+    if (!list.length) return;
+    const cloudIds = list.filter(id => id.indexOf('cloud://') === 0);
+    if (!cloudIds.length) {
+      wx.previewImage({ urls: list, current: list[idx] });
+      return;
+    }
+    wx.cloud.getTempFileURL({ fileList: cloudIds }).then(res => {
+      const map = {};
+      (res.fileList || []).forEach((f, i) => {
+        if (f && f.tempFileURL) map[cloudIds[i]] = f.tempFileURL;
+      });
+      const urls = list.map(id => map[id] || id);
+      wx.previewImage({ urls, current: urls[idx] });
     }).catch(() => {});
   },
 

@@ -1229,26 +1229,95 @@
   white-space: nowrap;
 }
 .warn-toggle { font-size: 21rpx; opacity: 0.75; flex-shrink: 0; }
-.warn-detail-wrap {
-  overflow: hidden;
-  transition: max-height 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+
+/* ═══════════════ 预警详情弹窗（内部滚动） ═══════════════ */
+.warn-modal-mask {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2000;
+  background: rgba(12, 20, 28, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx;
+  box-sizing: border-box;
+  animation: warn-mask-in 0.2s ease both;
 }
-.warn-detail {
+.warn-modal {
+  width: 100%;
+  max-width: 654rpx;
+  display: flex;
+  flex-direction: column;
   background: #fffdf7;
-  padding: 6rpx 28rpx 18rpx;
-  border-bottom: 1rpx solid #f0e6d0;
+  border-radius: 24rpx;
+  overflow: hidden;
+  box-shadow: 0 24rpx 64rpx rgba(0, 0, 0, 0.28);
+  animation: warn-modal-in 0.26s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.warn-item { padding: 14rpx 0; border-bottom: 1rpx dashed #eee; }
-.warn-item:last-child { border-bottom: none; }
+.warn-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 24rpx 28rpx;
+  flex-shrink: 0;
+}
+.warn-modal-icon { font-size: 26rpx; }
+.warn-modal-title { flex: 1; font-size: 28rpx; font-weight: 700; }
+.warn-modal-close {
+  flex-shrink: 0;
+  width: 52rpx;
+  height: 52rpx;
+  line-height: 52rpx;
+  text-align: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 24rpx;
+}
+.warn-modal-body {
+  max-height: 58vh;
+  padding: 0 28rpx;
+  box-sizing: border-box;
+}
+.warn-modal-foot {
+  padding: 18rpx 0 24rpx;
+  font-size: 20rpx;
+  color: #b8a888;
+  text-align: center;
+}
+.warn-item { padding: 16rpx 0; }
+.warn-item + .warn-item { border-top: 1rpx dashed #eee; }
 .warn-item-head {
   display: flex;
   justify-content: space-between;
   gap: 12rpx;
   margin-bottom: 6rpx;
 }
-.warn-item-title { font-size: 24rpx; font-weight: 700; color: #5a4a2a; }
+.warn-item-title { font-size: 25rpx; font-weight: 700; color: #5a4a2a; }
 .warn-item-time  { font-size: 19rpx; color: #b8a888; flex-shrink: 0; }
-.warn-item-text  { font-size: 22rpx; line-height: 1.6; color: #6a5a3a; }
+.warn-item-sender {
+  display: block;
+  margin-bottom: 6rpx;
+  font-size: 20rpx;
+  color: #a08e6a;
+}
+.warn-item-text {
+  font-size: 23rpx;
+  line-height: 1.65;
+  color: #6a5a3a;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+@keyframes warn-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes warn-modal-in {
+  from { opacity: 0; transform: translateY(24rpx) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 /* ════════════════════════════════════════════════════════
    今日节奏时间轴

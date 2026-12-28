@@ -1,0 +1,236 @@
+/* pages/admin/accessory-edit.wxss */
+
+.form-body { padding: 24rpx; }
+
+.picker-value {
+  width: 100%;
+  height: 88rpx;
+  line-height: 88rpx;
+  padding: 0 24rpx;
+  background: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: 28rpx;
+  color: var(--color-text-primary);
+  box-sizing: border-box;
+}
+
+.form-input-gap { margin-top: 12rpx; }
+
+.form-hint {
+  display: block;
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+  margin-bottom: 12rpx;
+  line-height: 1.5;
+}
+
+.required { color: #c2453a; }
+
+.tier-row {
+  display: flex;
+  gap: 12rpx;
+}
+
+.tier-btn {
+  flex: 1;
+  text-align: center;
+  padding: 16rpx 8rpx;
+  border-radius: var(--radius-sm);
+  font-size: 24rpx;
+  background: var(--color-bg);
+  color: var(--color-text-secondary);
+  border: 2rpx solid var(--color-border);
+}
+
+.tier-active {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+}
+
+/* ===== 主图选择 ===== */
+.img-picker {
+  display: flex;
+  align-items: flex-end;
+  gap: 20rpx;
+}
+
+.img-preview-wrap {
+  position: relative;
+  width: 220rpx;
+  height: 220rpx;
+}
+
+.img-preview {
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.img-remove {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 100rpx;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 20rpx;
+}
+
+.img-empty {
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: var(--radius-md);
+  border: 2rpx dashed var(--color-border);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.img-empty-icon {
+  font-size: 48rpx;
+  color: var(--color-text-hint);
+  line-height: 1;
+}
+
+.img-empty-text {
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+}
+
+.img-replace {
+  padding: 14rpx 28rpx;
+  border-radius: 100rpx;
+  background: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  font-size: 24rpx;
+  color: var(--color-text-secondary);
+}
+
+.img-btn-disabled { opacity: 0.6; }
+
+/* ===== 细节图（多张实拍） ===== */
+.detail-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.detail-img-wrap {
+  position: relative;
+  width: 200rpx;
+  height: 200rpx;
+}
+
+.detail-img {
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  display: block;
+}
+
+.detail-img-remove {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 100rpx;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 20rpx;
+}
+
+.detail-add {
+  width: 200rpx;
+  height: 200rpx;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  border: 2rpx dashed var(--color-border);
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+}
+
+/* ===== 规格参数：逐行编辑 ===== */
+.spec-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.spec-edit-k { width: 220rpx; flex-shrink: 0; }
+.spec-edit-v { flex: 1; min-width: 0; }
+
+.feature-del {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: #c0392b;
+  padding: 12rpx 16rpx;
+}
+
+.feature-add {
+  margin-top: 4rpx;
+  padding: 20rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: #1a7f5a;
+  border: 1rpx dashed #b9d8cb;
+  border-radius: 12rpx;
+}
+
+.submit-btn {
+  background: var(--color-primary);
+  color: #ffffff;
+  text-align: center;
+  padding: 28rpx;
+  border-radius: var(--radius-md);
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-top: 16rpx;
+}
+
+.btn-disabled { opacity: 0.6; }
+
+/* 危险操作：删除配件 */
+.danger-group {
+  margin-top: 56rpx;
+  padding: 24rpx;
+  border: 1rpx solid #f0d4d0;
+  border-radius: var(--radius-md);
+  background: #fdf6f5;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+.danger-title {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #b3382c;
+}
+.danger-hint {
+  font-size: 22rpx;
+  color: #a06b62;
+  line-height: 1.5;
+}
+.danger-btn {
+  margin-top: 8rpx;
+  text-align: center;
+  padding: 24rpx;
+  border-radius: var(--radius-md);
+  border: 1rpx solid #dc9a92;
+  color: #b3382c;
+  font-size: 28rpx;
+  font-weight: 600;
+  background: #fff;
+}

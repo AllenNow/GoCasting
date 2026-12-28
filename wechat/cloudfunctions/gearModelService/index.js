@@ -97,6 +97,17 @@ function buildSeriesPatch(src) {
   if (src.official_url !== undefined) patch.official_url = str(src.official_url).trim();
   if (src.image_fileid !== undefined) patch.image_fileid = str(src.image_fileid).trim();
   if (src.image_thumb_fileid !== undefined) patch.image_thumb_fileid = str(src.image_thumb_fileid).trim();
+  // 细节图（选填）：主图之外的多张实拍，按传入顺序保存，最多 9 张；未上传时保存为空数组
+  if (src.detail_images !== undefined) {
+    const out = [];
+    (Array.isArray(src.detail_images) ? src.detail_images : []).forEach(v => {
+      const id = str(v).trim();
+      if (!id || out.indexOf(id) >= 0) return;
+      if (id.indexOf('cloud://') !== 0 && !/^https:\/\//i.test(id)) return;
+      if (out.length < 9) out.push(id);
+    });
+    patch.detail_images = out;
+  }
   if (src.price_tier !== undefined) {
     const t = Number(src.price_tier);
     // 定位级别 1~6：5 与 6 前台都显示「顶级」，编辑页提供的是 6，不能被截回 1

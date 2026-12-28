@@ -3,6 +3,7 @@ var chartUtil = require('../../utils/fishingLogChart');
 var sunUtil = require('../../utils/sun');
 var tideUtils = require('../../utils/tideUtils');
 var imageUtil = require('../../utils/image');
+var { fetchBundle } = require('../../utils/weatherApi');
 var { CITY_OPTIONS, DEFAULT_CITY } = require('../../utils/cities');
 
 var DEFAULT_LAT = 24.4798;
@@ -409,10 +410,12 @@ Page({
 
     Promise.all([
       wx.cloud.callFunction({ name: 'getMarineData', data: { lat: form.lat, lon: form.lon, tideDays: 7 } }),
-      wx.cloud.callFunction({ name: 'getWeatherForecast', data: { lat: form.lat, lon: form.lon } }),
+      fetchBundle({ lat: form.lat, lon: form.lon, withWeather: false, withAtmos: true, withExtra: false }),
     ]).then(function(res) {
       var marine = (res[0] && res[0].result && res[0].result.data) || null;
-      var atmos = (res[1] && res[1].result && res[1].result.data) || null;
+      var atmosRes = res[1];
+      var atmos = (atmosRes && atmosRes.ok && atmosRes.result && atmosRes.result.data
+        && atmosRes.result.data.atmos) || null;
 
       if (!marine || !Array.isArray(marine.allDays) || !marine.allDays.length) {
         that.setData({ envState: 'error', envError: '海况数据获取失败，请重试' });

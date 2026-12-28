@@ -185,25 +185,37 @@
       wx:if="{{ warnings.length }}"
       class="warn-bar warn-{{ warnings[0].colorClass }}"
       hover-class="press-dim"
-      bindtap="toggleWarn"
+      bindtap="openWarnModal"
     >
       <text class="warn-icon">{{ warnings[0].icon }}</text>
       <text class="warn-title">{{ warnings[0].title }}</text>
-      <text class="warn-toggle">{{ warnExpanded ? '收起 ▲' : '详情 ▼' }}</text>
+      <text class="warn-toggle">{{ warnings.length > 1 ? warnings.length + ' 条 · 详情 ›' : '详情 ›' }}</text>
     </view>
+
+    <!-- 预警详情弹窗：与页面排版解耦，内部滚动，长文案不再撑开页面 -->
     <view
-      wx:if="{{ warnings.length }}"
-      class="warn-detail-wrap {{ warnExpanded ? 'warn-detail-open' : '' }}"
-      style="max-height: {{ warnExpanded ? (warnings.length * 400 + 60) + 'rpx' : '0rpx' }}; opacity: {{ warnExpanded ? 1 : 0 }};"
+      wx:if="{{ warnModalShow && warnings.length }}"
+      class="warn-modal-mask"
+      catchtouchmove="noop"
+      bindtap="closeWarnModal"
     >
-      <view class="warn-detail">
-        <view wx:for="{{ warnings }}" wx:key="id" class="warn-item">
-          <view class="warn-item-head">
-            <text class="warn-item-title">{{ item.title }}</text>
-            <text wx:if="{{ item.pubTime }}" class="warn-item-time">{{ item.pubTime }} 发布</text>
-          </view>
-          <text class="warn-item-text">{{ item.text }}</text>
+      <view class="warn-modal" catchtap="noop">
+        <view class="warn-modal-head warn-{{ warnings[0].colorClass }}">
+          <text class="warn-modal-icon">{{ warnings[0].icon }}</text>
+          <text class="warn-modal-title">天气预警 · {{ warnings.length }} 条</text>
+          <view class="warn-modal-close" hover-class="press-dim" catchtap="closeWarnModal">✕</view>
         </view>
+        <scroll-view class="warn-modal-body" scroll-y>
+          <view wx:for="{{ warnings }}" wx:key="id" class="warn-item">
+            <view class="warn-item-head">
+              <text class="warn-item-title">{{ item.title }}</text>
+              <text wx:if="{{ item.pubTime }}" class="warn-item-time">{{ item.pubTime }} 发布</text>
+            </view>
+            <text wx:if="{{ item.senderName }}" class="warn-item-sender">发布单位：{{ item.senderName }}</text>
+            <text class="warn-item-text" user-select>{{ item.text }}</text>
+          </view>
+          <view class="warn-modal-foot">预警信息来自当地气象台公开发布，请以官方最新发布为准</view>
+        </scroll-view>
       </view>
     </view>
 

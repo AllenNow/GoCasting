@@ -2,7 +2,8 @@
 const app = getApp();
 const LINE_GUIDE = require('../../utils/lineGuide');
 const { fetchGuideOverrides, mergeGuide } = require('../../utils/guideImages');
-const { BRAND_OPTIONS, brandLabel, sameBrand } = require('../../utils/gearBrands');
+const { brandLabel, sameBrand, brandOptionsFor } = require('../../utils/gearBrands');
+const { fetchPublicAccessories } = require('../../utils/gearAccessories');
 const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 const ROD_TYPE_OPTIONS = [
   { label: '全部', value: '' },
@@ -340,7 +341,7 @@ Page({
     keyword: '',
 
     // 筛选选项
-    brands: BRAND_OPTIONS,
+    brands: brandOptionsFor('rod'),
     types: ROD_TYPE_OPTIONS,
     markets: MARKET_OPTIONS,
     levels: LEVEL_OPTIONS,
@@ -438,6 +439,7 @@ Page({
     const isLine = tab === 'line';
     this.setData({
       activeTab: tab,
+      brands: brandOptionsFor(isLine ? 'line' : (isReel ? 'reel' : 'rod')),
       brandIdx: 0,
       typeIdx: 0,
       marketIdx: 0,
@@ -489,9 +491,13 @@ Page({
   async loadData(silent) {
     if (!silent) this.setData({ loading: true });
 
-    // 配件（线组、竿架、钓箱等）：本地介绍内容 + 云端配图/文案覆盖
+    // 配件（线组、竿架、钓箱等）：本地介绍内容 + 云端配图/文案覆盖 + 品牌配件数量
     if (this.data.activeTab === 'line') {
-      const overrides = await fetchGuideOverrides();
+      const [overrides, accData] = await Promise.all([
+        fetchGuideOverrides(),
+        fetchPublicAccessories(),
+      ]);
+      const accByCat = (accData && accData.byCategory) || {};
       // 子类型（带 parent）只在所属类型页内展示，不进列表
       const list = LINE_GUIDE
         .filter(item => !item.parent)
@@ -501,6 +507,8 @@ Page({
           merged.childNames = LINE_GUIDE
             .filter(g => g.parent === item.id)
             .map(g => g.name);
+          // 本分类下的品牌配件数量（0 时列表不显示角标）
+          merged.accessory_count = (accByCat[item.id] || []).length;
           return merged;
         });
       this.setData({ seriesList: list, recentList: [], seeded: true, dirtyCount: 0, loading: false });
@@ -716,7 +724,7 @@ Page({
 
   applyFilters() {
     const { seriesList, brandIdx, typeIdx, marketIdx, levelIdx, guideIdx, guideOtherIdx, seatIdx, lengthIdx, closedIdx, tipIdx, buttIdx, sinkerIdx, carbonIdx, keyword } = this.data;
-    const brand = BRAND_OPTIONS[brandIdx];
+    const brand = this.data.brands[brandIdx] || '全部';
     const type = ROD_TYPE_OPTIONS[typeIdx].value;
     const market = MARKET_OPTIONS[marketIdx].value;
     const levelValues = LEVEL_OPTIONS[levelIdx].values;
@@ -875,6 +883,11 @@ Page({
   // 超管：已删除系列管理页
   openRemoved() {
     wx.navigateTo({ url: '/pages/admin/gear-removed' });
+  },
+
+  // 超管：配件管理页（指套 / 天平 / 串钩等品牌单品）
+  openAccessories() {
+    wx.navigateTo({ url: '/pages/admin/accessory-list' });
   },
 
   // 超管：删除「种子外残留」系列（不在种子里，不需要写删除台账）

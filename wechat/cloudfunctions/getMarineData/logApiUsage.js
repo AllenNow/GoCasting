@@ -1,5 +1,5 @@
 // cloudfunctions/getMarineData/logApiUsage.js
-// 公共埋点模块（与 getWeather/logApiUsage.js 保持同步）
+// 公共埋点模块（与 getWeatherBundle/lib/logApiUsage.js 保持同步）
 // 微信云函数每个目录独立打包，所以各目录各放一份
 
 async function logApiUsage(db, opts) {

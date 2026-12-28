@@ -23,6 +23,9 @@ const BRAND_CUSTOM_IDX = BRAND_EDIT_OPTIONS.indexOf('其他');
 // 导环材质枚举：首项为空表示未填写（详情页不展示该项）
 const GUIDE_MATERIALS = ['未填写', '不锈钢', '钛合金', 'AGS（碳纤维支架）'];
 
+// 细节图上限：主图之外最多再传 9 张
+const MAX_DETAIL_IMAGES = 9;
+
 Page({
   data: {
     seriesId: '',
@@ -34,8 +37,11 @@ Page({
     saving: false,
     deleting: false,
     uploading: false,
-    imageFileId: '',   // 当前选中的系列图（cloud:// fileID）
+    imageFileId: '',   // 当前选中的系列主图（cloud:// fileID）
     imageThumbFileId: '', // 列表用缩略图（cloud:// fileID），没有时列表回退原图
+    detailImages: [],      // 细节图 fileID 列表（多张，按顺序展示）
+    detailUploading: false,
+    maxDetailImages: MAX_DETAIL_IMAGES,
     tierOptions: TIER_OPTIONS,
     brandOptions: BRAND_EDIT_OPTIONS,
     brandIdx: 0,
@@ -123,9 +129,11 @@ Page({
         brandCustom = brand;
       }
 
+      const detailImages = Array.isArray(s.detail_images) ? s.detail_images.filter(Boolean) : [];
       this.setData({
         imageFileId: s.image_fileid || '',
         imageThumbFileId: s.image_thumb_fileid || '',
+        detailImages,
         brandIdx,
         brandCustom,
         'form.series_name': s.series_name || '',
@@ -169,6 +177,7 @@ Page({
       });
       this._savedImageFileId = s.image_fileid || '';
       this._savedThumbFileId = s.image_thumb_fileid || '';
+      this._savedDetailIds = detailImages.slice();
       wx.setNavigationBarTitle({ title: '编辑：' + s.series_name });
     } catch (e) {
       wx.showToast({ title: '加载失败', icon: 'error' });
@@ -382,6 +391,119 @@ Page({
     }).catch(() => {});
   },
 
+  // ──────────────────────────────────────────
+  // 细节图（多张）：选几张传几张 → 压缩 → 上传 → 内容安全检测
+  // ──────────────────────────────────────────
+  async chooseDetailImages() {
+    if (this.data.detailUploading) return;
+    const current = this.data.detailImages || [];
+    const remain = MAX_DETAIL_IMAGES - current.length;
+    if (remain <= 0) {
+      wx.showToast({ title: `最多 ${MAX_DETAIL_IMAGES} 张细节图`, icon: 'none' });
+      return;
+    }
+
+    let tempPaths = [];
+    try {
+      const res = await wx.chooseMedia({
+        count: remain,
+        mediaType: ['image'],
+        sourceType: ['album', 'camera'],
+        sizeType: ['compressed'],
+      });
+      tempPaths = (res.tempFiles || []).map(f => (f && f.tempFilePath) || '').filter(Boolean);
+    } catch (e) {
+      return; // 用户取消
+    }
+    if (!tempPaths.length) return;
+
+    this.setData({ detailUploading: true });
+    wx.showLoading({ title: '处理图片…', mask: true });
+
+    const added = [];
+    let failMsg = '';
+    try {
+      for (let i = 0; i < tempPaths.length; i++) {
+        try {
+          const path = `gear_images/details/${this.data.seriesId}_${Date.now()}_${i}`;
+          const fileID = await this._uploadCheckedImage(tempPaths[i], path);
+          added.push(fileID);
+          // 每传完一张就刷新，多图上传时界面有进度反馈
+          this.setData({ detailImages: current.concat(added) });
+        } catch (e) {
+          failMsg = (e && e.message) || '图片上传失败';
+        }
+      }
+    } finally {
+      wx.hideLoading();
+      this.setData({ detailUploading: false });
+    }
+
+    if (added.length) {
+      wx.showToast({
+        title: failMsg ? `已添加 ${added.length} 张，其余失败` : `已添加 ${added.length} 张细节图`,
+        icon: failMsg ? 'none' : 'success',
+      });
+    } else if (failMsg) {
+      wx.showToast({ title: failMsg, icon: 'none' });
+    }
+  },
+
+  // 压缩 → 上传云存储 → 内容安全检测，返回 fileID；失败抛出带提示文案的错误
+  async _uploadCheckedImage(tempPath, cloudPathNoExt) {
+    const compressed = await compressImageToLimit(tempPath, MAX_IMAGE_BYTES);
+    let size = 0;
+    try { size = await getFileSize(compressed); } catch (e) {}
+    if (size > MAX_IMAGE_BYTES) throw new Error('图片过大，请换一张');
+
+    const extMatch = compressed.match(/\.(png|jpe?g)$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg';
+    const up = await wx.cloud.uploadFile({
+      cloudPath: `${cloudPathNoExt}.${ext}`,
+      filePath: compressed,
+    });
+    const fileID = up.fileID;
+    this._uploadedIds = (this._uploadedIds || []).concat(fileID);
+
+    // 内容安全检测，未通过则删除刚上传的文件
+    const check = await wx.cloud.callFunction({ name: 'checkImage', data: { fileID } });
+    const r = (check && check.result) || {};
+    if (!(r.safe === true && r.checked !== false)) {
+      await wx.cloud.deleteFile({ fileList: [fileID] }).catch(() => {});
+      this._uploadedIds = (this._uploadedIds || []).filter(id => id !== fileID);
+      throw new Error(r.errMsg || '图片检测未通过');
+    }
+    return fileID;
+  },
+
+  removeDetailImage(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const list = (this.data.detailImages || []).slice();
+    if (idx < 0 || idx >= list.length) return;
+    list.splice(idx, 1);
+    this.setData({ detailImages: list });
+  },
+
+  // 细节图预览：cloud:// 先换临时链接，支持左右滑动看全部
+  previewDetailImage(e) {
+    const list = this.data.detailImages || [];
+    const idx = Number(e.currentTarget.dataset.idx) || 0;
+    if (!list.length) return;
+    const cloudIds = list.filter(id => id.indexOf('cloud://') === 0);
+    if (!cloudIds.length) {
+      wx.previewImage({ urls: list, current: list[idx] });
+      return;
+    }
+    wx.cloud.getTempFileURL({ fileList: cloudIds }).then(res => {
+      const map = {};
+      (res.fileList || []).forEach((f, i) => {
+        if (f && f.tempFileURL) map[cloudIds[i]] = f.tempFileURL;
+      });
+      const urls = list.map(id => map[id] || id);
+      wx.previewImage({ urls, current: urls[idx] });
+    }).catch(() => {});
+  },
+
   async submit() {
     if (this.data.saving) return;
     const { form } = this.data;
@@ -422,6 +544,8 @@ Page({
         })),
         image_fileid: this.data.imageFileId || '',
         image_thumb_fileid: this.data.imageThumbFileId || '',
+        // 细节图（选填）：空数组表示未上传，详情页不展示该区域
+        detail_images: (this.data.detailImages || []).slice(),
         // 导环配置（系列级）：空串表示未填写
         guide_main: form.guide_main || '',
         guide_other: form.guide_other || '',
@@ -453,6 +577,14 @@ Page({
         const r = (res && res.result) || {};
         if (!r.ok) throw new Error(r.message || '创建失败');
 
+        // 创建成功后，清理本次上传但最终没用上的图片（如传完又移除的细节图）
+        const keepCreate = {};
+        [updateData.image_fileid, updateData.image_thumb_fileid]
+          .concat(updateData.detail_images || [])
+          .forEach(id => { if (id) keepCreate[id] = 1; });
+        const dropped = (this._uploadedIds || []).filter(id => id && !keepCreate[id]);
+        if (dropped.length) wx.cloud.deleteFile({ fileList: dropped }).catch(() => {});
+
         this._saved = true;
         app.globalData.gearDirty = true;
         wx.hideLoading();
@@ -473,14 +605,18 @@ Page({
         throw new Error(r.message || '保存失败');
       }
 
-      // 图片被替换或移除后，删除旧文件（原图与缩略图各一份）
-      const oldFileId = this._savedImageFileId;
-      if (oldFileId && oldFileId !== updateData.image_fileid) {
-        wx.cloud.deleteFile({ fileList: [oldFileId] }).catch(() => {});
-      }
-      const oldThumbId = this._savedThumbFileId;
-      if (oldThumbId && oldThumbId !== updateData.image_thumb_fileid) {
-        wx.cloud.deleteFile({ fileList: [oldThumbId] }).catch(() => {});
+      // 图片被替换或移除后，删除云存储里的旧文件（主图 / 缩略图 / 细节图）
+      const keep = {};
+      [updateData.image_fileid, updateData.image_thumb_fileid]
+        .concat(updateData.detail_images || [])
+        .forEach(id => { if (id) keep[id] = 1; });
+      const candidates = [this._savedImageFileId, this._savedThumbFileId]
+        .concat(this._savedDetailIds || [])
+        .concat(this._uploadedIds || [])
+        .filter(id => id && !keep[id]);
+      const leftovers = candidates.filter((id, i) => candidates.indexOf(id) === i);
+      if (leftovers.length) {
+        wx.cloud.deleteFile({ fileList: leftovers }).catch(() => {});
       }
       this._saved = true;
       // 让装备列表返回时静默刷新，避免继续显示旧数据
@@ -545,8 +681,9 @@ Page({
       const r = (res && res.result) || {};
       if (!r.ok) throw new Error(r.message || '删除失败');
 
-      // 数据删掉后，云存储里的系列图 / 缩略图一并清理，避免留下孤儿文件
+      // 数据删掉后，云存储里的主图 / 缩略图 / 细节图一并清理，避免留下孤儿文件
       const files = [this.data.imageFileId, this.data.imageThumbFileId]
+        .concat(this.data.detailImages || [])
         .filter(id => id && String(id).indexOf('cloud://') === 0);
       if (files.length) {
         wx.cloud.deleteFile({ fileList: files }).catch(() => {});

@@ -930,3 +930,11 @@
   font-size: 19rpx;
   color: #6b7a71;
 }
+.line-accessory-count {
+  padding: 2rpx 12rpx;
+  border-radius: 100rpx;
+  background: rgba(26, 127, 90, 0.1);
+  font-size: 19rpx;
+  font-weight: 600;
+  color: var(--color-primary, #1a7f5a);
+}

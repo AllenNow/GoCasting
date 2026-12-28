@@ -9,6 +9,8 @@ const {
   chooseAndUpload,
   isUserCancel,
 } = require('../../../utils/guideImages');
+const { brandLabel, brandBadgeChar } = require('../../../utils/gearBrands');
+const { fetchPublicAccessories, tierValue, tierLabel } = require('../../../utils/gearAccessories');
 
 Page({
   data: {
@@ -16,6 +18,7 @@ Page({
     imageFileId: '',
     isAdmin: false,
     children: [],
+    accessories: [],   // 本分类下的品牌配件（没有时不展示该区块）
   },
 
   onLoad(options) {
@@ -31,12 +34,16 @@ Page({
     this.setData({ isAdmin: app.globalData.role === 'super_admin', item: base, children });
     wx.setNavigationBarTitle({ title: base.name });
     this.refreshContent();
+    this.loadAccessories();
   },
 
   onShow() {
     this.setData({ isAdmin: app.globalData.role === 'super_admin' });
     // 从编辑页返回时刷新文案与配图
-    if (this._shownOnce) this.refreshContent();
+    if (this._shownOnce) {
+      this.refreshContent();
+      this.loadAccessories();
+    }
     this._shownOnce = true;
   },
 
@@ -46,6 +53,37 @@ Page({
     const item = mergeGuide(this._base, overrides[this._id]);
     this.setData({ item, imageFileId: item.image_fileid || '' });
     wx.setNavigationBarTitle({ title: item.name });
+  },
+
+  // 本分类下的品牌配件（gear_accessories，只读已发布）
+  async loadAccessories() {
+    const id = this._id;
+    if (!id) return;
+    const data = await fetchPublicAccessories();
+    const rows = (data.byCategory[id] || []).map(a => {
+      const specs = (Array.isArray(a.specs) ? a.specs : []).filter(s => s && (s.k || s.v));
+      return {
+        _id: a._id,
+        brand: brandLabel(a.brand || ''),
+        name: a.name || '',
+        thumb: a.main_thumb || a.main_image || '',
+        badge_char: brandBadgeChar(a.brand || ''),
+        tier: tierValue(a.tier),
+        tier_label: tierLabel(a.tier),
+        spec_text: specs.slice(0, 2)
+          .map(s => [s.k, s.v].filter(Boolean).join(' '))
+          .filter(Boolean)
+          .join(' · '),
+      };
+    });
+    this.setData({ accessories: rows });
+  },
+
+  // 进入配件详情
+  onGoAccessory(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/gear/gear-accessory?id=' + id });
   },
 
   // 超级管理员：进入内容编辑页

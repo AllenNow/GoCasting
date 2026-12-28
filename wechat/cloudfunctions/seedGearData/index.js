@@ -339,7 +339,7 @@ async function repairGear(db) {
 }
 
 // 品牌规范写法：已知品牌转全大写，自定义品牌保持原样（与小程序 utils/gearBrands.js 一致）
-const KNOWN_BRANDS = ['SHIMANO', 'DAIWA', 'MUYU'];
+const KNOWN_BRANDS = ['SHIMANO', 'DAIWA', 'MUYU', '八色达人'];
 function brandLabel(brand) {
   const s = String(brand == null ? '' : brand).trim();
   if (!s) return '';
@@ -495,6 +495,7 @@ exports.main = async (event, context) => {
       const out = Object.assign({}, s);
       delete out.banner_image;
       delete out.images;
+      delete out.detail_images;   // 细节图由后台维护，同步不覆盖
       delete out.price_min;
       delete out.price_max;
       out.scenario = SCENARIO_MAP[s.series_id] || [];

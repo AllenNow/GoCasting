@@ -258,3 +258,105 @@
   color: #c2453a;
   border: 2rpx solid #f0d6d2;
 }
+
+/* ===== 品牌配件区块 ===== */
+.acc-card {
+  padding: 0 0 8rpx;
+}
+
+.acc-head {
+  padding: 22rpx 24rpx 18rpx;
+}
+
+.acc-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  border-top: 1rpx solid var(--color-border);
+}
+
+.acc-thumb {
+  width: 104rpx;
+  height: 104rpx;
+  flex-shrink: 0;
+  border-radius: 14rpx;
+  background: var(--color-bg);
+  display: block;
+}
+
+.acc-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eaf3ef;
+}
+
+.acc-thumb-char {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: var(--color-primary, #1a7f5a);
+}
+
+.acc-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.acc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+
+.acc-brand {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: var(--color-primary, #1a7f5a);
+  border: 1rpx solid rgba(26, 127, 90, 0.35);
+  border-radius: 100rpx;
+  padding: 2rpx 12rpx;
+  flex-shrink: 0;
+}
+
+.acc-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  word-break: break-all;
+}
+
+.acc-spec {
+  font-size: 22rpx;
+  color: var(--color-text-hint);
+  line-height: 1.4;
+}
+
+/* 价位等级小标签（只标档位，不标具体价格） */
+.acc-tier-chip {
+  font-size: 19rpx;
+  font-weight: 600;
+  padding: 2rpx 12rpx;
+  border-radius: 100rpx;
+  flex-shrink: 0;
+}
+.acc-tier-1 { color: #1a7f5a; background: rgba(26, 127, 90, 0.1); }
+.acc-tier-2 { color: #2f6fa8; background: #e8f1fa; }
+.acc-tier-3 { color: #b47a2a; background: #fff3dd; }
+.acc-tier-4 { color: #c2453a; background: #ffece9; }
+
+.acc-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.acc-arrow {
+  font-size: 30rpx;
+  color: var(--color-text-hint);
+}

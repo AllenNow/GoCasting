@@ -723,7 +723,7 @@ Page({
     bandTip: '',            // 点按色带后的原因
     metricSheet: null,      // 顶部指标弹层：浪高 / 水温 / 洋流
     warnings: [],           // 天气预警
-    warnExpanded: false,
+    warnModalShow: false,   // 预警详情弹窗开关
     extraFailed: false,     // 扩展数据（天文/指数/预警）部分失败
     minutelyText: '',       // 分钟级降水提示
     minutelyHasRain: false,
@@ -981,7 +981,7 @@ Page({
       if (cachedGeo) {
         lat = cachedGeo.lat;
         lon = cachedGeo.lon;
-        displayCity = null;  // 由 getWeather 返回城市名
+        displayCity = null;  // 由 getWeatherBundle 返回城市名
         this.setData({ isLocating: false });
         // 每个页面实例只校正一次，避免「校正 → 重新加载 → 又校正」的循环
         if (!this._geoCorrected) {
@@ -995,7 +995,7 @@ Page({
           const pos = await this._getLocation();
           lat = pos.latitude;
           lon = pos.longitude;
-          displayCity = null;  // 由 getWeather 返回城市名
+          displayCity = null;  // 由 getWeatherBundle 返回城市名
           // 记录真实定位，供首页/我的出钓指数复用，避免两地数据不一致
           try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
           this._privacyDeclined = false;
@@ -1085,8 +1085,7 @@ Page({
     );
 
     // ── 第一段：海况 / 实况+气压+扩展（并行）────────────────
-    // 实况、气压、扩展合并成一次 getWeatherBundle 调用（旧版为 3 次独立调用）；
-    // 聚合函数不可用时回退到旧的三个云函数，保证灰度/未部署期间功能不变。
+    // 实况、气压、扩展合并成一次 getWeatherBundle 调用（旧版为 3 次独立调用）
     const tasks = [];
     if (!cachedMarine) {
       tasks.push({
@@ -1161,32 +1160,7 @@ Page({
       });
     }
 
-    // 聚合函数没拿到的那部分，回退到旧云函数补齐（函数未部署时也能正常工作）
-    if ((needWeather && !freshWeather) || (needAtmos && !freshAtmos) || (needExtra && !freshExtra)) {
-      const fb = await weatherApi.callSingles({
-        lat, lon,
-        needWeather: needWeather && !freshWeather,
-        needAtmos:   needAtmos && !freshAtmos,
-        needExtra:   needExtra && !freshExtra,
-        needRain,
-      });
-      if (!freshWeather && fb.weather) {
-        freshWeather = fb.weather.data;
-        fromCloudCache.weather = !!fb.weather._fromCache;
-        cloudCachedAt.weather = fb.weather._cachedAt || null;
-      }
-      if (!freshAtmos && fb.atmos) {
-        freshAtmos = fb.atmos.data;
-        fromCloudCache.atmos = !!fb.atmos._fromCache;
-        cloudCachedAt.atmos = fb.atmos._cachedAt || null;
-      }
-      if (!freshExtra && fb.extra) {
-        // 保留旧函数的 _cache 标记，分模块“更新于”时间的展示口径不变
-        freshExtra = Object.assign({}, fb.extra.data, { _cache: fb.extra._cache || null });
-        fromCloudCache.extra = !!fb.extra._fromCache;
-        cloudCachedAt.extra = fb.extra._cachedAt || null;
-      }
-    }
+    // 聚合函数没拿到的那部分直接按失败处理（旧云函数已下线，不再回退）
 
     if (freshWeather) apiCache.set(weatherKey, freshWeather, apiCache.TTL.weather_live);
     if (freshAtmos)   apiCache.set(atmosKey, freshAtmos, apiCache.TTL.atmos);
@@ -1399,16 +1373,6 @@ Page({
               data: Object.assign({}, bd.extra, { _cache: (b.result._cache && b.result._cache.extra) || null }),
             };
           }
-        } else {
-          const fb = await weatherApi.callSingles({
-            lat, lon,
-            needWeather: needWeatherCall,
-            needAtmos: false,
-            needExtra: needExtraCall,
-            needRain,
-          });
-          weatherRes = fb.weather;
-          extraRes = fb.extra;
         }
         // 期间切了城市：丢弃旧坐标的响应
         if (!this._sameCoords(lat, lon)) return;
@@ -1467,7 +1431,7 @@ Page({
             minutelyText: (d.minutely && d.minutely.summary) ||
               (needRain ? '未来两小时无明显降水' : ''),
             minutelyHasRain: !!(d.minutely && d.minutely.hasRain),
-            warnExpanded: false,
+            warnModalShow: false,
             extraFailed,
           });
           this._notifyNewWarning(nowData.warnings);
@@ -1872,7 +1836,7 @@ Page({
       warnings,
       minutelyText,
       minutelyHasRain: !!(minutely && minutely.hasRain),
-      warnExpanded: false,
+      warnModalShow: false,
     };
     // 正在查看未来日：天光/节奏由 _applyDayView 按该日期重算，不能被今天的数据覆盖
     if (!isForecast) {
@@ -1919,8 +1883,15 @@ Page({
     }, 220);
   },
 
-  toggleWarn() {
-    this.setData({ warnExpanded: !this.data.warnExpanded });
+  // 预警详情弹窗：点预警条打开，点遮罩 / 关闭按钮关闭
+  openWarnModal() {
+    if (!this.data.warnings || !this.data.warnings.length) return;
+    this.setData({ warnModalShow: true });
+  },
+
+  closeWarnModal() {
+    if (!this.data.warnModalShow) return;
+    this.setData({ warnModalShow: false });
   },
 
   // ══════════════════════════════════════════════════════════
@@ -1935,17 +1906,20 @@ Page({
     this._retryingExtra = true;
     try {
       const needRain = needRainSoon({ byDay: this._atmosByDay }, { forecast: this.data.forecast });
-      const res = await wx.cloud.callFunction({
-        name: 'getWeatherExtra',
-        data: { lat, lon, needRain },
+      const b = await weatherApi.fetchBundle({
+        lat, lon,
+        withWeather: false,
+        withAtmos: false,
+        withExtra: true,
+        needRain,
       });
-      const r = res.result;
-      if (!r?.success || !r.data || r.data.source === 'none') {
+      const r = b && b.ok ? b.result : null;
+      const d = r && r.data && r.data.extra;
+      if (!d || d.source === 'none') {
         this.setData({ extraFailed: true });
         wx.showToast({ title: '扩展数据暂不可用', icon: 'none' });
         return;
       }
-      const d = r.data;
       const extraData = {
         sun: d.sun || null,
         moon: d.moon || null,
