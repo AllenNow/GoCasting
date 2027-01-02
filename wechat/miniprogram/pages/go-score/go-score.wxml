@@ -33,6 +33,7 @@
         ></view>
       </view>
       <text class="score-level">{{ scoreLevel }}</text>
+      <text wx:if="{{ scoreRangeText }}" class="score-range">未来24小时 {{ scoreRangeText }}<text wx:if="{{ bestWindowText }}"> · 最佳 {{ bestWindowText }}</text></text>
       <text wx:if="{{ updatedAtText }}" class="score-updated">更新于 {{ updatedAtText }} · {{ sourceText }}</text>
       <text wx:if="{{ errorMsg }}" class="error-hint">⚠️ {{ errorMsg }}</text>
     </view>

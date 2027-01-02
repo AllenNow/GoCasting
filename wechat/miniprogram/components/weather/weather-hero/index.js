@@ -4,6 +4,10 @@
 const SkyScene = require('../../../utils/skyScene');
 
 Component({
+  // 具名 slot（页面把潮汐波形注入到卡片内部）必须在构造器里开启，写在 index.json 里不生效
+  options: {
+    multipleSlots: true,
+  },
   properties: {
     // today=今天实况；forecast=查看未来某日（实时指标改为当日概览）
     mode: { type: String, value: 'today' },
@@ -12,15 +16,13 @@ Component({
     nearbyTip: { type: Object, value: null },
     currentData: { type: Object, value: null },
     seaLevelDatum: { type: String, value: 'msl' },
-    fishScore: { type: null, value: null },
     nextTide: { type: Object, value: null },
     weatherAgeText: { type: String, value: '--' },
     marineAgeText: { type: String, value: '--' },
+    updateAgeText: { type: String, value: '--' },
     refreshingFast: { type: Boolean, value: false },
     refreshingMarine: { type: Boolean, value: false },
     marineLoaded: { type: Boolean, value: false },
-    todayBestWindows: { type: Array, value: [] },
-    todayGrade: { type: Object, value: null },
     moonInfo: { type: Object, value: null },
     moonTimes: { type: Object, value: null },
     tideTypeInfo: { type: Object, value: null },
@@ -31,6 +33,10 @@ Component({
     tideConfidence: { type: Object, value: null },
     tideMeta: { type: Object, value: null },
     daylight: { type: Object, value: null },
+    // 四格指标：{ wave, waveNote, sst, sstNote, wind, windNote, score, scoreNote }
+    metrics: { type: Object, value: null },
+    // 出钓等级文案（条件较好 / 一般 / 偏弱），与 metrics.score 搭配成一句结论
+    scoreLabel: { type: String, value: '' },
   },
 
   data: {
@@ -134,6 +140,8 @@ Component({
     onOpenDetail() { this.triggerEvent('opendetail'); },
     onRefreshMarine() { this.triggerEvent('refreshmarine'); },
     onTapScore() { this.triggerEvent('tapscore'); },
+    onTapOcean() { this.triggerEvent('tapocean'); },
+    onTapGanhai() { this.triggerEvent('tapganhai'); },
     onTapMetric(e) {
       this.triggerEvent('tapmetric', { key: (e.currentTarget.dataset || {}).key });
     },

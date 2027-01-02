@@ -1,0 +1,136 @@
+.page {
+  min-height: 100vh;
+  background: #f4f6f4;
+  padding: 24rpx;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.role-card {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 22rpx 24rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.role-badge {
+  align-self: flex-start;
+  font-size: 26rpx;
+  font-weight: 700;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: #e8f1f8;
+  color: #2f6f9f;
+}
+
+.role-badge.is-super {
+  background: #fff4df;
+  color: #a86a13;
+}
+
+.role-sub {
+  font-size: 22rpx;
+  color: #8a9a92;
+}
+
+.group-title {
+  display: block;
+  margin: 22rpx 6rpx 10rpx;
+  font-size: 22rpx;
+  color: #8a9a92;
+}
+
+.card {
+  background: #fff;
+  border-radius: 20rpx;
+  overflow: hidden;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  padding: 26rpx 22rpx;
+  background: #fff;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  line-height: 1.2;
+  width: 100%;
+  box-sizing: border-box;
+  border-bottom: 1rpx solid #f2f5f3;
+}
+
+.menu-item:last-child {
+  border-bottom: none;
+}
+
+.menu-item::after {
+  display: none;
+}
+
+.menu-share-btn {
+  font-weight: normal;
+  margin: 0;
+}
+
+.menu-icon {
+  font-size: 34rpx;
+  width: 48rpx;
+  margin-right: 14rpx;
+  text-align: center;
+}
+
+.menu-label {
+  flex: 1;
+  font-size: 29rpx;
+  color: #26332c;
+}
+
+.menu-arrow {
+  font-size: 32rpx;
+  color: #c8d3cd;
+  margin-left: 8rpx;
+}
+
+.badge {
+  min-width: 36rpx;
+  height: 36rpx;
+  padding: 0 10rpx;
+  background: #e53935;
+  border-radius: 18rpx;
+  font-size: 21rpx;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 8rpx;
+  box-sizing: border-box;
+}
+
+.empty-box {
+  margin-top: 120rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.empty-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #5f7168;
+}
+
+.empty-desc {
+  font-size: 23rpx;
+  color: #9aa8a1;
+}
+
+.press-dim {
+  opacity: 0.78;
+}

@@ -36,7 +36,7 @@ class CatchShareCard extends StatelessWidget {
             Row(children: [
               const Text('🎣', style: TextStyle(fontSize: 20)),
               const SizedBox(width: 8),
-              const Text('GoCasting', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500)),
+              const Text('沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500)),
               const Spacer(),
               Text(catchLog.date, style: const TextStyle(color: Colors.white54, fontSize: 12)),
             ]),
@@ -107,7 +107,7 @@ class CatchShareCard extends StatelessWidget {
             // 底部水印
             const SizedBox(height: 16),
             const Center(child: Text(
-              '— GoCasting 远投钓鱼助手 —',
+              '— 沙滩远投助手 —',
               style: TextStyle(color: Colors.white38, fontSize: 10),
             )),
           ],
@@ -197,7 +197,7 @@ class AchievementShareCard extends StatelessWidget {
             // 底部水印
             const SizedBox(height: 20),
             const Text(
-              '— GoCasting 远投钓鱼助手 —',
+              '— 沙滩远投助手 —',
               style: TextStyle(color: Colors.white38, fontSize: 10),
             ),
           ],
@@ -248,7 +248,7 @@ class ShareHelper {
     // 在 Overlay 中渲染卡片并截图
     await _renderAndShare(context, key, CatchShareCard(catchLog: catchLog, repaintKey: key),
       fileName: 'catch_${catchLog.species}_${catchLog.date}.png',
-      shareText: '我在 GoCasting 钓到了一条 ${catchLog.species}！${catchLog.weightLb != null ? '${catchLog.weightLb!.toStringAsFixed(1)} lb' : ''}',
+      shareText: '我在沙滩远投助手钓到了一条 ${catchLog.species}！${catchLog.weightLb != null ? '${catchLog.weightLb!.toStringAsFixed(1)} lb' : ''}',
     );
   }
 
@@ -263,7 +263,7 @@ class ShareHelper {
     await _renderAndShare(context, key,
       AchievementShareCard(emoji: emoji, title: title, description: description, tier: tier, repaintKey: key),
       fileName: 'achievement_$title.png',
-      shareText: '🏆 我在 GoCasting 解锁了成就【$title】！',
+      shareText: '🏆 我在沙滩远投助手解锁了成就【$title】！',
     );
   }
 

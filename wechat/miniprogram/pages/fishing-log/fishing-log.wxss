@@ -10,8 +10,11 @@ page {
   width: 100%;
   overflow-x: hidden;
   background: #f4f6f4;
-  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  padding-bottom: 32rpx;
 }
+
+/* 原生 TabBar 已承担底部安全区，页面内不再叠加 env 留白 */
+.safe-bottom { padding-bottom: 0; }
 
 .press {
   transform: scale(0.985);
@@ -309,6 +312,12 @@ page {
   line-height: 1;
 }
 
+.log-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 .list-end {
   padding: 20rpx 0 10rpx;
   text-align: center;
@@ -323,7 +332,7 @@ page {
 .fab-btn {
   position: fixed;
   right: 36rpx;
-  bottom: calc(160rpx + env(safe-area-inset-bottom));
+  bottom: 40rpx;
   width: 96rpx;
   height: 96rpx;
   border-radius: 50%;

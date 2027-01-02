@@ -2,6 +2,7 @@
 var chartUtil = require('../../utils/fishingLogChart');
 var sunUtil = require('../../utils/sun');
 var { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
+var contentLike = require('../../utils/contentLike');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -19,6 +20,10 @@ Page({
     singlePage: false,
     single: { title: '', meta: '' },
     isAdmin: false,
+    isSuperAdmin: false,
+    usefulCount: 0,
+    usefulLiked: false,
+    usefulBusy: false,
     view: {},
     chart: {},
     sessionBand: null,
@@ -90,7 +95,7 @@ Page({
         that.setData({ loading: false, errorMsg: result.error || '钓况不存在' });
         return;
       }
-      that._render(result.data, result.isAdmin, result.hotspot);
+      that._render(result.data, result.isAdmin, result.hotspot, result.isSuperAdmin);
     }).catch(function(err) {
       // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
       if (isSinglePageError(err)) {
@@ -102,7 +107,7 @@ Page({
     });
   },
 
-  _render: function(doc, isAdmin, hotspot) {
+  _render: function(doc, isAdmin, hotspot, isSuperAdmin) {
     var env = doc.environment || {};
     var session = doc.session || {};
     var bite = doc.bite_window || {};
@@ -137,8 +142,12 @@ Page({
     var castMax = doc.result && doc.result.max_distance;
     var distText = '';
     if (castMin && castMax) distText = castMin + '–' + castMax + ' m';
-    else if (castMax) distText = '最远 ' + castMax + ' m';
-    else if (castMin) distText = '最短 ' + castMin + ' m';
+    else if (castMax) distText = castMax + ' m';
+    else if (castMin) distText = castMin + ' m';
+    var headDistText = '';
+    if (castMin && castMax) headDistText = '抛投 ' + castMin + '–' + castMax + ' m';
+    else if (castMax) headDistText = '最远 ' + castMax + ' m';
+    else if (castMin) headDistText = '最近 ' + castMin + ' m';
 
     var gearRows = distText ? [{ label: '抛投距离', value: distText }] : [];
 
@@ -157,6 +166,7 @@ Page({
     this.setData({
       loading: false,
       isAdmin: !!isAdmin,
+      isSuperAdmin: !!isSuperAdmin,
       chart: chart,
       sessionBand: sessionBand,
       biteBand: biteBand,
@@ -185,8 +195,9 @@ Page({
         sunText: (summary.sunrise || '--:--') + ' / ' + (summary.sunset || '--:--'),
         species: result.species || '—',
         countText: result.count ? result.count + ' 尾' : '',
-        maxSizeText: result.max_size != null ? result.max_size + ' cm' : '',
+        maxSizeText: result.max_size != null && Number(result.max_size) > 0 ? result.max_size + ' cm' : '',
         distanceText: result.max_distance != null ? result.max_distance + ' m' : '',
+        headDistanceText: headDistText,
         gearRows: gearRows,
         images: gallery,
         copyPoints: doc.copy_points || [],
@@ -198,6 +209,51 @@ Page({
       },
     });
     this._prepareShareImage(gallery);
+    this._loadUsefulState();
+  },
+
+  // 单条钓况「有用」状态
+  _loadUsefulState: function() {
+    if (!this.id) return;
+    var that = this;
+    contentLike.fetchOverview({ targetType: 'fishing_log', targetIds: [this.id] }).then(function(res) {
+      if (!res) return;
+      var count = Math.max(0, Number((res.counts || {})[that.id]) || 0);
+      var liked = (res.likedIds || []).indexOf(that.id) >= 0;
+      that.setData({ usefulCount: count, usefulLiked: liked });
+    });
+  },
+
+  onUsefulTap: function(e) {
+    if (this.data.usefulBusy) return;
+    var desired = !!(e.detail && e.detail.liked);
+    var prevLiked = !!this.data.usefulLiked;
+    var prevCount = Math.max(0, Number(this.data.usefulCount) || 0);
+    if (prevLiked === desired) return;
+    var optCount = Math.max(0, prevCount + (desired ? 1 : -1));
+    var that = this;
+    this.setData({ usefulLiked: desired, usefulCount: optCount, usefulBusy: true });
+    contentLike.setLike({
+      targetType: 'fishing_log',
+      targetId: this.id,
+      liked: desired,
+    }).then(function(res) {
+      that.setData({
+        usefulLiked: !!res.liked,
+        usefulCount: Math.max(0, Number(res.likeCount) || 0),
+        usefulBusy: false,
+      });
+    }).catch(function(err) {
+      that.setData({ usefulLiked: prevLiked, usefulCount: prevCount, usefulBusy: false });
+      wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+    });
+  },
+
+  onAdminUsefulRecords: function() {
+    if (!this.id || !this.data.isSuperAdmin) return;
+    wx.navigateTo({
+      url: '/pages/admin/like-target?targetType=fishing_log&targetId=' + encodeURIComponent(this.id),
+    });
   },
 
   onEdit: function() {
@@ -247,7 +303,8 @@ Page({
     var parts = ['🎣 钓况实录'];
     if (v.placeText) parts.push(v.placeText);
     if (v.species && v.species !== '—') parts.push(v.species + (v.countText ? ' ' + v.countText : ''));
-    if (v.distanceText) parts.push('最远 ' + v.distanceText);
+    if (v.headDistanceText) parts.push(v.headDistanceText);
+    else if (v.distanceText) parts.push(v.distanceText);
     return parts.join(' · ');
   },
 

@@ -9,7 +9,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => 'GoCasting';
+  String get appTitle => '沙滩远投助手';
 
   @override
   String get tabHome => '首页';
@@ -1283,7 +1283,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreFailed => '恢复失败';
 
   @override
-  String get invalidBackupFile => '这不是有效的 GoCasting 备份文件';
+  String get invalidBackupFile => '这不是有效的沙滩远投助手备份文件';
 
   @override
   String get gearInventory => '装备库存';

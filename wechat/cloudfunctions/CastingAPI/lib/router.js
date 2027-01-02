@@ -1,7 +1,7 @@
 const { can, permissionsOf, ROLE_LABELS, shouldHideCost } = require('./permissions')
 const { sanitize } = require('./sanitize')
 const { fail } = require('./util')
-const { getUser, isGoCastingSuperAdmin } = require('./auth')
+const { getUser, isMainAppSuperAdmin } = require('./auth')
 
 const routes = {}
 
@@ -36,7 +36,7 @@ async function dispatch(ctx, action, payload) {
 
   let user = null
   if (!route.public) {
-    const allowAutoOwner = await isGoCastingSuperAdmin(ctx.cloud, ctx.openid)
+    const allowAutoOwner = await isMainAppSuperAdmin(ctx.cloud, ctx.openid)
     ctx.allowAutoOwner = allowAutoOwner
     user = await getUser(ctx.db, ctx.openid, allowAutoOwner)
     if (!user) fail(401, '账号未授权，请先在“我的”页面完成初始化或联系老板分配角色')

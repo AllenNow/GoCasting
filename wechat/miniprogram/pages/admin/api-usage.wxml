@@ -11,6 +11,144 @@
     </view>
   </view>
 
+  <!-- 异常告警：有接口异常时置顶，管理员进页先看到问题 -->
+  <view wx:if="{{ alarm }}" class="alarm-bar">
+    <text class="alarm-icon">⚠️</text>
+    <text class="alarm-text">{{ alarm.text }}</text>
+  </view>
+
+  <!-- 汇总卡：费用与失败概览置顶 -->
+  <view class="summary">
+    <view class="summary-main">
+      <text class="summary-label">本期第三方 API 费用</text>
+      <text class="summary-cost">¥ {{ totals.costText }}</text>
+      <text class="summary-sub">计费请求 {{ totals.billedText }} 次 · {{ totals.apiCount }} 个接口</text>
+    </view>
+    <view class="summary-grid">
+      <view class="grid-item">
+        <text class="grid-num">{{ totals.callsText }}</text>
+        <text class="grid-label">总调用</text>
+      </view>
+      <view class="grid-item">
+        <text class="grid-num">{{ totals.successRate }}%</text>
+        <text class="grid-label">成功率</text>
+      </view>
+      <view class="grid-item">
+        <text class="grid-num">{{ totals.failedText }}</text>
+        <text class="grid-label">失败</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 超级管理员：和风 API 单请求级强刷 -->
+  <view class="card force-card">
+    <view class="force-head">
+      <text class="card-title force-title">和风数据强刷</text>
+      <text class="force-tip">仅超级管理员 · 单请求级</text>
+    </view>
+    <view class="force-tabs">
+      <view class="force-tab {{ forceMode === 'tide' ? 'is-active' : '' }}" data-mode="tide" bindtap="onForceModeTap">验潮站潮汐</view>
+      <view class="force-tab {{ forceMode === 'city' ? 'is-active' : '' }}" data-mode="city" bindtap="onForceModeTap">城市天气</view>
+    </view>
+
+    <view wx:if="{{ forceMode === 'tide' }}" class="force-body">
+      <view class="force-subtabs">
+        <view class="force-subtab {{ forceTideBy === 'location' ? 'is-active' : '' }}" data-by="location" bindtap="onForceTideByTap">按城市 / 定位</view>
+        <view class="force-subtab {{ forceTideBy === 'station' ? 'is-active' : '' }}" data-by="station" bindtap="onForceTideByTap">按验潮站编号</view>
+      </view>
+
+      <block wx:if="{{ forceTideBy === 'location' }}">
+        <view class="force-row">
+          <text class="force-label">城市名称</text>
+          <input class="force-input" placeholder="如 厦门市（留空则用下方坐标）" value="{{ forceTideCity }}" bindinput="onForceTideCityInput" />
+        </view>
+        <view class="force-row">
+          <text class="force-label">纬度</text>
+          <input class="force-input" type="digit" value="{{ forceTideLat }}" data-field="lat" bindinput="onForceTideLocInput" />
+        </view>
+        <view class="force-row">
+          <text class="force-label">经度</text>
+          <input class="force-input" type="digit" value="{{ forceTideLon }}" data-field="lon" bindinput="onForceTideLocInput" />
+        </view>
+        <view class="force-loc-btns">
+          <view class="force-loc-btn" bindtap="onForceUseLocation">📍 用当前位置</view>
+          <view class="force-loc-btn" bindtap="onForceChooseLocation">🗺 地图选点</view>
+        </view>
+        <view class="force-hint">按线上同一套「0.5° 网格就近匹配」反查出对应验潮站后强刷；结果会显示匹配到的站点编号、名称与网格。</view>
+      </block>
+
+      <block wx:else>
+        <view class="force-row">
+          <text class="force-label">验潮站编号</text>
+          <input class="force-input" placeholder="如 P2929" value="{{ forceTideStation }}" bindinput="onForceTideStationInput" />
+        </view>
+        <view class="force-hint">只清理并重新请求该验潮站该日的 1 次潮汐接口，不影响其他站点与日期。</view>
+      </block>
+
+      <view class="force-row force-row-date">
+        <text class="force-label">日期</text>
+        <picker class="force-picker" mode="date" value="{{ forceTideDate }}" start="{{ todayKey }}" end="{{ forceDateEnd }}" bindchange="onForceTideDateChange">
+          <view class="force-picker-val">{{ forceTideDate }} ▾</view>
+        </picker>
+      </view>
+      <button class="force-btn" loading="{{ forceLoading }}" disabled="{{ forceLoading }}" bindtap="onForceTideTap">强制刷新对应验潮站潮汐</button>
+    </view>
+
+    <view wx:else class="force-body">
+      <view class="force-row">
+        <text class="force-label">纬度</text>
+        <input class="force-input" type="digit" value="{{ forceCityLat }}" data-field="lat" bindinput="onForceCityInput" />
+      </view>
+      <view class="force-row">
+        <text class="force-label">经度</text>
+        <input class="force-input" type="digit" value="{{ forceCityLon }}" data-field="lon" bindinput="onForceCityInput" />
+      </view>
+      <view class="force-row">
+        <text class="force-label">数据类型</text>
+        <picker class="force-picker" mode="selector" range="{{ forceCityScopes }}" range-key="label" value="{{ forceCityScopeIndex }}" bindchange="onForceCityScopeChange">
+          <view class="force-picker-val">{{ forceCityScopeLabel }} ▾</view>
+        </picker>
+      </view>
+      <view class="force-hint">按城市坐标网格清理对应缓存，只重拉所选类型的和风数据，不影响其他城市。</view>
+      <button class="force-btn" loading="{{ forceLoading }}" disabled="{{ forceLoading }}" bindtap="onForceCityTap">强制刷新该城市数据</button>
+    </view>
+
+    <view wx:if="{{ forceResult }}" class="force-result {{ forceResult.ok ? 'is-ok' : 'is-fail' }}">
+      <view class="force-result-head">
+        <text class="force-result-title">{{ forceResult.ok ? '✓ ' : '✕ ' }}{{ forceResult.title }}</text>
+        <text wx:if="{{ forceResult.meta }}" class="force-result-meta">{{ forceResult.meta }}</text>
+      </view>
+      <view wx:for="{{ forceResult.lines }}" wx:key="*this" class="force-result-line">{{ item }}</view>
+    </view>
+  </view>
+
+  <!-- 本月异常 Top：按接口 + 错误类别归并，点击查看完整摘要 -->
+  <view class="card">
+    <view class="err-title-row">
+      <text class="card-title">本月异常 Top</text>
+      <text wx:if="{{ totals.failed > 0 }}" class="card-sub">共 {{ totals.failedText }} 次失败</text>
+    </view>
+    <view wx:if="{{ errors.length === 0 }}" class="empty">本月无失败调用</view>
+    <view
+      wx:for="{{ errors }}"
+      wx:key="key"
+      class="err-row"
+      hover-class="press-dim"
+      bindtap="onErrorTap"
+      data-index="{{ index }}"
+    >
+      <view class="err-head">
+        <text class="err-label">{{ item.label }}</text>
+        <text class="err-count">{{ item.countText }} 次</text>
+      </view>
+      <view class="err-tags">
+        <text class="err-cat err-cat-{{ item.category }}">{{ item.categoryLabel }}</text>
+        <text wx:if="{{ item.ratioText }}" class="err-ratio">占失败 {{ item.ratioText }}</text>
+      </view>
+      <text class="err-msg">{{ item.detail }}</text>
+    </view>
+  </view>
+
   <!-- 日活（DAU）：默认今天，可选历史某天 -->
   <view class="card dau-card">
     <view class="dau-head">
@@ -71,29 +209,6 @@
     </view>
   </view>
 
-  <!-- 汇总卡 -->
-  <view class="summary">
-    <view class="summary-main">
-      <text class="summary-label">本期第三方 API 费用</text>
-      <text class="summary-cost">¥ {{ totals.costText }}</text>
-      <text class="summary-sub">计费 {{ totals.billedText }} 次 · {{ totals.apiCount }} 个接口</text>
-    </view>
-    <view class="summary-grid">
-      <view class="grid-item">
-        <text class="grid-num">{{ totals.callsText }}</text>
-        <text class="grid-label">总调用</text>
-      </view>
-      <view class="grid-item">
-        <text class="grid-num">{{ totals.successRate }}%</text>
-        <text class="grid-label">成功率</text>
-      </view>
-      <view class="grid-item">
-        <text class="grid-num">{{ totals.failed }}</text>
-        <text class="grid-label">失败</text>
-      </view>
-    </view>
-  </view>
-
   <!-- 每日调用量 -->
   <view class="card">
     <view class="card-title">每日调用量</view>
@@ -126,19 +241,6 @@
     </view>
   </view>
 
-  <!-- 本月异常 Top -->
-  <view class="card">
-    <view class="card-title">本月异常 Top</view>
-    <view wx:if="{{ errors.length === 0 }}" class="empty">本月无失败调用</view>
-    <view wx:for="{{ errors }}" wx:key="key" class="err-row">
-      <view class="err-head">
-        <text class="err-label">{{ item.label }}</text>
-        <text class="err-count">{{ item.countText }} 次</text>
-      </view>
-      <text class="err-msg">{{ item.error }}</text>
-    </view>
-  </view>
-
   <!-- 按接口明细 -->
   <view class="card">
     <view class="card-title">按接口明细</view>
@@ -148,23 +250,25 @@
       <text>{{ collectionMissing ? '暂无数据（api_usage_logs 集合为空）' : '本月暂无调用记录' }}</text>
     </view>
 
-    <view wx:for="{{ items }}" wx:key="key" class="api-row">
+    <view wx:for="{{ items }}" wx:key="key" class="api-row {{ item.isBad ? 'is-bad' : '' }}">
       <view class="api-head">
         <text class="api-name">{{ item.label }}</text>
-        <text class="api-cost">{{ item.costText }}</text>
+        <text class="api-cost {{ item.cost > 0 ? '' : 'is-free' }}">{{ item.costText }}</text>
       </view>
       <view class="api-meta">
         <text>{{ item.callsText }} 次</text>
-        <text>成功率 {{ item.successRate }}%</text>
+        <text class="{{ item.isBad ? 'meta-bad' : '' }}">成功率 {{ item.successRate }}%</text>
         <text>均耗时 {{ item.avgLatencyText }}</text>
+        <text wx:if="{{ item.failed > 0 }}" class="{{ item.isBad ? 'meta-bad' : '' }}">失败 {{ item.failedText }} 次</text>
       </view>
       <view class="api-price">
         <text class="price-tag">{{ item.unitText }}</text>
         <text class="price-note">{{ item.note }}</text>
       </view>
+      <view wx:if="{{ item.quotaText }}" class="quota-line">{{ item.quotaText }}</view>
     </view>
   </view>
 
-  <view class="tip">日活按北京时间自然日去重统计（含所有在网版本）；API 用量仅统计真实回源到第三方的调用，缓存命中不计费。</view>
+  <view class="tip">日活按北京时间自然日去重统计（含所有在网版本）；API 用量按真实回源的 HTTP 请求逐条统计，缓存命中不计。和风按文档口径计费：非 2xx 请求不计次数也不计费；天气和基础服务共享每月 50,000 次免费额度，台风和海洋（潮汐）0.003 元/次按成功请求计费；天文/天气等一次业务包含多个请求时分别计数。2027-01 前的历史日志按业务事件计数，次数会略偏低。</view>
   <view class="safe-bottom"></view>
 </view>

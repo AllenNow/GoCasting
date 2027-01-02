@@ -6,7 +6,6 @@
 // 任一子接口失败都不影响其它数据；未配置凭据时返回 source:'none'，由前端降级为本地算法。
 
 const cloud = require('wx-server-sdk');
-const { logApiUsage } = require('./logApiUsage');
 const { readConfig, apiGet } = require('./qweather');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
@@ -38,6 +37,9 @@ const NOW_SOFT_MS    = 12 * 60 * 1000;
 const ASTRO_FAIL_TTL_MS = 30 * 60 * 1000;
 // 生活指数失败负缓存：指数接口偶发返回空，缺少负缓存时每次进页都会重复打一次失败请求
 const INDEX_FAIL_TTL_MS = 60 * 60 * 1000;
+// 预警失败短负缓存：预警失败时不写正常缓存（避免把“无预警”固化 15 分钟），
+// 但需要短时抑制重试，否则上游异常期间每次进页都回源并写一条失败日志，失败量被成倍放大
+const WARN_FAIL_TTL_MS = 3 * 60 * 1000;
 
 // ── 云端缓存：软过期 + 单飞锁 ───────────────────────────────
 const LOCK_TTL_MS = 60 * 1000;
@@ -48,19 +50,29 @@ async function cacheGet(db, key) {
     const res = await db.collection('api_cache').where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
     const entry = res.data[0];
-    const payload = entry.data || {};
-    const isBundle = payload.data !== undefined;
-    const data = isBundle ? payload.data : payload;
+    let data, meta;
+    if (entry.cachedAt || entry.softExpireAt || entry.expireAt) {
+      // 云数据库写入后字段平铺在文档顶层：{ data: 业务数据, cachedAt, softExpireAt, expireAt }
+      data = entry.data;
+      meta = entry;
+    } else if (entry.data && typeof entry.data === 'object' && entry.data.data !== undefined) {
+      // 兼容历史嵌套结构：{ data: { data: 业务数据, cachedAt, ... } }
+      data = entry.data.data;
+      meta = entry.data;
+    } else {
+      data = entry.data;
+      meta = entry;
+    }
     if (data == null) return null;
-    if (payload.expireAt && new Date(payload.expireAt).getTime() < Date.now()) {
+    if (meta.expireAt && new Date(meta.expireAt).getTime() < Date.now()) {
       db.collection('api_cache').doc(entry._id).remove().catch(() => {});
       return null;
     }
     return {
       data,
-      cachedAt: payload.cachedAt || null,
-      expireAt: payload.expireAt || null,
-      softExpireAt: payload.softExpireAt || payload.expireAt || null,
+      cachedAt: meta.cachedAt || null,
+      expireAt: meta.expireAt || null,
+      softExpireAt: meta.softExpireAt || meta.expireAt || null,
     };
   } catch (e) { return null; }
 }
@@ -176,8 +188,11 @@ function fxTimeToHHMM(fxTime) {
   return fxTime.slice(11, 16);
 }
 
+// 云函数运行时区为 UTC：显式取北京时间日期（yyyyMMdd）。
+// 天文接口只支持「未来 60 天（含今天）」，若用 UTC 日期，北京 00:00–08:00 会传入「昨天」导致 400 invalid-parameter
 function dateKey(d) {
-  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+  const t = new Date((d ? d.getTime() : Date.now()) + 8 * 60 * 60 * 1000);
+  return `${t.getUTCFullYear()}${pad2(t.getUTCMonth() + 1)}${pad2(t.getUTCDate())}`;
 }
 
 const WARN_COLORS = {
@@ -319,7 +334,6 @@ function normalizeMinutely(json) {
 exports.run = async (event, context) => {
   const { lat, lon } = event || {};
   const needRain = event && (event.needRain === true || event.needRain === 'true');
-  const { OPENID } = cloud.getWXContext();
   const db = cloud.database();
 
   if (typeof lat !== 'number' || typeof lon !== 'number') {
@@ -344,125 +358,120 @@ exports.run = async (event, context) => {
   const loc = `${lon.toFixed(2)},${lat.toFixed(2)}`;
   const today = dateKey(new Date());
 
+  // 超级管理员强刷：只清目标模块的缓存（并只跑该模块，避免顺带触发其他和风请求）
+  const onlyScope = String(event && event.onlyScope || '');
+  const wantAstro = !onlyScope || onlyScope === 'astro';
+  const wantIndex = !onlyScope || onlyScope === 'indices';
+  const wantNow = !onlyScope || onlyScope === 'warning';
+
   try {
+    const removeKey = key => db.collection('api_cache').doc(key).remove().catch(() => {});
+    if (onlyScope === 'astro') {
+      await removeKey(astroKey);
+      await removeKey(`wextra_astro_fail_${sLat}_${sLon}`);
+    } else if (onlyScope === 'indices') {
+      await removeKey(indexKey);
+      await removeKey(`wextra_idx_fail_${sLat}_${sLon}`);
+    } else if (onlyScope === 'warning') {
+      await removeKey(`wextra_now_dry_${sLat}_${sLon}`);
+      await removeKey(`wextra_now_rain_${sLat}_${sLon}`);
+      await removeKey(`wextra_warn_fail_${sLat}_${sLon}`);
+    }
+
     // ── 天文：12 小时缓存 ────────────────────────────────────
     const astroFailKey = `wextra_astro_fail_${sLat}_${sLon}`;
-    const astroFailHit = await cacheGet(db, astroFailKey);
-    let astro;
-    if (astroFailHit) {
-      // 负缓存生效期内直接跳过，前端用本地算法兜底
-      astro = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
-    } else {
-      astro = await withCache(db, astroKey, ASTRO_TTL_MS, ASTRO_SOFT_MS, async () => {
-        const t0 = Date.now();
-        const [sunRes, moonRes] = await Promise.allSettled([
-          apiGet(cfg, `${API_PATHS.sun}?location=${loc}&date=${today}`),
-          apiGet(cfg, `${API_PATHS.moon}?location=${loc}&date=${today}`),
-        ]);
-        const latencyMs = Date.now() - t0;
-        const sun  = sunRes.status === 'fulfilled' ? normalizeSun(sunRes.value) : null;
-        const moon = moonRes.status === 'fulfilled' ? normalizeMoon(moonRes.value) : null;
-        // 记录真实失败原因（HTTP 状态/错误码），否则 40% 的失败率无法定位
-        const failReason = [sunRes, moonRes]
-          .filter(r => r.status === 'rejected')
-          .map(r => (r.reason && (r.reason.message || String(r.reason))) || 'unknown')
-          .join(' | ');
-
-        logApiUsage(db, {
-          openid: OPENID, apiGroup: 'qweather', apiName: 'extra_astro',
-          endpoint: `${cfg.host}${API_PATHS.sun}`,
-          success: !!(sun || moon), latencyMs,
-          error: (sun || moon) ? null : (failReason || '天文接口返回为空'),
+    let astro = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+    if (wantAstro) {
+      const astroFailHit = await cacheGet(db, astroFailKey);
+      if (astroFailHit) {
+        // 负缓存生效期内直接跳过，前端用本地算法兜底
+        astro = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+      } else {
+        astro = await withCache(db, astroKey, ASTRO_TTL_MS, ASTRO_SOFT_MS, async () => {
+          const [sunRes, moonRes] = await Promise.allSettled([
+            apiGet(cfg, `${API_PATHS.sun}?location=${loc}&date=${today}`),
+            apiGet(cfg, `${API_PATHS.moon}?location=${loc}&date=${today}`),
+          ]);
+          const sun  = sunRes.status === 'fulfilled' ? normalizeSun(sunRes.value) : null;
+          const moon = moonRes.status === 'fulfilled' ? normalizeMoon(moonRes.value) : null;
+          // 用量埋点已下沉到 qweather.apiGet（sun/moon 两次 HTTP 分别记录）
+          if (!sun && !moon) return null;   // 失败由外层写负缓存，短时内不再重试
+          return { sun, moon, fetchedAt: new Date().toISOString() };
         });
-
-        if (!sun && !moon) return null;   // 失败由外层写负缓存，短时内不再重试
-        return { sun, moon, fetchedAt: new Date().toISOString() };
-      });
-      if (!astro.data) {
-        await cacheSet(db, astroFailKey, { failed: true }, ASTRO_FAIL_TTL_MS, ASTRO_FAIL_TTL_MS);
+        if (!astro.data) {
+          await cacheSet(db, astroFailKey, { failed: true }, ASTRO_FAIL_TTL_MS, ASTRO_FAIL_TTL_MS);
+        }
       }
     }
 
     // ── 生活指数：6 小时缓存 ────────────────────────────────
     const indexFailKey = `wextra_idx_fail_${sLat}_${sLon}`;
-    const indexFailHit = await cacheGet(db, indexFailKey);
-    let index;
-    if (indexFailHit) {
-      // 负缓存生效期内不再回源，前端用本地算法/空态兜底
-      index = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
-    } else {
-      index = await withCache(db, indexKey, INDEX_TTL_MS, INDEX_SOFT_MS, async () => {
-        const t0 = Date.now();
-        try {
-          const json = await apiGet(cfg, `${API_PATHS.indices}?type=4&location=${loc}`);
-          const fishing = normalizeFishing(json);
-          logApiUsage(db, {
-            openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
-            endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
-            success: !!fishing, latencyMs: Date.now() - t0,
-            error: fishing ? null : '指数返回为空',
-          });
-          if (!fishing) return null;
-          return { fishing, fetchedAt: new Date().toISOString() };
-        } catch (e) {
-          logApiUsage(db, {
-            openid: OPENID, apiGroup: 'qweather', apiName: 'extra_indices',
-            endpoint: `${cfg.host}${API_PATHS.indices}?type=4`,
-            success: false, latencyMs: Date.now() - t0, error: String(e),
-          });
-          return null;
+    let index = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+    if (wantIndex) {
+      const indexFailHit = await cacheGet(db, indexFailKey);
+      if (indexFailHit) {
+        // 负缓存生效期内不再回源，前端用本地算法/空态兜底
+        index = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+      } else {
+        index = await withCache(db, indexKey, INDEX_TTL_MS, INDEX_SOFT_MS, async () => {
+          try {
+            const json = await apiGet(cfg, `${API_PATHS.indices}?type=4&location=${loc}`);
+            const fishing = normalizeFishing(json);
+            if (!fishing) return null;
+            return { fishing, fetchedAt: new Date().toISOString() };
+          } catch (e) {
+            return null;
+          }
+        });
+        if (!index.data) {
+          await cacheSet(db, indexFailKey, { failed: true }, INDEX_FAIL_TTL_MS, INDEX_FAIL_TTL_MS);
         }
-      });
-      if (!index.data) {
-        await cacheSet(db, indexFailKey, { failed: true }, INDEX_FAIL_TTL_MS, INDEX_FAIL_TTL_MS);
       }
     }
 
-    // ── 预警 + 分钟降水：10 分钟缓存 ─────────────────────────
+    // ── 预警 + 分钟降水：15 分钟缓存 ─────────────────────────
     // 预警：v1 使用路径参数 lat/lon（不是 location 查询参数）
     const warnPath = String(API_PATHS.warning).indexOf('/weatheralert/v1') >= 0
       ? `${API_PATHS.warning}/${lat.toFixed(2)}/${lon.toFixed(2)}?localTime=true&lang=zh`
       : `${API_PATHS.warning}?location=${loc}&lang=zh`;
-    const now = await withCache(db, nowKey, NOW_TTL_MS, NOW_SOFT_MS, async () => {
-      const t0 = Date.now();
-      const reqs = [apiGet(cfg, warnPath)];
-      if (needRain) reqs.push(apiGet(cfg, `${API_PATHS.minutely}?location=${loc}`));
+    const warnFailKey = `wextra_warn_fail_${sLat}_${sLon}`;
+    let now = { data: null, fromCache: false, stale: false, cachedAt: null, expireAt: null };
+    if (wantNow) {
+      const warnFailHit = await cacheGet(db, warnFailKey);
+      now = await withCache(db, nowKey, NOW_TTL_MS, NOW_SOFT_MS, async () => {
+        // 预警短负缓存生效中：跳过预警回源（不再重复打失败请求、放大失败日志），分钟降水照常请求
+        const skipWarn = !!warnFailHit;
+        const reqs = [];
+        if (!skipWarn) reqs.push(apiGet(cfg, warnPath));
+        if (needRain) reqs.push(apiGet(cfg, `${API_PATHS.minutely}?location=${loc}`));
 
-      const settled = await Promise.allSettled(reqs);
-      const warnRes = settled[0];
-      const warnOk = warnRes.status === 'fulfilled';
-      const warnings = warnOk ? normalizeWarnings(warnRes.value) : [];
-      const rainRes = settled[1];
-      const rainOk = !needRain || !!(rainRes && rainRes.status === 'fulfilled');
-      const minutely = needRain && rainOk ? normalizeMinutely(rainRes.value) : null;
+        const settled = await Promise.allSettled(reqs);
+        const warnRes = skipWarn ? null : settled[0];
+        const warnOk = !!(warnRes && warnRes.status === 'fulfilled');
+        const warnings = warnOk ? normalizeWarnings(warnRes.value) : [];
+        const rainRes = needRain ? settled[skipWarn ? 0 : 1] : null;
+        const rainOk = !needRain || !!(rainRes && rainRes.status === 'fulfilled');
+        const minutely = needRain && rainOk ? normalizeMinutely(rainRes.value) : null;
 
-      logApiUsage(db, {
-        openid: OPENID, apiGroup: 'qweather', apiName: 'extra_warning',
-        endpoint: `${cfg.host}${API_PATHS.warning}`,
-        success: warnOk, latencyMs: Date.now() - t0,
-        error: warnOk ? null : '预警接口失败',
+        // 预警失败写短负缓存，避免上游故障期间每次用户请求都重试一次；
+        // 用量埋点已下沉到 qweather.apiGet（按每次真实 HTTP 请求记录真实失败原因）
+        if (!skipWarn && !warnOk) {
+          const warnErr = (warnRes && warnRes.reason && (warnRes.reason.message || String(warnRes.reason))) || 'unknown';
+          await cacheSet(db, warnFailKey, { failed: true, reason: String(warnErr).slice(0, 200) }, WARN_FAIL_TTL_MS, WARN_FAIL_TTL_MS);
+        }
+
+        // 预警失败时不写合并缓存，避免把“无预警”错误固化 15 分钟；失败态由短负缓存兜住
+        if (!warnOk) return null;
+        return {
+          warnings,
+          minutely,
+          minutelyRequested: needRain,
+          warnOk: true,
+          rainOk,
+          fetchedAt: new Date().toISOString(),
+        };
       });
-      if (needRain) {
-        logApiUsage(db, {
-          openid: OPENID, apiGroup: 'qweather', apiName: 'extra_minutely',
-          endpoint: `${cfg.host}${API_PATHS.minutely}`,
-          success: rainOk,
-          latencyMs: Date.now() - t0,
-          error: rainOk ? null : '分钟降水接口失败',
-        });
-      }
-
-      // 预警失败时不写缓存，避免把“无预警”错误固化 10 分钟
-      if (!warnOk) return null;
-      return {
-        warnings,
-        minutely,
-        minutelyRequested: needRain,
-        warnOk: true,
-        rainOk,
-        fetchedAt: new Date().toISOString(),
-      };
-    });
+    }
 
     const sun      = astro.data ? astro.data.sun : null;
     const moon     = astro.data ? astro.data.moon : null;
@@ -472,7 +481,8 @@ exports.run = async (event, context) => {
 
     const result = {
       // 任一模块成功即视为有和风数据；分模块状态见 modules
-      source: (sun || moon || fishing || (now.data && now.data.warnOk)) ? 'qweather' : 'none',
+      source: ((wantAstro && (sun || moon)) || (wantIndex && fishing) || (wantNow && now.data && now.data.warnOk))
+        ? 'qweather' : 'none',
       sun,
       moon,
       fishing,
@@ -483,10 +493,10 @@ exports.run = async (event, context) => {
       // 分模块状态：ok 成功 / fail 失败 / skipped 未请求
       // 前端据此只对失败的模块展示空态与重试，不掩盖其它模块
       modules: {
-        astro:    (sun || moon) ? 'ok' : 'fail',
-        indices:  fishing ? 'ok' : 'fail',
-        warning:  (now.data && now.data.warnOk) ? 'ok' : 'fail',
-        minutely: !needRain ? 'skipped' : ((now.data && now.data.rainOk) ? 'ok' : 'fail'),
+        astro:    !wantAstro ? 'skipped' : ((sun || moon) ? 'ok' : 'fail'),
+        indices:  !wantIndex ? 'skipped' : (fishing ? 'ok' : 'fail'),
+        warning:  !wantNow ? 'skipped' : ((now.data && now.data.warnOk) ? 'ok' : 'fail'),
+        minutely: (!wantNow || !needRain) ? 'skipped' : ((now.data && now.data.rainOk) ? 'ok' : 'fail'),
       },
       // 各模块的缓存时间与过期时间，客户端用于展示“更新于”并对齐 TTL
       cachedAt: {

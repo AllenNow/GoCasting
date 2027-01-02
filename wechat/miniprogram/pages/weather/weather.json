@@ -2,8 +2,6 @@
   "navigationStyle": "custom",
   "usingComponents": {
     "weather-hero": "/components/weather/weather-hero/index",
-    "sun-card": "/components/weather/sun-card/index",
-    "day-fish": "/components/weather/day-fish/index",
-    "ocean-detail": "/components/weather/ocean-detail/index"
+    "day-fish": "/components/weather/day-fish/index"
   }
 }

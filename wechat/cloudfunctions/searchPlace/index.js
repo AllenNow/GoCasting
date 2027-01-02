@@ -22,19 +22,29 @@ async function cacheGet(db, key) {
     const res = await db.collection('api_cache').where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
     const entry = res.data[0];
-    const payload = entry.data || {};
-    const isBundle = payload.data !== undefined;
-    const data = isBundle ? payload.data : payload;
+    let data, meta;
+    if (entry.cachedAt || entry.softExpireAt || entry.expireAt) {
+      // 云数据库写入后字段平铺在文档顶层：{ data: 业务数据, cachedAt, softExpireAt, expireAt }
+      data = entry.data;
+      meta = entry;
+    } else if (entry.data && typeof entry.data === 'object' && entry.data.data !== undefined) {
+      // 兼容历史嵌套结构：{ data: { data: 业务数据, cachedAt, ... } }
+      data = entry.data.data;
+      meta = entry.data;
+    } else {
+      data = entry.data;
+      meta = entry;
+    }
     if (data == null) return null;
-    if (payload.expireAt && new Date(payload.expireAt).getTime() < Date.now()) {
+    if (meta.expireAt && new Date(meta.expireAt).getTime() < Date.now()) {
       db.collection('api_cache').doc(entry._id).remove().catch(() => {});
       return null;
     }
     return {
       data,
-      cachedAt: payload.cachedAt || null,
-      expireAt: payload.expireAt || null,
-      softExpireAt: payload.softExpireAt || payload.expireAt || null,
+      cachedAt: meta.cachedAt || null,
+      expireAt: meta.expireAt || null,
+      softExpireAt: meta.softExpireAt || meta.expireAt || null,
     };
   } catch (e) { return null; }
 }

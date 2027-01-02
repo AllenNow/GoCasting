@@ -71,17 +71,22 @@ async function loadMarine(lat, lon, errors) {
   return null;
 }
 
-// ── 读取天气（优先缓存，否则调云函数）──────────────────
+// ── 读取天气（实况 + 逐小时大气；评分用的风速/气压/降水/天气现象都在 atmos.byDay 里）──
 async function loadWeather(lat, lon, errors) {
-  const key = apiCache.geoKey('weather', lat, lon);
+  const key = apiCache.geoKey('scoreWeather', lat, lon);
   const cached = apiCache.get(key);
-  if (cached && cached.current) return cached;
+  if (cached && cached.current && cached.byDay) return cached;
 
   try {
-    const b = await fetchBundle({ lat, lon, withWeather: true, withAtmos: false, withExtra: false });
-    const data = b && b.ok && b.result && b.result.data ? b.result.data.weather : null;
-    if (data && data.current) {
-      apiCache.set(key, data, apiCache.TTL.weather_live);
+    const b = await fetchBundle({ lat, lon, withWeather: true, withAtmos: true, withExtra: false });
+    const d = b && b.ok && b.result && b.result.data ? b.result.data : null;
+    const w = d && d.weather;
+    const a = d && d.atmos;
+    const data = w && w.current
+      ? { current: w.current, forecast: w.forecast, source: w.source, byDay: (a && a.byDay) || {} }
+      : null;
+    if (data) {
+      apiCache.set(key, data, apiCache.TTL.atmos);
       return data;
     }
     errors.push('天气数据为空');
@@ -171,6 +176,7 @@ function buildPayload(marine, weatherPayload, geo) {
     : [];
   const windows = gs.findRuns(hourlyScores);
   const tripPlans = gs.buildTripPlans(hourlyScores);
+  const scoreRange = gs.scoreRange(hourlyScores);
 
   const tideSource = (today && today.tideSource) ||
     (marine && marine.tideMeta && marine.tideMeta.source) || 'model';
@@ -180,6 +186,8 @@ function buildPayload(marine, weatherPayload, geo) {
     factors: base.factors,
     hourlyScores,
     windows,
+    bestWindow: windows[0] || null,
+    scoreRange,
     tripPlans,
     weather: weatherPayload ? weatherPayload.current : null,
     tide: { state: base.tide.state, label: base.tide.label, icon: base.tide.icon },

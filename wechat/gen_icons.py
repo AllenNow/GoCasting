@@ -37,7 +37,7 @@ def make_rgb_png(size, r, g, b):
     return sig + ihdr + idat + iend
 
 
-d = '/Users/mac/GoCasting/wechat/miniprogram/images/tab'
+d = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'miniprogram', 'images', 'tab')
 os.makedirs(d, exist_ok=True)
 
 gray  = (153, 153, 153)   # 未选中

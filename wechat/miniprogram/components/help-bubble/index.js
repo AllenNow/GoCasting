@@ -8,8 +8,8 @@ Component({
     inline: { type: Boolean, value: false },
     // 内联模式的文字，默认「说明」
     label: { type: String, value: '' },
-    // 悬浮按钮距底部距离，避免压住 tabBar 或底部操作栏
-    bottom: { type: String, value: '180rpx' },
+    // 悬浮按钮距底部距离（原生 TabBar 已在视口外，常规留白即可）
+    bottom: { type: String, value: '40rpx' },
   },
 
   data: {

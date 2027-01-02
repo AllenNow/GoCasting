@@ -7,6 +7,7 @@ const {
 } = require('../../utils/image');
 const pullRefresh = require('../../utils/pullRefresh');
 const { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
+const contentLike = require('../../utils/contentLike');
 
 const STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -93,6 +94,9 @@ Page({
     top3: [],
     rest: [],
     myEntry: null,   // 与当前用户匹配上的榜单记录
+    topCount: 0,     // 榜单「顶」数量
+    topped: false,
+    topBusy: false,
     claimList: [],   // 待审核的认领申请（管理员）
     claimLoading: false,
     loading: true,
@@ -322,6 +326,9 @@ Page({
           // 认领通过（openid 绑定）优先；未认领时退回昵称匹配
           isMe: claimMap[e.id] === 'approved'
             || (!claimMap[e.id] && !!myName && String(e.player_name || '').trim() === myName),
+          like_count: 0,
+          liked: false,
+          likeBusy: false,
         };
       });
 
@@ -374,6 +381,8 @@ Page({
       that._attachPhotoTempUrls(sorted);
 
       that.checkCompetitionPermission();
+      that._loadEntryLikes(sorted);
+      that._loadTopState();
     }).catch(function(err) {
       // 单页模式下取不到云端数据，转为「前往小程序」引导而非报错
       if (isSinglePageError(err)) {
@@ -384,6 +393,166 @@ Page({
       if (!silent) wx.showToast({ title: '加载失败', icon: 'error' });
       that.setData({ loading: false });
     });
+    });
+  },
+
+  // ===== 榜单「顶」：针对整个榜单，不影响比赛名次 =====
+  _loadTopState: function() {
+    if (!this._id || this.data.singlePage) return;
+    var that = this;
+    var cid = this._id;
+    contentLike.fetchOverview({ targetType: 'competition', targetIds: [cid] }).then(function(res) {
+      if (!res || that._id !== cid) return;
+      that.setData({
+        topCount: Math.max(0, Number((res.counts || {})[cid]) || 0),
+        topped: (res.likedIds || []).indexOf(cid) >= 0,
+      });
+    });
+  },
+
+  onTopTap: function(e) {
+    if (this.data.topBusy || !this._id) return;
+    var desired = !!(e.detail && e.detail.liked);
+    var prevTopped = !!this.data.topped;
+    var prevCount = Math.max(0, Number(this.data.topCount) || 0);
+    if (prevTopped === desired) return;
+    var optCount = Math.max(0, prevCount + (desired ? 1 : -1));
+    var that = this;
+    this.setData({ topped: desired, topCount: optCount, topBusy: true });
+    contentLike.setLike({ targetType: 'competition', targetId: this._id, liked: desired }).then(function(res) {
+      that.setData({
+        topped: !!res.liked,
+        topCount: Math.max(0, Number(res.likeCount) || 0),
+        topBusy: false,
+      });
+    }).catch(function(err) {
+      that.setData({ topped: prevTopped, topCount: prevCount, topBusy: false });
+      wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+    });
+  },
+
+  openTopAdmin: function() {
+    if (!this._id || !this.data.isSuperAdmin) return;
+    wx.navigateTo({
+      url: '/pages/admin/like-target?targetType=competition&targetId=' + encodeURIComponent(this._id),
+    });
+  },
+
+  // ===== 榜单成绩点赞（排名仍按比赛规则，不读取点赞数）=====
+  _applyEntryLikePatch: function(id, patch) {
+    var comp = this.data.competition;
+    if (!comp || !comp.entries) return;
+    var entries = comp.entries.map(function(e) {
+      return e.id === id ? Object.assign({}, e, patch) : e;
+    });
+    var dataPatch = {
+      competition: Object.assign({}, comp, { entries: entries }),
+      top3: entries.slice(0, 3),
+      rest: entries.slice(3),
+    };
+    if (this.data.detailEntry && this.data.detailEntry.id === id) {
+      dataPatch.detailEntry = Object.assign({}, this.data.detailEntry, patch);
+    }
+    this.setData(dataPatch);
+  },
+
+  _loadEntryLikes: function(entries) {
+    if (!entries || !entries.length || this.data.singlePage) return;
+    var that = this;
+    var cid = this._id;
+    var ids = entries.map(function(e) { return e.id; });
+    contentLike.fetchOverview({
+      targetType: 'competition_entry',
+      competitionId: cid,
+      targetIds: ids,
+    }).then(function(res) {
+      if (!res || that._id !== cid) return;
+      var counts = res.counts || {};
+      var likedMap = {};
+      (res.likedIds || []).forEach(function(id) { likedMap[id] = true; });
+      var comp = that.data.competition;
+      if (!comp || !comp.entries) return;
+      var patched = comp.entries.map(function(e) {
+        return Object.assign({}, e, {
+          like_count: Math.max(0, Number(counts[e.id]) || 0),
+          liked: !!likedMap[e.id],
+        });
+      });
+      var patch = {
+        competition: Object.assign({}, comp, { entries: patched }),
+        top3: patched.slice(0, 3),
+        rest: patched.slice(3),
+      };
+      if (that.data.detailEntry) {
+        var curId = that.data.detailEntry.id;
+        for (var i = 0; i < patched.length; i++) {
+          if (patched[i].id === curId) {
+            patch.detailEntry = Object.assign({}, that.data.detailEntry, {
+              like_count: patched[i].like_count,
+              liked: patched[i].liked,
+            });
+            break;
+          }
+        }
+      }
+      that.setData(patch);
+    });
+  },
+
+  _toggleEntryLike: function(id, desired) {
+    var comp = this.data.competition;
+    if (!comp || !comp.entries) return;
+    var entry = null;
+    for (var i = 0; i < comp.entries.length; i++) {
+      if (comp.entries[i].id === id) { entry = comp.entries[i]; break; }
+    }
+    if (!entry || entry.likeBusy) return;
+    var prevLiked = !!entry.liked;
+    var prevCount = Math.max(0, Number(entry.like_count) || 0);
+    if (prevLiked === !!desired) return;
+    var optCount = Math.max(0, prevCount + (desired ? 1 : -1));
+    this._applyEntryLikePatch(id, { liked: !!desired, like_count: optCount, likeBusy: true });
+    var that = this;
+    contentLike.setLike({
+      targetType: 'competition_entry',
+      competitionId: this._id,
+      entryId: id,
+      liked: !!desired,
+    }).then(function(res) {
+      that._applyEntryLikePatch(id, {
+        liked: !!res.liked,
+        like_count: Math.max(0, Number(res.likeCount) || 0),
+        likeBusy: false,
+      });
+    }).catch(function(err) {
+      that._applyEntryLikePatch(id, {
+        liked: prevLiked,
+        like_count: prevCount,
+        likeBusy: false,
+      });
+      wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+    });
+  },
+
+  onEntryLike: function(e) {
+    var id = (e.detail && e.detail.id)
+      || (e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.id : '');
+    if (!id) return;
+    this._toggleEntryLike(id, !!(e.detail && e.detail.liked));
+  },
+
+  onDetailLike: function(e) {
+    var entry = this.data.detailEntry;
+    if (!entry) return;
+    this._toggleEntryLike(entry.id, !!(e.detail && e.detail.liked));
+  },
+
+  openEntryLikeAdmin: function() {
+    var entry = this.data.detailEntry;
+    if (!entry || !this._id || !this.data.isSuperAdmin) return;
+    wx.navigateTo({
+      url: '/pages/admin/like-target?targetType=competition_entry&competitionId='
+        + encodeURIComponent(this._id) + '&entryId=' + encodeURIComponent(entry.id),
     });
   },
 
@@ -1589,7 +1758,7 @@ Page({
         ctx.textAlign = 'center';
         ctx.fillStyle = '#999999';
         ctx.font = '22px sans-serif';
-        ctx.fillText('GoCasting', W / 2, H - 30);
+        ctx.fillText('沙滩远投助手', W / 2, H - 30);
 
         wx.canvasToTempFilePath({
           canvas: canvas,

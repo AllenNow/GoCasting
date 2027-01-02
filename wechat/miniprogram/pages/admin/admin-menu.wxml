@@ -1,0 +1,61 @@
+<view class="page">
+  <view class="role-card">
+    <view class="role-badge {{ role === 'super_admin' ? 'is-super' : 'is-admin' }}">
+      <text>{{ role === 'super_admin' ? '👑 超级管理员' : (role === 'competition_admin' ? '🔑 榜单管理员' : '普通用户') }}</text>
+    </view>
+    <text class="role-sub">{{ role === 'viewer' ? '当前账号没有管理员权限' : '仅展示当前角色可用的管理功能' }}</text>
+  </view>
+
+  <block wx:if="{{ role !== 'viewer' }}">
+    <text class="group-title">内容与运营</text>
+    <view class="card">
+      <!-- 数据反馈审核：榜单管理员 / 超管 -->
+      <view class="menu-item" hover-class="press-dim" bindtap="goFeedbackReview">
+        <text class="menu-icon">🛠️</text>
+        <text class="menu-label">数据反馈审核</text>
+        <view wx:if="{{ feedbackCount > 0 }}" class="badge">{{ feedbackCount }}</view>
+        <text class="menu-arrow">›</text>
+      </view>
+
+      <!-- 内容反馈记录：超管 -->
+      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goLikeRecords">
+        <text class="menu-icon">👍</text>
+        <text class="menu-label">内容反馈记录</text>
+        <text class="menu-arrow">›</text>
+      </view>
+
+      <!-- API 用量与费用：超管 -->
+      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goApiUsage">
+        <text class="menu-icon">📈</text>
+        <text class="menu-label">API 用量与费用</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+
+    <block wx:if="{{ role === 'super_admin' }}">
+      <text class="group-title">权限与系统</text>
+      <view class="card">
+        <view class="menu-item" hover-class="press-dim" bindtap="goPermissionManage">
+          <text class="menu-icon">⚙️</text>
+          <text class="menu-label">权限管理</text>
+          <view wx:if="{{ pendingCount > 0 }}" class="badge">{{ pendingCount }}</view>
+          <text class="menu-arrow">›</text>
+        </view>
+      </view>
+    </block>
+
+    <text class="group-title">分享</text>
+    <view class="card">
+      <button class="menu-item menu-share-btn" hover-class="press-dim" open-type="share">
+        <text class="menu-icon">📤</text>
+        <text class="menu-label">分享给钓友</text>
+        <text class="menu-arrow">›</text>
+      </button>
+    </view>
+  </block>
+
+  <view wx:else class="empty-box">
+    <text class="empty-title">无权限访问</text>
+    <text class="empty-desc">仅赛事管理员或超级管理员可查看此页面</text>
+  </view>
+</view>

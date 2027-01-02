@@ -6,25 +6,85 @@
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
-// ── 价目表（元/次）────────────────────────────────────────────
-// unit: 单次费用；freeQuota: 每月免费调用次数（超出部分才计费）
-const PRICE_TABLE = {
-  'amap:regeo':                { label: '高德 · 逆地理编码',   unit: 0,      freeQuota: 0,     note: '免费额度内（15万/月）' },
-  'amap:weather_live':         { label: '高德 · 天气实况',     unit: 0,      freeQuota: 0,     note: '免费额度内（15万/月）' },
-  'amap:weather_forecast':     { label: '高德 · 天气预报',     unit: 0,      freeQuota: 0,     note: '免费额度内（15万/月）' },
-  'amap:place_text':           { label: '高德 · POI 搜索',     unit: 0,      freeQuota: 0,     note: '免费额度内（15万/月）' },
-  'amap:district':             { label: '高德 · 行政区划',     unit: 0,      freeQuota: 0,     note: '免费额度内（15万/月）' },
-  'open_meteo:marine':         { label: 'Open-Meteo · 海浪',   unit: 0,      freeQuota: 0,     note: '完全免费' },
-  'open_meteo:atmos_forecast': { label: 'Open-Meteo · 气压预报', unit: 0,    freeQuota: 0,     note: '完全免费' },
-  'qweather:extra_astro':      { label: '和风 · 天文',         unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
-  'qweather:extra_indices':    { label: '和风 · 生活指数',     unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
-  'qweather:extra_warning':    { label: '和风 · 灾害预警',     unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
-  'qweather:extra_minutely':   { label: '和风 · 分钟降水',     unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
-  'qweather:tide':             { label: '和风 · 潮汐',         unit: 0.003,  freeQuota: 0,     note: '按次计费 0.003 元' },
-  'qweather:geo_api':          { label: '和风 · GeoAPI 找站',  unit: 0.0007, freeQuota: 50000, note: '每月前 5 万次免费，超出 0.0007 元/次' },
-  'qweather:weather_now_7d':   { label: '和风 · 实况+7天预报', unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
-  'qweather:weather_atmos':    { label: '和风 · 逐小时大气',   unit: 0,      freeQuota: 0,     note: '套餐内（不计单次）' },
+// ── 价目与分组（依据和风天气开发服务「按量计费定价」）──────────
+// 和风计费规则：
+//   1) 计价单位是一次 HTTP 请求；非 2xx 不计请求次数、不计费 → 费用必须按 success（2xx）算
+//   2) 免费额度按「价格分组」内各项请求量总和累进，不是每个接口单独一份
+//      · 天气和基础服务：每月 0–50,000 次免费，之后 0.0007 元/次起阶梯降价
+//      · 台风和海洋（潮汐）：0–1,000,000 次 0.003 元/次，之后阶梯降价
+//   3) 按量计费项目每小时应计不足 0.01 元按 0.01 元计（这里为月度预估，不含小时取整）
+const PRICE_GROUPS = {
+  qweather_weather: {
+    label: '天气和基础服务',
+    freeQuota: 50000,
+    tiers: [
+      { width: 950000,        price: 0.0007 },
+      { width: 4000000,       price: 0.0005 },
+      { width: 5000000,       price: 0.00035 },
+      { width: 40000000,      price: 0.00015 },
+      { width: 50000000,      price: 0.0001 },
+      { width: Infinity,      price: 0.0001 },
+    ],
+  },
+  qweather_ocean: {
+    label: '台风和海洋',
+    freeQuota: 0,
+    tiers: [
+      { width: 1000000,       price: 0.003 },
+      { width: 4000000,       price: 0.0025 },
+      { width: 5000000,       price: 0.0015 },
+      { width: Infinity,      price: 0.0015 },
+    ],
+  },
 };
+
+const PRICE_TABLE = {
+  'amap:regeo':                { label: '高德 · 逆地理编码',   note: '免费额度内（15万/月）' },
+  'amap:weather_live':         { label: '高德 · 天气实况',     note: '免费额度内（15万/月）' },
+  'amap:weather_forecast':     { label: '高德 · 天气预报',     note: '免费额度内（15万/月）' },
+  'amap:place_text':           { label: '高德 · POI 搜索',     note: '免费额度内（15万/月）' },
+  'amap:district':             { label: '高德 · 行政区划',     note: '免费额度内（15万/月）' },
+  'open_meteo:marine':         { label: 'Open-Meteo · 海浪',   note: '完全免费' },
+  'open_meteo:atmos_forecast': { label: 'Open-Meteo · 气压预报', note: '完全免费' },
+  'qweather:extra_astro':      { label: '和风 · 天文',         group: 'qweather_weather', note: '日出、月升两次 HTTP 请求分别计数' },
+  'qweather:extra_indices':    { label: '和风 · 生活指数',     group: 'qweather_weather', note: '共享天气基础服务免费额度' },
+  'qweather:extra_warning':    { label: '和风 · 灾害预警',     group: 'qweather_weather', note: '共享天气基础服务免费额度' },
+  'qweather:extra_minutely':   { label: '和风 · 分钟降水',     group: 'qweather_weather', note: '共享天气基础服务免费额度' },
+  'qweather:tide':             { label: '和风 · 潮汐',         group: 'qweather_ocean',   unit: 0.003, note: '按成功请求计费（非 2xx 不计）' },
+  'qweather:geo_api':          { label: '和风 · GeoAPI 找站',  group: 'qweather_weather', note: '共享天气基础服务免费额度' },
+  'qweather:weather_now_7d':   { label: '和风 · 天气预报',     group: 'qweather_weather', note: '实况与逐天预报各算一次请求' },
+  'qweather:weather_atmos':    { label: '和风 · 逐小时天气',   group: 'qweather_weather', note: '实况与逐小时各算一次请求' },
+};
+
+// ── 错误归类与脱敏：把上游原始报错收敛成有限类别，便于聚合与展示 ──
+const ERROR_PATTERNS = [
+  { key: 'timeout',  label: '请求超时',   re: /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT|aborted|ECONNRESET|socket hang up/i },
+  { key: 'rate',     label: '限流/配额',  re: /429|too many requests|rate.?limit|quota|exceed|超额|限流/i },
+  { key: 'auth',     label: '鉴权/套餐',  re: /401|403|unauthorized|forbidden|invalid (api )?key|token|permission|套餐/i },
+  { key: 'param',    label: '参数错误',   re: /400|invalid[- ]?parameter|bad request|参数错误/i },
+  { key: 'upstream', label: '上游异常',   re: /HTTP 5\d\d|internal server|bad gateway|service unavailable|ECONNREFUSED|ENOTFOUND|fetch failed|network error|接口失败/i },
+  { key: 'empty',    label: '响应为空',   re: /返回为空|响应为空|字段为空|empty|no data|无数据/i },
+  { key: 'parse',    label: '解析失败',   re: /JSON|parse|unexpected token|syntax/i },
+];
+
+function classifyError(raw) {
+  const text = String(raw || '');
+  for (let i = 0; i < ERROR_PATTERNS.length; i++) {
+    if (ERROR_PATTERNS[i].re.test(text)) {
+      return { key: ERROR_PATTERNS[i].key, label: ERROR_PATTERNS[i].label };
+    }
+  }
+  return { key: 'other', label: '其他错误' };
+}
+
+// 去掉完整 URL（含 location/date 等参数与文档链接），只保留可读摘要
+function sanitizeError(raw) {
+  let s = String(raw || '');
+  s = s.replace(/https?:\/\/[^\s"')\]}]+/gi, '[接口地址]');
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length > 160) s = s.slice(0, 160) + '…';
+  return s || '未知错误';
+}
 
 const round4 = v => Number(Number(v || 0).toFixed(4));
 
@@ -35,10 +95,20 @@ function priceOf(apiGroup, apiName) {
   return { key: key, label: `${apiGroup} · ${apiName}`, unit: 0, freeQuota: 0, note: '未配置单价' };
 }
 
-// 按调用量计算计费次数与费用（免费额度按月扣除）
-function calcCost(price, calls) {
-  const billed = Math.max(0, calls - (price.freeQuota || 0));
-  return { billed: billed, cost: billed * (price.unit || 0) };
+// 按分组阶梯价计算费用：先扣分组免费额度，剩余请求量分段累进
+function tieredCost(freeQuota, tiers, successCalls) {
+  let remain = Math.max(0, (successCalls || 0) - (freeQuota || 0));
+  let cost = 0;
+  for (let i = 0; i < tiers.length && remain > 0; i++) {
+    const take = Math.min(remain, tiers[i].width);
+    cost += take * tiers[i].price;
+    remain -= take;
+  }
+  return cost;
+}
+
+function fmtNum(v) {
+  return String(v == null ? 0 : v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 function currentMonth() {
@@ -121,6 +191,7 @@ exports.main = async (event) => {
   // ── 第一次遍历：API 汇总 + 按天调用量 ──────────────────────
   const apiMap = {};
   const dayMap = {};
+  const groupDay = {};   // 价格分组 → 按天的成功请求数（用于费用按天分摊）
   let totalCalls = 0;
   let totalSuccess = 0;
 
@@ -146,26 +217,86 @@ exports.main = async (event) => {
     if (!dayMap[d]) dayMap[d] = { date: d, calls: 0, success: 0, cost: 0 };
     dayMap[d].calls += calls;
     dayMap[d].success += succ;
+
+    const pg = priceOf(g, n).group;
+    if (pg) {
+      if (!groupDay[pg]) groupDay[pg] = {};
+      groupDay[pg][d] = (groupDay[pg][d] || 0) + succ;
+    }
   });
 
-  // ── 第二次遍历：按 API 计费，并按天分摊费用 ────────────────
+  // ── 第二次遍历：按价格分组计费（成功请求计费、组内共享免费额度+阶梯价）──
   let totalCost = 0;
   let totalBilled = 0;
+
+  const groupAgg = {};
+  Object.keys(apiMap).forEach(key => {
+    const api = apiMap[key];
+    const price = priceOf(api.apiGroup, api.apiName);
+    if (!price.group) return;
+    if (!groupAgg[price.group]) groupAgg[price.group] = { calls: 0, success: 0 };
+    groupAgg[price.group].calls += api.calls;
+    groupAgg[price.group].success += api.success;
+  });
+
+  const groupInfo = {};
+  Object.keys(groupAgg).forEach(gk => {
+    const def = PRICE_GROUPS[gk];
+    if (!def) return;
+    const agg = groupAgg[gk];
+    const billed = Math.max(0, agg.success - (def.freeQuota || 0));
+    const cost = tieredCost(def.freeQuota, def.tiers, agg.success);
+    groupInfo[gk] = {
+      key: gk,
+      label: def.label,
+      calls: agg.calls,
+      success: agg.success,
+      freeQuota: def.freeQuota || 0,
+      quotaPct: def.freeQuota ? Math.min(100, Math.round((agg.success / def.freeQuota) * 100)) : 0,
+      billed: billed,
+      cost: cost,
+    };
+    totalBilled += billed;
+    totalCost += cost;
+  });
 
   const items = Object.keys(apiMap).map(key => {
     const api = apiMap[key];
     const price = priceOf(api.apiGroup, api.apiName);
-    const billedInfo = calcCost(price, api.calls);
+    const gdef = price.group ? PRICE_GROUPS[price.group] : null;
+    const grp = price.group ? groupInfo[price.group] : null;
 
-    totalCost   += billedInfo.cost;
-    totalBilled += billedInfo.billed;
+    let billed = 0;
+    let cost = 0;
+    let quotaText = '';
+    let unitText = price.unit > 0
+      ? ('¥' + price.unit + '/次')
+      : ((price.freeQuota || 0) > 0 ? ('免费额度 ' + fmtNum(price.freeQuota) + '/月') : '免费');
 
-    // 费用按天分摊（免费额度已在月维度扣除，按调用占比分摊到天）
-    if (api.calls > 0 && billedInfo.cost > 0) {
-      Object.keys(api.days).forEach(d => {
-        const share = api.days[d] / api.calls;
-        if (dayMap[d]) dayMap[d].cost += billedInfo.cost * share;
-      });
+    if (grp && gdef) {
+      // 分组内按成功请求占比分摊组费用（免费额度内费用为 0）
+      if (grp.success > 0 && grp.billed > 0) {
+        billed = Math.round(grp.billed * api.success / grp.success);
+        cost = grp.cost * api.success / grp.success;
+      }
+      if (gdef.freeQuota > 0) {
+        quotaText = '共享「' + gdef.label + '」每月 ' + fmtNum(gdef.freeQuota) + ' 次免费额度 · 本期已用 '
+          + grp.quotaPct + '%（' + fmtNum(grp.success) + ' / ' + fmtNum(gdef.freeQuota) + ' 次）';
+        unitText = grp.billed > 0
+          ? ('超出免费额度 ¥' + gdef.tiers[0].price + '/次起')
+          : ('共享 ' + fmtNum(gdef.freeQuota) + ' 次/月免费额度');
+      } else {
+        unitText = '¥' + (price.unit || 0) + '/次';
+      }
+    } else if ((price.freeQuota || 0) > 0) {
+      const over = Math.max(0, api.success - price.freeQuota);
+      billed = over;
+      cost = over * (price.unit || 0);
+      quotaText = '已用 ' + Math.min(100, Math.round((api.success / price.freeQuota) * 100)) + '%（'
+        + fmtNum(api.success) + ' / ' + fmtNum(price.freeQuota) + ' 次）';
+    } else if ((price.unit || 0) > 0) {
+      billed = api.success;
+      cost = api.success * price.unit;
     }
 
     return {
@@ -178,13 +309,40 @@ exports.main = async (event) => {
       failed: api.calls - api.success,
       successRate: api.calls ? Number(((api.success / api.calls) * 100).toFixed(1)) : 0,
       avgLatency: api.calls ? Math.round(api.latency / api.calls) : 0,
-      unit: price.unit,               // 单次费用（元）
-      freeQuota: price.freeQuota,
-      billed: billedInfo.billed,      // 计费次数
-      cost: round4(billedInfo.cost),  // 本期费用（元）
-      note: price.note,
+      unit: price.unit || 0,               // 单次费用（元）
+      freeQuota: price.freeQuota || 0,
+      priceGroup: price.group || '',
+      billed: billed,                      // 产生费用的请求次数（按成功请求计）
+      cost: round4(cost),                  // 本期预估费用（元）
+      note: price.note || '',
+      unitText: unitText,
+      quotaText: quotaText,
     };
-  }).sort((a, b) => (b.cost - a.cost) || (b.calls - a.calls));
+  }).sort((a, b) => (b.cost - a.cost) || (b.calls - a.calls) || (b.success - a.success));
+
+  // 分组费用按当天成功请求占比分摊到天
+  Object.keys(groupInfo).forEach(gk => {
+    const gi = groupInfo[gk];
+    if (!gi.cost || !gi.success) return;
+    const dm = groupDay[gk] || {};
+    Object.keys(dm).forEach(d => {
+      if (dayMap[d]) dayMap[d].cost += gi.cost * (dm[d] / gi.success);
+    });
+  });
+
+  const groups = Object.keys(groupInfo).map(gk => {
+    const gi = groupInfo[gk];
+    return {
+      key: gi.key,
+      label: gi.label,
+      calls: gi.calls,
+      success: gi.success,
+      freeQuota: gi.freeQuota,
+      quotaPct: gi.quotaPct,
+      billed: gi.billed,
+      cost: round4(gi.cost),
+    };
+  });
 
   // ── 按天序列（补齐整月，便于画柱状图）──────────────────────
   const daysInMonth = new Date(year, mon, 0).getDate();
@@ -312,7 +470,9 @@ exports.main = async (event) => {
     console.warn('[getApiUsageStats] 版本分布聚合失败:', e.message);
   }
 
-  // ── 异常 Top：本月失败调用按接口 + 原因分组 ─────────────────
+  // ── 异常 Top：本月失败调用按「接口 + 错误类别」聚合 ─────────
+  // 先按原始 error 文案聚合，再在内存里归类合并：同一接口的同一类错误（如多种 400 文案）合为一条，
+  // 避免被单一接口的多种文案占满 Top，同时把完整 URL / 文档链接脱敏成可读摘要。
   let errors = [];
   try {
     const $ = db.command.aggregate;
@@ -323,19 +483,52 @@ exports.main = async (event) => {
         count: $.sum(1),
       })
       .sort({ count: -1 })
-      .limit(20)
+      .limit(300)
       .end();
-    errors = (res.list || []).map(r => {
+    const errMap = {};
+    (res.list || []).forEach(r => {
       const id = r._id || {};
-      const price = priceOf(id.g, id.n);
-      return {
-        apiGroup: id.g,
-        apiName: id.n,
-        label: price.label,
-        error: String(id.e || '未知错误').slice(0, 120),
-        count: r.count || 0,
-      };
+      const cat = classifyError(id.e);
+      const key = `${id.g}:${id.n}:${cat.key}`;
+      const count = r.count || 0;
+      if (!errMap[key]) {
+        const price = priceOf(id.g, id.n);
+        errMap[key] = {
+          apiGroup: id.g,
+          apiName: id.n,
+          label: price.label,
+          category: cat.key,
+          categoryLabel: cat.label,
+          count: 0,
+          detail: '',
+          _detailCount: -1,
+        };
+      }
+      const item = errMap[key];
+      item.count += count;
+      // 取该类别里出现最多的原始文案作为详情示例
+      if (count > item._detailCount) {
+        item._detailCount = count;
+        item.detail = sanitizeError(id.e);
+      }
     });
+    errors = Object.keys(errMap)
+      .map(k => {
+        const it = errMap[k];
+        return {
+          apiGroup: it.apiGroup,
+          apiName: it.apiName,
+          label: it.label,
+          category: it.category,
+          categoryLabel: it.categoryLabel,
+          count: it.count,
+          detail: it.detail,
+          // 兼容旧版后台页面：仍从 error 字段读取错误文案
+          error: it.detail,
+        };
+      })
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
   } catch (e) {
     console.warn('[getApiUsageStats] 异常聚合失败:', e.message);
   }
@@ -367,6 +560,7 @@ exports.main = async (event) => {
       cost: round4(totalCost),
       apiCount: items.length,
     },
+    groups: groups,
     items: items,
     days: days,
     updatedAt: new Date().toISOString(),

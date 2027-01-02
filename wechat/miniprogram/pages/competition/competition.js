@@ -3,6 +3,7 @@ var app = getApp();
 var pullRefresh = require('../../utils/pullRefresh');
 var perf = require('../../utils/perf');
 var { CITY_OPTIONS, ALL_CITY, DEFAULT_CITY, cityKey, inferCity } = require('../../utils/cities');
+var contentLike = require('../../utils/contentLike');
 
 var STATUS_MAP = {
   upcoming: { label: '即将开始', color: '#4a90d9' },
@@ -101,9 +102,6 @@ Page({
   },
 
   onShow: function() {
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     this.checkPermission();
     this.loadCompetitions();
   },
@@ -173,6 +171,9 @@ Page({
             entryCount: list.length,
             podium: podium,
             timeHint: timeHint(derived, startDate, endDate),
+            topCount: 0,
+            topped: false,
+            topBusy: false,
           };
         }).sort(function(a, b) {
           // 进行中 → 即将开始 → 已结束；同状态按开始日期倒序
@@ -185,6 +186,7 @@ Page({
         that.setData({ competitions: competitions });
         that._applyFilter();
         that.setData({ loading: false });
+        that._loadTopStates(competitions);
         that._prepareShareCover(competitions);
       })
       .catch(function(err) {
@@ -225,6 +227,65 @@ Page({
       : cityText + ' · 暂无榜单';
 
     this.setData({ filtered: filtered, counts: counts, filters: filters, heroSub: heroSub });
+  },
+
+  // ===== 榜单「顶」：仅内容认可，不影响比赛排名 =====
+  _loadTopStates: function(list) {
+    if (!list || !list.length) return;
+    var that = this;
+    var ids = list.map(function(c) { return c._id; }).filter(Boolean);
+    if (!ids.length) return;
+    contentLike.fetchOverview({ targetType: 'competition', targetIds: ids }).then(function(res) {
+      if (!res) return;
+      var counts = res.counts || {};
+      var likedMap = {};
+      (res.likedIds || []).forEach(function(id) { likedMap[id] = true; });
+      var patched = (that.data.competitions || []).map(function(c) {
+        return Object.assign({}, c, {
+          topCount: Math.max(0, Number(counts[c._id]) || 0),
+          topped: !!likedMap[c._id],
+        });
+      });
+      that.setData({ competitions: patched });
+      that._applyFilter();
+    });
+  },
+
+  _applyTopPatch: function(id, patch) {
+    var patched = (this.data.competitions || []).map(function(c) {
+      return c._id === id ? Object.assign({}, c, patch) : c;
+    });
+    this.setData({ competitions: patched });
+    this._applyFilter();
+  },
+
+  onTopTap: function(e) {
+    var id = (e.detail && e.detail.id)
+      || (e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.id : '');
+    if (!id) return;
+    var comps = this.data.competitions || [];
+    var target = null;
+    for (var i = 0; i < comps.length; i++) {
+      if (comps[i]._id === id) { target = comps[i]; break; }
+    }
+    if (!target || target.topBusy) return;
+    var prevTopped = !!target.topped;
+    var prevCount = Math.max(0, Number(target.topCount) || 0);
+    var desired = !!(e.detail && e.detail.liked);
+    if (prevTopped === desired) return;
+    var optCount = Math.max(0, prevCount + (desired ? 1 : -1));
+    this._applyTopPatch(id, { topped: desired, topCount: optCount, topBusy: true });
+    var that = this;
+    contentLike.setLike({ targetType: 'competition', targetId: id, liked: desired }).then(function(res) {
+      that._applyTopPatch(id, {
+        topped: !!res.liked,
+        topCount: Math.max(0, Number(res.likeCount) || 0),
+        topBusy: false,
+      });
+    }).catch(function(err) {
+      that._applyTopPatch(id, { topped: prevTopped, topCount: prevCount, topBusy: false });
+      wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+    });
   },
 
   // 切换城市

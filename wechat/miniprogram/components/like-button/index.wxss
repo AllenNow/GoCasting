@@ -1,0 +1,55 @@
+.like-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: #f2f7f4;
+  border: 1rpx solid #dbe8e1;
+  color: #5d7d6e;
+  font-size: 24rpx;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.like-icon {
+  font-size: 24rpx;
+  line-height: 1;
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.like-text {
+  font-weight: 500;
+}
+
+.like-btn.is-liked {
+  background: #e6f6ee;
+  border-color: #9fd6bb;
+  color: #1a7f5a;
+}
+
+.like-btn.is-liked .like-icon {
+  filter: none;
+  opacity: 1;
+}
+
+.like-btn.is-sm {
+  padding: 6rpx 14rpx;
+  gap: 4rpx;
+  font-size: 20rpx;
+}
+
+.like-btn.is-sm .like-icon {
+  font-size: 20rpx;
+}
+
+.like-btn.is-disabled {
+  opacity: 0.55;
+}
+
+.like-btn--hover {
+  opacity: 0.82;
+}

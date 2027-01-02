@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Go Casting</string>
+	<string>沙滩远投助手</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>GoCasting uses your location to track your fishing position and share with your team.</string>
+	<string>沙滩远投助手 uses your location to track your fishing position and share with your team.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>GoCasting needs your location to show your position on the map and find nearby fishing spots.</string>
+	<string>沙滩远投助手 needs your location to show your position on the map and find nearby fishing spots.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -6,7 +6,7 @@
 const cloud = require('wx-server-sdk');
 const fetch  = require('node-fetch');
 const { logApiUsage } = require('./logApiUsage');
-const { enhanceTide, setUsageReporter } = require('./qweather-tide');
+const { enhanceTide, forceRefreshTideDay, resolveStationByLocation, setUsageReporter } = require('./qweather-tide');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const CACHE_TTL_MS  = 60 * 60 * 1000;   // 1小时
@@ -23,19 +23,29 @@ async function cacheGet(db, key) {
     const res = await db.collection('api_cache').where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
     const entry = res.data[0];
-    const payload = entry.data || {};
-    const isBundle = payload.data !== undefined;
-    const data = isBundle ? payload.data : payload;
+    let data, meta;
+    if (entry.cachedAt || entry.softExpireAt || entry.expireAt) {
+      // 云数据库写入后字段平铺在文档顶层：{ data: 业务数据, cachedAt, softExpireAt, expireAt }
+      data = entry.data;
+      meta = entry;
+    } else if (entry.data && typeof entry.data === 'object' && entry.data.data !== undefined) {
+      // 兼容历史嵌套结构：{ data: { data: 业务数据, cachedAt, ... } }
+      data = entry.data.data;
+      meta = entry.data;
+    } else {
+      data = entry.data;
+      meta = entry;
+    }
     if (data == null) return null;
-    if (payload.expireAt && new Date(payload.expireAt).getTime() < Date.now()) {
+    if (meta.expireAt && new Date(meta.expireAt).getTime() < Date.now()) {
       db.collection('api_cache').doc(entry._id).remove().catch(() => {});
       return null;
     }
     return {
       data,
-      cachedAt: payload.cachedAt || null,
-      expireAt: payload.expireAt || null,
-      softExpireAt: payload.softExpireAt || payload.expireAt || null,
+      cachedAt: meta.cachedAt || null,
+      expireAt: meta.expireAt || null,
+      softExpireAt: meta.softExpireAt || meta.expireAt || null,
     };
   } catch (e) { return null; }
 }
@@ -184,18 +194,22 @@ function extractExtremes(times, levels) {
 
 function getTideState(levels, idx) {
   if (idx < 0 || idx >= levels.length - 1) return 'unknown';
-  const diff = (levels[idx + 1] || 0) - (levels[idx] || 0);
+  const cur = levels[idx] || 0;
+  const diff = (levels[idx + 1] || 0) - cur;
   if (diff > 0.08)  return 'rising';
   if (diff < -0.08) return 'falling';
-  return (levels[idx] || 0) > 0 ? 'high' : 'low';
+  // 平潮段看前一段走势：刚退下来的为低平潮，刚涨上来的为高平潮
+  // （验潮站基准面下低潮也常是正值，不能用正负判断）
+  const prev = idx > 0 && levels[idx - 1] != null ? cur - levels[idx - 1] : 0;
+  return prev < 0 ? 'low' : 'high';
 }
 
 const TIDE_STATE_MAP = {
-  rising:  { label: '涨潮',   icon: '🌊', value: 'rising'  },
-  falling: { label: '退潮',   icon: '↘️', value: 'falling' },
-  high:    { label: '高平潮', icon: '⬆️', value: 'high'    },
-  low:     { label: '低平潮', icon: '⬇️', value: 'low'     },
-  unknown: { label: '未知',   icon: '—',  value: 'unknown' },
+  rising:  { label: '涨潮',   short: '涨', icon: '🌊', value: 'rising'  },
+  falling: { label: '退潮',   short: '退', icon: '↘️', value: 'falling' },
+  high:    { label: '高平潮', short: '高', icon: '⬆️', value: 'high'    },
+  low:     { label: '低平潮', short: '低', icon: '⬇️', value: 'low'     },
+  unknown: { label: '未知',   short: '潮', icon: '—',  value: 'unknown' },
 };
 
 // 云函数运行时区为 UTC：显式换算北京时间（UTC+8），避免潮汐按小时索引时错 8 小时
@@ -228,6 +242,66 @@ const WEEK_DAYS = ['周日','周一','周二','周三','周四','周五','周六
 function weekLabel(dateStr) {
   const d = new Date(dateStr + 'T12:00:00');
   return WEEK_DAYS[d.getDay()];
+}
+
+// 是否超级管理员（与 checkPermission 同口径，仅服务端校验）
+async function isSuperAdmin(db, openid) {
+  if (!openid) return false;
+  try {
+    const res = await db.collection('admin_config').limit(1).get();
+    if (!res.data || !res.data.length) return false;
+    const cfg = res.data[0] || {};
+    const list = cfg.super_admins || cfg.admins || [];
+    return Array.isArray(list) && list.includes(openid);
+  } catch (e) {
+    return false;
+  }
+}
+
+// 清理引用该验潮站的 0.5° 网格海况响应缓存（marine14_*），
+// 保证强刷后首页请求能立即看到新的潮汐数据，而不是旧的复合缓存
+async function purgeMarineCachesForStation(db, stationId) {
+  let removed = 0;
+  const grids = new Set();
+  try {
+    // 1) 从站点缓存反查哪些网格用了这个验潮站
+    for (let skip = 0; skip < 500; skip += 100) {
+      const res = await db.collection('api_cache')
+        .where({ _id: db.RegExp({ regexp: '^qwt_station_' }) })
+        .skip(skip)
+        .limit(100)
+        .get();
+      const docs = res.data || [];
+      if (!docs.length) break;
+      docs.forEach(doc => {
+        const payload = (doc.data && doc.data.__payload) ? doc.data : doc;
+        const st = payload && payload.value;
+        if (st && st.id != null && String(st.id) === String(stationId)) {
+          const m = String(doc._id).match(/^qwt_station_(-?\d+(?:\.\d+)?)_(-?\d+(?:\.\d+)?)$/);
+          if (m) grids.add(`${m[1]}_${m[2]}`);
+        }
+      });
+      if (docs.length < 100) break;
+    }
+    // 2) 删除这些网格的海况响应缓存（含按日隔离的多个 key）
+    for (const grid of grids) {
+      const prefix = '^marine14_' + grid.replace(/\./g, '\\.') + '_';
+      for (let round = 0; round < 5; round++) {
+        const rr = await db.collection('api_cache')
+          .where({ _id: db.RegExp({ regexp: prefix }) })
+          .limit(100)
+          .get();
+        const ids = (rr.data || []).map(d => d._id);
+        if (!ids.length) break;
+        await Promise.all(ids.map(id => db.collection('api_cache').doc(id).remove().catch(() => {})));
+        removed += ids.length;
+        if (ids.length < 100) break;
+      }
+    }
+  } catch (e) {
+    console.warn('[adminForceTide] 清理关联海况缓存失败:', e && e.message);
+  }
+  return removed;
 }
 
 // 精简返回体：hourlyForecast48h 与 dailyForecast 都可以由 allDays 派生，
@@ -263,6 +337,80 @@ exports.main = async (event, context) => {
       error: opts.error,
     });
   });
+
+  // ── 超级管理员强刷：验潮站潮汐单请求（验潮站 + 日期）──────────
+  if (event && event.adminForceTide) {
+    const ok = await isSuperAdmin(db, OPENID);
+    if (!ok) return { success: false, error: '无权限：仅超级管理员可强制刷新' };
+    const ft = event.adminForceTide || {};
+    let stationId = String(ft.stationId || '').trim();
+    let resolved = null;
+    // 未直接给验潮站编号时：按城市/定位坐标走线上同一套网格匹配逻辑反查验潮站
+    if (!stationId) {
+      const rLat = Number(ft.lat);
+      const rLon = Number(ft.lon);
+      if (!Number.isFinite(rLat) || !Number.isFinite(rLon) || Math.abs(rLat) > 90 || Math.abs(rLon) > 180) {
+        return { success: false, error: '请填写验潮站编号，或提供城市/定位经纬度' };
+      }
+      let st = null;
+      try {
+        st = await resolveStationByLocation(db, rLat, rLon);
+      } catch (e) {
+        st = null;
+      }
+      if (!st || !st.id) {
+        return { success: false, error: '该位置附近没有可用验潮站（超出覆盖范围）' };
+      }
+      stationId = String(st.id);
+      resolved = {
+        by: 'location',
+        lat: rLat,
+        lon: rLon,
+        grid: `${(Math.round(rLat / 0.5) * 0.5).toFixed(1)}_${(Math.round(rLon / 0.5) * 0.5).toFixed(1)}`,
+        stationName: st.name || '',
+        distanceKm: st.distanceKm != null ? st.distanceKm : null,
+      };
+    }
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(stationId)) {
+      return { success: false, error: '验潮站编号格式不正确（例如 P2929）' };
+    }
+    const todayKey = toDateKey(new Date());
+    const dk = String(ft.date || todayKey).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dk)) {
+      return { success: false, error: '日期格式应为 YYYY-MM-DD' };
+    }
+    if (dk < todayKey || dk > bjDateKeyOffset(new Date(), 9)) {
+      return { success: false, error: '仅支持强刷今天起 10 天内的潮汐数据' };
+    }
+    const t0 = Date.now();
+    try {
+      const day = await forceRefreshTideDay(db, stationId, dk);
+      const purgedMarineCaches = await purgeMarineCachesForStation(db, stationId);
+      return {
+        success: true,
+        force: 'tide',
+        data: {
+          stationId,
+          stationName: day.stationName || (resolved && resolved.stationName) || '',
+          date: dk,
+          resolvedBy: resolved ? 'location' : 'station',
+          inputLat: resolved ? resolved.lat : null,
+          inputLon: resolved ? resolved.lon : null,
+          grid: resolved ? resolved.grid : '',
+          distanceKm: resolved ? resolved.distanceKm : null,
+          extremes: day.extremes || [],
+          hourly: day.hourly || [],
+          hourlyCount: (day.hourly || []).length,
+          empty: !!day.empty,
+          fetchedAt: day.fetchedAt,
+          elapsedMs: Date.now() - t0,
+          purgedMarineCaches,
+        },
+      };
+    } catch (e) {
+      return { success: false, error: String((e && e.message) || e) };
+    }
+  }
 
   // 缓存 key（0.5° 精度 + 北京日期）：todayIdx/“今天”标签在生成时固化，
   // 跨天后旧缓存会整体错一天，必须按日隔离

@@ -125,7 +125,7 @@ class _SettingsBody extends StatelessWidget {
         const _SectionHeader(title: 'About'),
         const ListTile(
           leading: Icon(Icons.info_outline),
-          title: Text('GoCasting'),
+          title: Text('沙滩远投助手'),
           subtitle: Text('v1.0.0 — Surf casting equipment & tide tool'),
         ),
         const ListTile(

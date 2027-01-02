@@ -72,35 +72,13 @@
         <text class="menu-arrow">›</text>
       </view>
 
-      <!-- 赛事管理员 / 超管：榜单数据反馈审核 -->
-      <view wx:if="{{ role !== 'viewer' }}" class="menu-item" hover-class="press-dim" bindtap="goFeedbackReview">
+      <!-- 赛事管理员 / 超管：管理功能统一入口 -->
+      <view wx:if="{{ role !== 'viewer' }}" class="menu-item" hover-class="press-dim" bindtap="goAdminMenu">
         <text class="menu-icon">🛠️</text>
-        <text class="menu-label">数据反馈审核</text>
-        <view wx:if="{{ feedbackCount > 0 }}" class="badge">{{ feedbackCount }}</view>
+        <text class="menu-label">管理员菜单</text>
+        <view wx:if="{{ adminBadgeCount > 0 }}" class="badge">{{ adminBadgeCount }}</view>
         <text class="menu-arrow">›</text>
       </view>
-
-      <!-- 超级管理员：权限管理入口 -->
-      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goPermissionManage">
-        <text class="menu-icon">⚙️</text>
-        <text class="menu-label">权限管理</text>
-        <view wx:if="{{ pendingCount > 0 }}" class="badge">{{ pendingCount }}</view>
-        <text class="menu-arrow">›</text>
-      </view>
-
-      <!-- 超级管理员：API 用量与费用入口 -->
-      <view wx:if="{{ role === 'super_admin' }}" class="menu-item" hover-class="press-dim" bindtap="goApiUsage">
-        <text class="menu-icon">📈</text>
-        <text class="menu-label">API 用量与费用</text>
-        <text class="menu-arrow">›</text>
-      </view>
-
-      <!-- 分享（仅管理员） -->
-      <button wx:if="{{ role !== 'viewer' }}" class="menu-item" hover-class="press-dim" open-type="share">
-        <text class="menu-icon">📤</text>
-        <text class="menu-label">分享给钓友</text>
-        <text class="menu-arrow">›</text>
-      </button>
     </view>
   </view>
 

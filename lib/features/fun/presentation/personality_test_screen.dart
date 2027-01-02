@@ -128,7 +128,7 @@ class _ResultCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Row(children: [Text('🎣 GoCasting', style: TextStyle(color: Colors.white70, fontSize: 11)), Spacer(), Text('钓鱼人格测试', style: TextStyle(color: Colors.white70, fontSize: 11))]),
+          const Row(children: [Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 11)), Spacer(), Text('钓鱼人格测试', style: TextStyle(color: Colors.white70, fontSize: 11))]),
           const SizedBox(height: 20),
           Text(result.emoji, style: const TextStyle(fontSize: 56)),
           const SizedBox(height: 12),
@@ -142,7 +142,7 @@ class _ResultCard extends StatelessWidget {
             child: const Text('你是什么类型？来测测！', style: TextStyle(color: Colors.white, fontSize: 12)),
           ),
           const SizedBox(height: 14),
-          const Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
+          const Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
         ]),
       ),
     );

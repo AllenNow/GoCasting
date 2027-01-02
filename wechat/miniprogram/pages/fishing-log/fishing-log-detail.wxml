@@ -33,9 +33,24 @@
       <view class="head-result">
         <text class="head-species">{{ view.species }}</text>
         <text wx:if="{{ view.countText }}" class="head-count">{{ view.countText }}</text>
-        <text wx:if="{{ view.distanceText }}" class="head-distance">最远 {{ view.distanceText }}</text>
+        <text wx:if="{{ view.maxSizeText }}" class="head-maxsize">最大个体 {{ view.maxSizeText }}</text>
+        <text wx:if="{{ view.headDistanceText }}" class="head-distance">{{ view.headDistanceText }}</text>
       </view>
       <text class="head-source">钓友供稿 · 管理员整理</text>
+    </view>
+
+    <!-- 有用反馈：仅代表钓况有参考价值 -->
+    <view class="useful-row">
+      <like-button
+        liked="{{ usefulLiked }}"
+        count="{{ usefulCount }}"
+        label="有用"
+        active-label="有用"
+        disabled="{{ usefulBusy }}"
+        bind:change="onUsefulTap"
+      />
+      <text class="useful-tip">觉得这份钓况有参考价值</text>
+      <text wx:if="{{ isSuperAdmin }}" class="useful-admin-link" catchtap="onAdminUsefulRecords">查看有用记录 ›</text>
     </view>
 
     <!-- 钓友出没地：片区与热度，有坐标时提供定位入口 -->

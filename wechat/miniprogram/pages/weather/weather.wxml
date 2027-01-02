@@ -50,48 +50,83 @@
         >
           <text class="ds-week">{{ item.weekText }}</text>
           <text class="ds-date">{{ item.dateText }}</text>
+          <text wx:if="{{ item.wxText }}" class="ds-wx">{{ item.wxText }}</text>
           <text class="ds-tide">{{ item.tideText || '—' }}</text>
         </view>
       </view>
     </scroll-view>
   </view>
 
-  <!-- ═══════════════ 加载状态（骨架屏） ═══════════════ -->
+  <!-- ═══════════════ 加载状态（骨架屏：与首页最新结构一一对应） ═══════════════ -->
   <view wx:if="{{ loading }}" class="skeleton-wrap">
-    <!-- 实况卡（深色渐变） -->
+    <!-- 实况卡（整条深色：涨潮胶囊/天气 → 潮汐波形+天光 → 24h 天气浪况轨道 → 四格 → 更新行 → 洞察 → 海况行） -->
     <view class="sk-hero sk-anim sk-d1">
+      <!-- 顶行：涨潮胶囊 + 天气胶囊 + 刷新圆 -->
       <view class="sk-hero-top">
-        <view class="sk-line sk-w30 sk-inverse"></view>
-        <view class="sk-line sk-w22 sk-inverse"></view>
-      </view>
-      <view class="sk-line sk-w45 sk-lg sk-inverse"></view>
-      <view class="sk-line sk-w30 sk-inverse sk-nm"></view>
-      <view class="sk-hero-grid">
-        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-hero-cell"></view>
-      </view>
-      <view class="sk-hero-panel">
-        <view class="sk-line sk-w50 sk-inverse sk-nm"></view>
-        <view class="sk-hero-chips">
-          <view wx:for="{{ [1,2,3,4,5] }}" wx:key="*this" class="sk-hero-chip"></view>
+        <view class="sk-hero-pill sk-pill-left"></view>
+        <view class="sk-hero-top-right">
+          <view class="sk-hero-pill sk-pill-mid"></view>
+          <view class="sk-hero-circle sk-hero-circle-refresh"></view>
         </view>
       </view>
-      <view class="sk-line sk-w70 sk-inverse sk-tiny sk-nm"></view>
+
+      <!-- 潮汐波形标题行 -->
+      <view class="sk-row-between sk-hero-wavehead">
+        <view class="sk-line sk-w52 sk-nm sk-inverse"></view>
+        <view class="sk-hero-dot"></view>
+      </view>
+
+      <!-- 潮汐波形图 + 时间轴 -->
+      <view class="sk-tide"></view>
+      <view class="sk-xaxis-row">
+        <view wx:for="{{ [1,2,3,4,5] }}" wx:key="*this" class="sk-line sk-w10 sk-tiny sk-nm sk-inverse"></view>
+      </view>
+
+      <!-- 日出日落 / 月出月落 -->
+      <view class="sk-line sk-w62 sk-tiny sk-nm sk-inverse sk-mt12"></view>
+
+      <!-- 24 小时天气 + 浪况合并轨道 -->
+      <view class="sk-strip">
+        <view class="sk-strip-icons">
+          <view wx:for="{{ [1,2,3,4,5,6] }}" wx:key="*this" class="sk-strip-icon"></view>
+        </view>
+        <view class="sk-strip-curve"></view>
+        <view class="sk-strip-hours">
+          <view wx:for="{{ [1,2,3,4,5,6] }}" wx:key="*this" class="sk-strip-hour"></view>
+        </view>
+        <view class="sk-strip-waves">
+          <view wx:for="{{ [1,2,3,4,5,6] }}" wx:key="*this" class="sk-strip-wave sk-wave-{{ index }}"></view>
+        </view>
+        <view class="sk-line sk-w42 sk-tiny sk-nm sk-inverse sk-strip-legend"></view>
+      </view>
+
+      <!-- 四格：浪高范围 / 水温范围 / 风力等级 / 评分 -->
+      <view class="sk-hero-grid">
+        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-hero-cell">
+          <view class="sk-cell-val {{ index < 2 ? 'is-lg' : '' }}"></view>
+          <view class="sk-cell-label"></view>
+        </view>
+      </view>
+
+      <!-- 更新行 + 下一潮 + 局部刷新 -->
+      <view class="sk-hero-update">
+        <view class="sk-line sk-w50 sk-tiny sk-nm sk-inverse"></view>
+        <view class="sk-hero-circle sk-hero-circle-mini"></view>
+      </view>
+
+      <!-- 洞察行：月相 / 气压 / 赶海 -->
+      <view class="sk-hero-insight">
+        <view class="sk-hero-chip sk-chip-1"></view>
+        <view class="sk-hero-chip sk-chip-2"></view>
+        <view class="sk-hero-chip sk-chip-3"></view>
+      </view>
+
+      <!-- 海况行 -->
+      <view class="sk-line sk-w62 sk-tiny sk-nm sk-inverse sk-mt8"></view>
     </view>
 
-    <!-- 今日潮汐：高低潮时刻 + 曲线 -->
+    <!-- 出钓行程 / 出钓时机 + 当日节奏 -->
     <view class="skeleton-card sk-anim sk-d3">
-      <view class="sk-row-between">
-        <view class="sk-line sk-w30"></view>
-        <view class="sk-line sk-w18"></view>
-      </view>
-      <view class="sk-pill-row">
-        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-tide-pill"></view>
-      </view>
-      <view class="sk-chart"></view>
-    </view>
-
-    <!-- 出钓时机 + 当日节奏 -->
-    <view class="skeleton-card sk-anim sk-d4">
       <view class="sk-row-between">
         <view class="sk-line sk-w30"></view>
         <view class="sk-line sk-w18"></view>
@@ -102,53 +137,25 @@
       </view>
       <view class="sk-band-toggle"></view>
       <view class="sk-timeline"></view>
-      <view class="sk-row">
-        <view wx:for="{{ [1,2,3] }}" wx:key="*this" class="sk-tl-item"></view>
+      <view class="sk-legend-row">
+        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-legend-item"></view>
       </view>
     </view>
 
-    <!-- 天光与黄金档 -->
-    <view class="skeleton-card sk-card-sun sk-anim sk-d5">
-      <view class="sk-row-between">
-        <view class="sk-line sk-w30"></view>
-        <view class="sk-line sk-w35"></view>
-      </view>
-      <view class="sk-arc"></view>
-    </view>
-
-    <!-- 逐小时浪况 -->
-    <view class="skeleton-card sk-anim sk-d6">
-      <view class="sk-row-between">
-        <view class="sk-line sk-w30"></view>
-        <view class="sk-line sk-w18"></view>
-      </view>
-      <view class="sk-wave-row">
-        <view wx:for="{{ [1,2,3,4,5,6,7,8] }}" wx:key="*this" class="sk-wave-bar"></view>
-      </view>
-    </view>
-
-    <!-- 逐小时温度曲线 -->
-    <view class="skeleton-card sk-anim sk-d6">
-      <view class="sk-row-between">
-        <view class="sk-line sk-w35"></view>
-        <view class="sk-line sk-w18"></view>
-      </view>
-      <view class="sk-curve"></view>
-    </view>
-
-    <!-- 实况细项 -->
-    <view class="skeleton-card sk-anim sk-d6">
+    <!-- 实况细项：核心 4 项 + 展开更多 -->
+    <view class="skeleton-card sk-anim sk-d4">
       <view class="sk-row-between">
         <view class="sk-line sk-w30"></view>
         <view class="sk-line sk-w18"></view>
       </view>
       <view class="sk-metric-grid">
-        <view wx:for="{{ [1,2,3,4,5,6,7,8] }}" wx:key="*this" class="sk-metric"></view>
+        <view wx:for="{{ [1,2,3,4] }}" wx:key="*this" class="sk-metric"></view>
       </view>
+      <view class="sk-more-toggle"></view>
     </view>
 
     <!-- 未来 7 天 -->
-    <view class="skeleton-card sk-anim sk-d7">
+    <view class="skeleton-card sk-anim sk-d5">
       <view class="sk-row-between">
         <view class="sk-line sk-w30"></view>
         <view class="sk-line sk-w18"></view>
@@ -233,15 +240,15 @@
       nearby-tip="{{ nearbyTip }}"
       current-data="{{ currentData }}"
       sea-level-datum="{{ seaLevelDatum }}"
-      fish-score="{{ dayView === 'today' ? goScore : dayScore }}"
+      metrics="{{ heroMetrics }}"
       next-tide="{{ nextTide }}"
       weather-age-text="{{ weatherAgeText }}"
       marine-age-text="{{ marineAgeText }}"
+      update-age-text="{{ updateAgeText }}"
       refreshing-fast="{{ refreshingFast }}"
       refreshing-marine="{{ refreshingMarine }}"
       marine-loaded="{{ marineLoaded }}"
-      today-best-windows="{{ todayBestWindows }}"
-      today-grade="{{ todayGrade }}"
+      score-label="{{ dayView === 'today' ? goScoreLevel : dayScoreLabel }}"
       moon-info="{{ moonInfo }}"
       moon-times="{{ moonTimes }}"
       tide-type-info="{{ tideTypeInfo }}"
@@ -257,123 +264,198 @@
       bind:refreshmarine="refreshMarine"
       bind:tapscore="goGoScore"
       bind:tapmetric="onMetricTap"
-    />
-
-    <!-- ═══════════════════════════════════════════════
-         区块3：潮汐（跟随日期条选中日）
-    ══════════════════════════════════════════════════ -->
-    <view wx:if="{{ dayChartPoints.length > 0 }}" class="section-card">
-      <view class="section-header">
-        <text class="section-title">{{ dayView === 'today' ? '今日潮汐' : dayViewLabel + ' 潮汐' }}</text>
-        <view class="header-right">
-          <view class="day-source-group" wx:if="{{ selectedDayData.tideSource }}">
+      bind:tapocean="onTapOcean"
+      bind:tapganhai="onTapGanhai"
+    >
+      <!-- 潮汐波形：独占一带，天气动画作为背景，数据不与曲线重叠 -->
+      <view slot="wave" class="hero-wave">
+        <view class="hero-wave-head" wx:if="{{ dayChartPoints.length > 0 }}">
+          <text class="hero-wave-title">{{ waveTitle }}</text>
+          <view class="hero-wave-src" wx:if="{{ selectedDayData.tideSource }}">
             <text wx:if="{{ selectedDayData.tideSource === 'qweather' }}" class="day-source-badge src-station">验潮站</text>
             <text wx:elif="{{ selectedDayData.tideSource === 'qweather-archive' }}" class="day-source-badge src-archive">存档</text>
             <text wx:elif="{{ selectedDayData.tideSource === 'model' }}" class="day-source-badge src-model">模型</text>
             <text class="src-help" hover-class="press" catchtap="onTideSourceHelp">?</text>
           </view>
         </view>
-      </view>
+        <view class="tide-chart-wrap" wx:if="{{ dayChartPoints.length > 0 }}">
+          <view class="chart-yaxis">
+            <text class="yaxis-label">{{ dayChartAxisMax }}m</text>
+            <text class="yaxis-label">{{ dayChartAxisMin }}m</text>
+          </view>
 
-      <!-- 今日高低潮时刻表 -->
-      <view wx:if="{{ selectedDayData.extremes && selectedDayData.extremes.length > 0 }}" class="today-tide-extremes">
-        <view
-          wx:for="{{ selectedDayData.extremes }}"
-          wx:key="timeStr"
-          class="tide-ex-item {{ item.type === 'high' ? 'is-high' : 'is-low' }}"
-        >
-          <text class="tide-ex-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
-          <text class="tide-ex-time">{{ item.timeStr }}</text>
-          <text class="tide-ex-val">{{ item.level }}m</text>
-        </view>
-      </view>
+          <view
+            class="tide-chart-body"
+            bindtouchstart="onChartTouchStart"
+            catchtouchmove="onChartTouchMove"
+            bindtouchend="onChartTouchEnd"
+          >
+            <!-- 天光区间：白昼（日出→日落）暖色带、月照（月出→月落）冷色带，时间见下方天光行 -->
+            <view
+              wx:for="{{ skyBands }}"
+              wx:key="key"
+              class="chart-sky-band chart-sky-{{ item.type }}"
+              style="left: {{ item.left }}%; width: {{ item.width }}%;"
+            ></view>
+            <view class="chart-gridline" style="top: 25%"></view>
+            <view class="chart-gridline" style="top: 50%"></view>
+            <view class="chart-gridline" style="top: 75%"></view>
 
-      <view class="tide-chart-wrap">
-        <view class="chart-yaxis">
-          <text class="yaxis-label">{{ dayChartAxisMax }}m</text>
-          <text class="yaxis-label">{{ dayChartAxisMin }}m</text>
-        </view>
+            <image class="tide-curve-img curve-in-{{ curveAnimKey }}" src="{{ dayCurveSrc }}" mode="scaleToFill" />
 
-        <view
-          class="tide-chart-body"
-          bindtouchstart="onChartTouchStart"
-          catchtouchmove="onChartTouchMove"
-          bindtouchend="onChartTouchEnd"
-        >
-          <view class="chart-gridline" style="top: 25%"></view>
-          <view class="chart-gridline" style="top: 50%"></view>
-          <view class="chart-gridline" style="top: 75%"></view>
+            <!-- 海水：从当前潮位（或拖动值）向下填充到图表底部 -->
+            <view wx:if="{{ seaLevelY != null }}" class="sea-water" style="top: {{ seaLevelY }}%">
+              <!-- 水面：远/近两层波形同向不同速漂移，叠加轻微起伏 -->
+              <view class="sea-water-surface" style="height: {{ seaWaveAmp * 3 }}rpx">
+                <view class="sea-wave sea-wave--far" style="animation-duration: {{ seaWaveDur * 2.1 }}s"></view>
+                <view class="sea-wave sea-wave--near" style="animation-duration: {{ seaWaveDur * 1.1 }}s"></view>
+              </view>
+            </view>
 
-          <image class="tide-curve-img curve-in-{{ curveAnimKey }}" src="{{ dayCurveSrc }}" mode="scaleToFill" />
+            <view
+              wx:if="{{ selectedDayData.isToday && dayCurrentPointX >= 0 }}"
+              class="chart-cursor {{ dayCurrentPointX > 86 ? 'cursor-flip' : (dayCurrentPointX < 12 ? 'cursor-start' : '') }}"
+              style="left: {{ dayCurrentPointX }}%"
+            >
+              <view class="chart-cursor-line"></view>
+              <view wx:if="{{ dayCurrentPointY != null }}" class="chart-cursor-dot" style="top: {{ dayCurrentPointY }}%;"></view>
+              <text class="chart-cursor-label">现在</text>
+            </view>
 
-          <!-- 海水：从当前潮位（或拖动值）向下填充到图表底部 -->
-          <view wx:if="{{ seaLevelY != null }}" class="sea-water" style="top: {{ seaLevelY }}%">
-            <!-- 水面：远/近两层波形同向不同速漂移，叠加轻微起伏 -->
-            <view class="sea-water-surface" style="height: {{ seaWaveAmp * 3 }}rpx">
-              <view class="sea-wave sea-wave--far" style="animation-duration: {{ seaWaveDur * 2.1 }}s"></view>
-              <view class="sea-wave sea-wave--near" style="animation-duration: {{ seaWaveDur * 1.1 }}s"></view>
+            <view wx:if="{{ probeVisible }}" class="probe-line" style="left: {{ probeX }}%;">
+              <view class="probe-line-bar"></view>
+              <view class="probe-dot" style="top: {{ probePointY }}%;"></view>
+              <view class="probe-handle"></view>
+            </view>
+
+            <view
+              wx:for="{{ dayExtremePoints }}"
+              wx:key="timeStr"
+              class="chart-extreme {{ item.type === 'high' ? 'chart-extreme-high' : 'chart-extreme-low' }} {{ item.edge }}"
+              style="left: {{ item.x }}%; top: {{ item.y }}%;"
+            >
+              <text class="chart-extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
+              <text class="chart-extreme-time">{{ item.timeStr }}</text>
+              <text class="chart-extreme-val">{{ item.level }}m</text>
+            </view>
+
+            <view
+              wx:if="{{ probeVisible && probeTooltip }}"
+              class="probe-tooltip {{ probeX > 62 ? 'probe-tooltip-left' : 'probe-tooltip-right' }}"
+              style="left: {{ probeX }}%;"
+            >
+              <view class="probe-tt-header">
+                <text class="probe-tt-time">{{ probeTooltip.timeStr }}</text>
+                <text class="probe-tt-state">{{ probeTooltip.tideState }}</text>
+              </view>
+              <view class="probe-tt-body">
+                <text class="probe-tt-label">潮高</text>
+                <text class="probe-tt-val">{{ probeTooltip.level }}<text class="probe-tt-unit"> m</text></text>
+              </view>
             </view>
           </view>
 
-          <view
-            wx:for="{{ dayChartPoints }}"
-            wx:key="x"
-            class="chart-point"
-            style="left: {{ item.x }}%; top: {{ item.y }}%;"
-          ></view>
-
-          <view
-            wx:if="{{ selectedDayData.isToday && dayCurrentPointX >= 0 }}"
-            class="chart-cursor {{ dayCurrentPointX > 86 ? 'cursor-flip' : '' }}"
-            style="left: {{ dayCurrentPointX }}%"
-          >
-            <view class="chart-cursor-line"></view>
-            <view class="chart-cursor-dot"></view>
-            <text class="chart-cursor-label">现在</text>
-          </view>
-
-          <view wx:if="{{ probeVisible }}" class="probe-line" style="left: {{ probeX }}%;">
-            <view class="probe-line-bar"></view>
-            <view class="probe-dot" style="top: {{ probePointY }}%;"></view>
-            <view class="probe-handle"></view>
-          </view>
-
-          <view
-            wx:for="{{ dayExtremePoints }}"
-            wx:key="timeStr"
-            class="chart-extreme {{ item.type === 'high' ? 'chart-extreme-high' : 'chart-extreme-low' }} {{ item.edge }}"
-            style="left: {{ item.x }}%; top: {{ item.y }}%;"
-          >
-            <text class="chart-extreme-icon">{{ item.type === 'high' ? '▲' : '▼' }}</text>
-            <text class="chart-extreme-time">{{ item.timeStr }}</text>
-            <text class="chart-extreme-val">{{ item.level }}m</text>
-          </view>
-
-          <view
-            wx:if="{{ probeVisible && probeTooltip }}"
-            class="probe-tooltip {{ probeX > 62 ? 'probe-tooltip-left' : 'probe-tooltip-right' }}"
-            style="left: {{ probeX }}%;"
-          >
-            <view class="probe-tt-header">
-              <text class="probe-tt-time">{{ probeTooltip.timeStr }}</text>
-              <text class="probe-tt-state">{{ probeTooltip.tideState }}</text>
-            </view>
-            <view class="probe-tt-body">
-              <text class="probe-tt-label">潮高</text>
-              <text class="probe-tt-val">{{ probeTooltip.level }}<text class="probe-tt-unit"> m</text></text>
-            </view>
-          </view>
-
+          <!-- 时间轴：移到图表下方，每小时一个小刻度（6 小时为主刻度），文字仍是 6 小时一标 -->
           <view class="chart-xaxis">
-            <text class="xaxis-label">00:00</text>
-            <text class="xaxis-label">06:00</text>
-            <text class="xaxis-label">12:00</text>
-            <text class="xaxis-label">18:00</text>
-            <text class="xaxis-label">24:00</text>
+            <view class="chart-xticks"></view>
+            <view class="chart-xlabels">
+              <text class="xaxis-label">00:00</text>
+              <text class="xaxis-label">06:00</text>
+              <text class="xaxis-label">12:00</text>
+              <text class="xaxis-label">18:00</text>
+              <text class="xaxis-label">24:00</text>
+            </view>
           </view>
         </view>
+
+        <!-- 天光并入波形带：日出日落 / 月出月落（原「天光与黄金档」卡不再单独展示） -->
+        <view class="hero-sun-row">
+          <text class="hero-sun-item hero-sun-item--sun">
+            ☀ 日出 {{ daylight && daylight.sunrise ? daylight.sunrise : '--' }} · 日落 {{ daylight && daylight.sunset ? daylight.sunset : '--' }}
+          </text>
+          <!-- 月出月落只有今天有真实数据，其它日期不展示，避免沿用今天的值 -->
+          <text wx:if="{{ dayView === 'today' }}" class="hero-sun-item hero-sun-item--moon">
+            🌙 月出 {{ moonTimes && moonTimes.rise ? moonTimes.rise : '--' }} · 月落 {{ moonTimes && moonTimes.set ? moonTimes.set : '--' }}
+          </text>
+        </view>
+
+        <!-- 逐小时天气 + 浪况：可横滑的 0–24 时轨道，上排图标/温度折线，下排浪高柱，共用同一套格子坐标 -->
+        <scroll-view
+          wx:if="{{ weatherStrip && weatherStrip.items.length }}"
+          id="wx-strip"
+          class="wx-scroll"
+          style="height: {{ weatherStrip.scrollH }}rpx;"
+          scroll-x
+          enhanced
+          show-scrollbar="{{ false }}"
+        >
+          <view class="wx-track" style="width: {{ weatherStrip.width }}rpx; height: {{ weatherStrip.scrollH }}rpx;">
+            <!-- 温度曲线：整条曲线是一条 SVG 路径，铺在显式 px 尺寸的图层上，无拼接接缝 -->
+            <view wx:if="{{ weatherStrip.dots.length }}" class="wx-chart">
+              <view
+                class="wx-curve"
+                style="width: {{ weatherStrip.curveW }}px; height: {{ weatherStrip.curveH }}px; background-image: url('{{ weatherStrip.curveSrc }}');"
+              ></view>
+              <view
+                wx:for="{{ weatherStrip.dots }}"
+                wx:key="key"
+                class="wx-dot"
+                style="left: {{ item.x }}rpx; top: {{ item.y }}rpx;"
+              ></view>
+              <!-- 图标与温度贴着各自的折点，随曲线起伏 -->
+              <view
+                wx:for="{{ weatherStrip.dots }}"
+                wx:key="key"
+                class="wx-point"
+                style="left: {{ item.x }}rpx; top: {{ item.y }}rpx;"
+              >
+                <text class="wx-hour-icon">{{ item.icon }}</text>
+                <text wx:if="{{ item.temp != null }}" class="wx-hour-temp">{{ item.temp }}°</text>
+              </view>
+            </view>
+
+            <!-- 时间刻度：与图标同列，每个整点都标 -->
+            <view class="wx-row wx-row-labels" style="padding: 0 {{ weatherStrip.padX }}rpx;">
+              <view
+                wx:for="{{ weatherStrip.items }}"
+                wx:key="key"
+                class="wx-cell"
+                style="width: {{ weatherStrip.cellW }}rpx;"
+              >
+                <text class="wx-hour-label">{{ item.hour }}时</text>
+              </view>
+            </view>
+
+            <!-- 逐小时浪况：柱上标浪高(m)，柱下标风力图标+风力等级，与上排整点同列 -->
+            <view wx:if="{{ weatherStrip.hasWave }}" class="wx-row wx-row-waves" style="padding: 0 {{ weatherStrip.padX }}rpx;">
+              <view
+                wx:for="{{ weatherStrip.items }}"
+                wx:key="key"
+                class="wx-cell wx-wave-cell"
+                style="width: {{ weatherStrip.cellW }}rpx;"
+              >
+                <view class="wx-wave-track">
+                  <text
+                    wx:if="{{ item.wave != null }}"
+                    class="wx-wave-val"
+                    style="bottom: {{ item.barH + 2 }}rpx;"
+                  >{{ item.wave }}</text>
+                  <view wx:if="{{ item.barH > 0 }}" class="wx-wave-bar" style="height: {{ item.barH }}rpx;"></view>
+                </view>
+                <view wx:if="{{ item.windLevel != null }}" class="wx-wave-wind">
+                  <text class="wx-wave-wind-icon">🌬</text>
+                  <text class="wx-wave-wind-level {{ item.windLevel > 3 ? 'is-strong' : '' }}">{{ item.windLevel }}级</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+        <view wx:if="{{ weatherStrip && weatherStrip.hasWave }}" class="wx-legend">
+          <text>柱上：浪高(m) · 柱下：风力等级{{ weatherStrip.waveMax != null ? ' · 峰值 ' + weatherStrip.waveMax + 'm' : '' }}</text>
+        </view>
       </view>
-    </view>
+    </weather-hero>
+
 
     <!-- ═══════════════════════════════════════════════
          区块2：出钓时机 + 当日节奏（核心决策区）
@@ -535,107 +617,36 @@
     <!-- ═══════════════════════════════════════════════
          区块1.5：天光与黄金档（组件）
     ══════════════════════════════════════════════════ -->
-    <sun-card
-      wx:if="{{ daylight }}"
-      mode="{{ dayView }}"
-      daylight="{{ daylight }}"
-      astro-age-text="{{ astroAgeText }}"
-      moon-times="{{ moonTimes }}"
-      minutely-text="{{ minutelyText }}"
-      minutely-has-rain="{{ minutelyHasRain }}"
-      golden-active="{{ goldenActive }}"
-      bind:goldentap="onGoldenTap"
-    />
+    <!-- 天光已并入潮汐波形带（日出日落 / 月出月落），原「天光与黄金档」卡不再展示 -->
 
     <!-- ═══════════════════════════════════════════════
-         区块5.5：逐小时浪况（柱高按当日量程，柱顶为风力等级）
+         区块1.2：实况细项（今天=核心 4 项 + 展开更多；其它日=当日预报细项）
+         海洋环境详情不再单列卡片：风浪/涌浪/浪况/流向等收进顶部指标弹层与海况行点击
     ══════════════════════════════════════════════════ -->
-    <view wx:if="{{ waveTrend }}" class="section-card" id="wave-trend">
+    <view wx:if="{{ (dayView === 'today' && weatherMetrics.length) || selectedDaily }}" class="section-card">
       <view class="section-header">
-        <text class="section-title">{{ dayView === 'today' ? '今日逐小时浪况' : '当日逐小时浪况' }}</text>
-        <text class="section-sub">{{ waveTrend.max != null ? '峰值 ' + waveTrend.max + 'm' : '暂无浪高数据' }}</text>
+        <text class="section-title">实况细项</text>
+        <text class="section-sub">{{ dayView === 'today' ? (weather && weather.obsTime ? '观测 ' + weather.obsTime : '') : '当日预报' }}</text>
       </view>
-      <view class="wt-bars">
-        <view wx:for="{{ waveTrend.rows }}" wx:key="time" class="wt-col">
-          <text class="wt-wind">{{ item.showLabel && item.windLevel != null ? item.windLevel : '' }}</text>
-          <view class="wt-track">
-            <view class="wt-bar" style="height: {{ item.h }}%;"></view>
-          </view>
-          <text class="wt-hour">{{ item.showLabel ? item.label : '' }}</text>
-        </view>
-      </view>
-      <text class="wt-tip">柱顶数字为风力等级，切换日期可查看当日浪况</text>
-    </view>
-
-    <!-- ═══════════════════════════════════════════════
-         区块1.55：逐小时温度曲线（今天未来 24 小时；其它日为该日 0–23 时）
-    ══════════════════════════════════════════════════ -->
-    <view wx:if="{{ hourCurve || selectedDaily }}" class="section-card" id="hour-forecast">
-      <view class="section-header">
-        <text class="section-title">{{ dayView === 'today' ? '未来 24 小时' : '当天预报 · 逐小时' }}</text>
-        <text class="section-sub">{{ dayView === 'today' ? (daylight ? '日出 ' + daylight.sunrise + ' · 日落 ' + daylight.sunset : '') : dayViewLabel }}</text>
-      </view>
-
-      <scroll-view wx:if="{{ hourCurve }}" class="hour-scroll" scroll-x enhanced show-scrollbar="{{ false }}">
-        <view class="hour-track" style="width: {{ hourCurve.width }}rpx;">
-          <view class="hour-chart" style="height: {{ hourCurve.height }}rpx;">
-            <image
-              class="hour-chart-img"
-              src="{{ hourCurve.src }}"
-              mode="scaleToFill"
-              style="width: {{ hourCurve.width }}rpx; height: {{ hourCurve.height }}rpx;"
-            />
-            <view
-              wx:for="{{ hourCurve.items }}"
-              wx:key="key"
-              class="hour-col {{ item.isNow ? 'hour-col-now' : '' }}"
-              style="left: {{ item.colX }}rpx; width: {{ hourCurve.cellW }}rpx;"
-              bindtouchstart="onHourTouchStart"
-              bindtouchend="onHourTouchEnd"
-              data-idx="{{ index }}"
-            >
-              <text
-                wx:if="{{ item.temp != null }}"
-                class="hour-temp"
-                style="top: {{ item.y - 34 }}rpx;"
-              >{{ item.temp }}°</text>
-              <text class="hour-icon">{{ item.icon }}</text>
-            </view>
-
-            <view
-              wx:if="{{ hourTip }}"
-              class="hour-tip"
-              style="left: {{ hourTip.left }}rpx; top: {{ hourTip.top }}rpx;"
-            >
-              <text>{{ hourTip.text }}</text>
-            </view>
-          </view>
-
-          <view class="hour-times" style="padding: 0 {{ hourCurve.padX }}rpx;">
-            <text
-              wx:for="{{ hourCurve.items }}"
-              wx:key="key"
-              class="hour-time {{ item.isNow ? 'hour-time-now' : '' }}"
-              style="width: {{ hourCurve.cellW }}rpx;"
-            >{{ item.label }}</text>
+      <block wx:if="{{ dayView === 'today' && weatherMetrics.length }}">
+        <view class="wd-metrics">
+          <view wx:for="{{ metricsExpanded ? weatherMetrics : weatherMetricsCore }}" wx:key="key" class="wd-metric">
+            <view class="wd-metric-val">{{ item.value }}<text class="wd-metric-unit">{{ item.unit }}</text></view>
+            <text class="wd-metric-label">{{ item.label }}</text>
           </view>
         </view>
-      </scroll-view>
-
-      <!-- 选中日的当日预报：今天只看 24 小时，其它日从「未来 7 天」里拆到这里 -->
-      <view wx:if="{{ selectedDaily }}" class="wd-brief">
-        <text class="wd-brief-icon">{{ selectedDaily.icon }}</text>
-        <view class="wd-brief-text">
-          <text class="wd-brief-main">{{ selectedDaily.desc || '--' }} · 夜间 {{ selectedDaily.descNight || '--' }}</text>
-          <text class="wd-brief-sub">{{ selectedDaily.week }} {{ selectedDaily.dateLabel }} · {{ selectedDaily.windText || '风向未知' }}</text>
+        <view
+          wx:if="{{ weatherMetricsMore.length }}"
+          class="wd-more-toggle"
+          hover-class="press-dim"
+          bindtap="toggleWeatherMetrics"
+        >
+          <text class="wd-more-text">{{ metricsExpanded ? '收起' : '展开更多' }}</text>
+          <text class="wd-more-arrow {{ metricsExpanded ? 'is-up' : '' }}">›</text>
         </view>
-        <text class="wd-brief-temp">{{ selectedDaily.tempHigh != null ? selectedDaily.tempHigh + '°' : '--' }} / {{ selectedDaily.tempLow != null ? selectedDaily.tempLow + '°' : '--' }}</text>
-      </view>
-      <view wx:if="{{ selectedDaily }}" class="wd-detail wd-detail-flat">
-        <view class="wd-cell"><text class="wd-cell-label">日出</text><text class="wd-cell-val">{{ selectedDaily.sunrise || '--' }}</text></view>
-        <view class="wd-cell"><text class="wd-cell-label">日落</text><text class="wd-cell-val">{{ selectedDaily.sunset || '--' }}</text></view>
-        <view class="wd-cell"><text class="wd-cell-label">月升</text><text class="wd-cell-val">{{ selectedDaily.moonrise || '--' }}</text></view>
-        <view class="wd-cell"><text class="wd-cell-label">月落</text><text class="wd-cell-val">{{ selectedDaily.moonset || '--' }}</text></view>
+      </block>
+      <!-- 非今天：当日预报细项（湿度/能见度/云量/风速/月相/紫外线） -->
+      <view wx:if="{{ dayView !== 'today' && selectedDaily }}" class="wd-detail wd-detail-flat">
         <view class="wd-cell"><text class="wd-cell-label">湿度</text><text class="wd-cell-val">{{ selectedDaily.humidity != null ? selectedDaily.humidity + '%' : '--' }}</text></view>
         <view class="wd-cell"><text class="wd-cell-label">能见度</text><text class="wd-cell-val">{{ selectedDaily.vis != null ? selectedDaily.vis + ' km' : '--' }}</text></view>
         <view class="wd-cell"><text class="wd-cell-label">云量</text><text class="wd-cell-val">{{ selectedDaily.cloud != null ? selectedDaily.cloud + '%' : '--' }}</text></view>
@@ -644,43 +655,13 @@
         <view class="wd-cell"><text class="wd-cell-label">紫外线</text><text class="wd-cell-val">{{ selectedDaily.uvIndex != null ? selectedDaily.uvIndex + (selectedDaily.uvLabel ? ' · ' + selectedDaily.uvLabel : '') : '--' }}</text></view>
       </view>
     </view>
-    <view wx:elif="{{ weatherLoaded }}" class="section-card section-empty" id="hour-forecast">
-      <text class="empty-text">{{ dayView === 'today' ? '暂无逐小时预报数据' : '该日暂无预报数据' }}</text>
-    </view>
-
-    <!-- ═══════════════════════════════════════════════
-         区块1.2：实况细项（天气参考，跟随天气组放在海况之后）
-    ══════════════════════════════════════════════════ -->
-    <view wx:if="{{ weatherMetrics.length }}" class="section-card">
-      <view class="section-header">
-        <text class="section-title">实况细项</text>
-        <text class="section-sub">{{ weather && weather.obsTime ? '观测 ' + weather.obsTime : '' }}</text>
-      </view>
-      <view class="wd-metrics">
-        <view wx:for="{{ weatherMetrics }}" wx:key="key" class="wd-metric">
-          <view class="wd-metric-val">{{ item.value }}<text class="wd-metric-unit">{{ item.unit }}</text></view>
-          <text class="wd-metric-label">{{ item.label }}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- ═══════════════════════════════════════════════
-         区块6：海洋环境详情（组件，指标均为实时，仅今天显示）
-    ══════════════════════════════════════════════════ -->
-    <ocean-detail
-      wx:if="{{ dayView === 'today' }}"
-      current-data="{{ currentData }}"
-      gang-hai-score="{{ gangHaiScore }}"
-      fish-score="{{ goScore }}"
-      fish-score-label="{{ goScoreLabel }}"
-    />
 
     <!-- ═══════════════════════════════════════════════
          区块7：未来 7 天（并入原天气详情页，作为延伸参考放页尾）
     ══════════════════════════════════════════════════ -->
     <view wx:if="{{ dailyRows.length }}" class="section-card" id="weather-forecast">
       <view class="section-header">
-        <text class="section-title">未来 {{ dailyRows.length }} 天</text>
+        <text class="section-title">{{ dailyRows.length }} 天预报</text>
         <text class="section-sub">点选某天看预报</text>
       </view>
 
@@ -695,7 +676,7 @@
         <view class="wd-day-main">
           <view class="wd-day-date">
             <text class="wd-day-name">{{ item.date }}</text>
-            <text class="wd-day-sub">{{ item.dateLabel }} {{ item.week }}</text>
+            <text class="wd-day-sub">{{ item.dateLabel }}</text>
           </view>
           <view class="wd-icons">
             <text class="wd-icon">{{ item.icon }}</text>
@@ -719,9 +700,11 @@
         </view>
 
         <view class="wd-badges">
-          <text class="wd-badge">💧 {{ item.precip != null ? item.precip + 'mm' : '--' }}</text>
-          <text class="wd-badge">☀️ UV {{ item.uvIndex != null ? item.uvIndex : '--' }}</text>
-          <text class="wd-badge">🌬 {{ item.windText || '--' }}</text>
+          <text wx:if="{{ item.scoreText }}" class="wd-badge wd-badge-score is-{{ item.scoreTone }}">🎣 {{ item.scoreText }}</text>
+          <text wx:if="{{ item.tideType }}" class="wd-badge">{{ item.tideType }}</text>
+          <text wx:if="{{ item.windText }}" class="wd-badge {{ item.windWarn ? 'is-warn' : '' }}">🌬 {{ item.windText }}</text>
+          <text wx:if="{{ item.precip != null && item.precip > 0 }}" class="wd-badge">💧 {{ item.precip }}mm</text>
+          <text wx:if="{{ item.uvIndex != null }}" class="wd-badge">☀️ UV {{ item.uvIndex }}</text>
         </view>
       </view>
     </view>

@@ -1,9 +1,9 @@
 const { isFixedOwner } = require('./owner')
 
-// GoCasting 与本模块共用同一云环境，但 openid 按 appid 隔离。
+// 沙滩远投助手主小程序与本模块共用同一云环境，但 openid 按 appid 隔离。
 // 迁移后旧的 casting_users 记录（CastingStore appid 的 openid）不再匹配，
-// 因此把 GoCasting 的超级管理员作为身份桥接：命中 admin_config 即自动补 owner。
-async function isGoCastingSuperAdmin(cloud, openid) {
+// 因此把主小程序的超级管理员作为身份桥接：命中 admin_config 即自动补 owner。
+async function isMainAppSuperAdmin(cloud, openid) {
   if (!openid || !cloud) return false
   try {
     const db = cloud.database()
@@ -26,7 +26,7 @@ async function getUser(db, openid, allowAutoOwner = false) {
     found = null
   }
   if (found) return found
-  // 固定管理员 / GoCasting 超管首次进入时自动补一条 owner 文档，避免“有权限但用户列表里查不到”
+  // 固定管理员 / 主小程序超管首次进入时自动补一条 owner 文档，避免“有权限但用户列表里查不到”
   if (isFixedOwner(openid) || allowAutoOwner) return ensureOwner(db, openid)
   return null
 }
@@ -48,4 +48,4 @@ async function ensureOwner(db, openid) {
   }
 }
 
-module.exports = { getUser, isGoCastingSuperAdmin }
+module.exports = { getUser, isMainAppSuperAdmin }

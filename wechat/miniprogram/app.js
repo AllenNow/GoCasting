@@ -1,4 +1,4 @@
-// app.js — GoCasting 小程序入口
+// app.js — 沙滩远投助手 小程序入口
 
 // 会产生服务端写入的云函数：低于最低版本时拦截，只读能力不受影响
 const WRITE_FUNCTIONS = [

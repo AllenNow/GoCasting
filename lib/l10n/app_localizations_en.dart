@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get appTitle => 'GoCasting';
+  String get appTitle => '沙滩远投助手';
 
   @override
   String get tabHome => 'Home';
@@ -1310,7 +1310,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invalidBackupFile =>
-      'This does not appear to be a valid GoCasting backup';
+      'This does not appear to be a valid 沙滩远投助手 backup';
 
   @override
   String get gearInventory => 'Gear Inventory';

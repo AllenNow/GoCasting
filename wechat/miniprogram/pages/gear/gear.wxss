@@ -13,9 +13,11 @@
 .gear-content {
   background: var(--color-bg);
   min-height: 100vh;
-  /* Tab 页：为自定义 tabBar 预留高度，避免内容被遮挡 */
-  padding-bottom: calc(150rpx + env(safe-area-inset-bottom));
+  /* 原生 TabBar 已由框架扣除视口高度，只需常规底部留白 */
+  padding-bottom: 32rpx;
 }
+/* 原生 TabBar 已承担底部安全区，页面内不再叠加 env 留白 */
+.safe-bottom { padding-bottom: 0; }
 
 /* ===== 渔竿 / 渔轮 分段切换 ===== */
 .gear-tab-wrap {
@@ -379,9 +381,7 @@
   max-height: 76vh;
   background: var(--color-card);
   border-radius: 28rpx 28rpx 0 0;
-  /* tabBar 为 border-box（app.wxss 全局设置），height:100rpx 已含安全区，
-     弹层贴底 + 让出 100rpx，footer 正好落在 tabBar 顶边，不会露出下层内容 */
-  padding-bottom: 100rpx;
+  /* 原生 TabBar 不占页面视口且已承担安全区，不再额外留白 */
   animation: sheet-up 0.22s ease-out;
 }
 

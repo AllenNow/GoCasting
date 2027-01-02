@@ -63,16 +63,17 @@
   margin: 10rpx 0 14rpx;
 }
 
-.head-result { display: flex; align-items: baseline; }
+.head-result { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4rpx 16rpx; }
 
 .head-species {
   font-size: 32rpx;
   font-weight: 600;
   color: #c9f0de;
-  margin-right: 16rpx;
 }
 
-.head-count { font-size: 26rpx; color: #eafaf3; margin-right: 16rpx; }
+.head-count { font-size: 26rpx; color: #eafaf3; }
+
+.head-maxsize { font-size: 24rpx; color: #c9f0de; }
 
 .head-distance { font-size: 24rpx; color: #ffd98a; font-weight: 600; }
 
@@ -81,6 +82,31 @@
   margin-top: 14rpx;
   font-size: 20rpx;
   color: rgba(255, 255, 255, 0.55);
+}
+
+/* 有用反馈行 */
+.useful-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 0 24rpx 16rpx;
+  padding: 12rpx 18rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+}
+
+.useful-tip {
+  font-size: 21rpx;
+  color: #9aa8a1;
+}
+
+.useful-admin-link {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #1a7f5a;
+  padding: 6rpx 4rpx;
 }
 
 /* 钓友出没地（片区 + 热度，不含坐标与导航） */
@@ -455,7 +481,7 @@
 .share-bar {
   display: flex;
   gap: 16rpx;
-  margin: 8rpx 0 16rpx;
+  margin: 8rpx 24rpx 16rpx;
 }
 
 .share-btn {

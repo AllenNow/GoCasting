@@ -23,19 +23,29 @@ async function cacheGet(db, key) {
     const res = await db.collection('api_cache').where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
     const entry = res.data[0];
-    const payload = entry.data || {};
-    const isBundle = payload.data !== undefined;
-    const data = isBundle ? payload.data : payload;
+    let data, meta;
+    if (entry.cachedAt || entry.softExpireAt || entry.expireAt) {
+      // 云数据库写入后字段平铺在文档顶层：{ data: 业务数据, cachedAt, softExpireAt, expireAt }
+      data = entry.data;
+      meta = entry;
+    } else if (entry.data && typeof entry.data === 'object' && entry.data.data !== undefined) {
+      // 兼容历史嵌套结构：{ data: { data: 业务数据, cachedAt, ... } }
+      data = entry.data.data;
+      meta = entry.data;
+    } else {
+      data = entry.data;
+      meta = entry;
+    }
     if (data == null) return null;
-    if (payload.expireAt && new Date(payload.expireAt).getTime() < Date.now()) {
+    if (meta.expireAt && new Date(meta.expireAt).getTime() < Date.now()) {
       db.collection('api_cache').doc(entry._id).remove().catch(() => {});
       return null;
     }
     return {
       data,
-      cachedAt: payload.cachedAt || null,
-      expireAt: payload.expireAt || null,
-      softExpireAt: payload.softExpireAt || payload.expireAt || null,
+      cachedAt: meta.cachedAt || null,
+      expireAt: meta.expireAt || null,
+      softExpireAt: meta.softExpireAt || meta.expireAt || null,
     };
   } catch (e) { return null; }
 }
@@ -215,23 +225,17 @@ const round1 = v => (v == null ? null : Math.round(v * 10) / 10);
 
 // 请求和风实时 + 未来 7 天逐小时 v1（168h）；任一失败返回 null/空数组，由 Open-Meteo 兜底
 async function fetchQWeather(db, openid, cfg, lat, lon) {
-  const t0 = Date.now();
   const la = Number(lat).toFixed(2);
   const lo = Number(lon).toFixed(2);
   const [nowR, hR] = await Promise.allSettled([
-    apiGet(cfg, `/weather/v1/current/${la}/${lo}?localTime=true&lang=zh`),
+    apiGet(cfg, `/weather/v1/current/${la}/${lo}?localTime=true&lang=zh`, 'weather_atmos'),
     // 和风按请求次数计费，168h 与 24h 同为一次请求；取满 7 天让未来每一天都以和风为准
-    apiGet(cfg, `/weather/v1/hourly/${la}/${lo}?hours=168&localTime=true&lang=zh`),
+    apiGet(cfg, `/weather/v1/hourly/${la}/${lo}?hours=168&localTime=true&lang=zh`, 'weather_atmos'),
   ]);
   const now = nowR.status === 'fulfilled' ? nowR.value : null;
   const hours = hR.status === 'fulfilled' && Array.isArray(hR.value.hours) ? hR.value.hours : [];
   const ok = !!(now || hours.length);
-  logApiUsage(db, {
-    openid, apiGroup: 'qweather', apiName: 'weather_atmos',
-    endpoint: `https://${cfg.host}/weather/v1/hourly`,
-    success: ok, latencyMs: Date.now() - t0,
-    error: ok ? null : [nowR, hR].map(r => r.status === 'rejected' ? String(r.reason && r.reason.message) : '').filter(Boolean).join(' / '),
-  });
+  // 用量埋点已下沉到 qweather.apiGet（按每次真实 HTTP 请求记录）
   return ok ? { now, hours } : null;
 }
 
@@ -312,6 +316,10 @@ exports.run = async (event, context) => {
   const sLat = (Math.round(lat / 0.1) * 0.1).toFixed(1);
   const sLon = (Math.round(lon / 0.1) * 0.1).toFixed(1);
   const cacheKey = `atmos_${sLat}_${sLon}`;
+  // 超级管理员强刷入口传入 force=true：仅清当前坐标网格的气压/逐小时缓存并重新请求
+  if (event && (event.force === true || event.force === 'true')) {
+    await db.collection('api_cache').doc(cacheKey).remove().catch(() => {});
+  }
 
   try {
     const out = await withCache(db, cacheKey, CACHE_TTL_MS, SOFT_TTL_MS, async () => {

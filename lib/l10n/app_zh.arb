@@ -1,6 +1,6 @@
 {
   "@@locale": "zh",
-  "appTitle": "GoCasting",
+  "appTitle": "沙滩远投助手",
   "tabHome": "首页",
   "tabGear": "装备",
   "tabCatches": "渔获",
@@ -454,7 +454,7 @@
   "restoreComplete": "恢复完成！",
   "restoreSuccess": "数据已成功恢复。\n\n请重启应用以使所有更改生效。",
   "restoreFailed": "恢复失败",
-  "invalidBackupFile": "这不是有效的 GoCasting 备份文件",
+  "invalidBackupFile": "这不是有效的沙滩远投助手备份文件",
   "gearInventory": "装备库存",
   "usageLogs": "使用记录",
   "maintenanceRecords": "维护记录",

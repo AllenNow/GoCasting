@@ -24,16 +24,16 @@ void main() async {
   // 将已初始化的实例注册到 GetX（bindings 中会跳过重复注册）
   Get.put<ReferenceDatabase>(refDb, permanent: true);
 
-  runApp(const GoCastingApp());
+  runApp(const SurfCastingApp());
 }
 
-class GoCastingApp extends StatelessWidget {
-  const GoCastingApp({super.key});
+class SurfCastingApp extends StatelessWidget {
+  const SurfCastingApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: 'GoCasting',
+      title: '沙滩远投助手',
       navigatorKey: S.navigatorKey,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

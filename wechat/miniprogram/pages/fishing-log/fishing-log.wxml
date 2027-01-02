@@ -124,7 +124,20 @@
 
       <view class="log-footer">
         <text class="log-contributor">{{ item.contributor ? '钓友 ' + item.contributor : '钓友供稿' }}</text>
-        <text class="log-arrow">›</text>
+        <view class="log-footer-actions">
+          <like-button
+            small="{{ true }}"
+            liked="{{ item.usefulLiked }}"
+            count="{{ item.usefulCount }}"
+            label="有用"
+            active-label="有用"
+            disabled="{{ item.usefulBusy }}"
+            item-id="{{ item._id }}"
+            data-id="{{ item._id }}"
+            bind:change="onUsefulTap"
+          />
+          <text class="log-arrow">›</text>
+        </view>
       </view>
     </view>
 

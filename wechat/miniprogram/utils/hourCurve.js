@@ -83,8 +83,18 @@ function smoothLine(pts) {
   return d;
 }
 
-function buildHourCurve(hourly) {
+// opts：主题色（默认浅色卡片用绿色；深色实况卡传白色系）
+function buildHourCurve(hourly, opts) {
   if (!hourly || !hourly.length) return null;
+  const o = opts || {};
+  const lineColor = o.lineColor || '#1a7f5a';
+  const areaColor = o.areaColor || '#1a7f5a';
+  const gridColor = o.gridColor || '#eef2ef';
+  const dotFill = o.dotFill || '#fff';
+  const withGrid = o.grid !== false;
+  // 缩小渲染时（如塞进实况卡）按比例加粗线宽和圆点，否则线会细到看不见
+  const sw = 2.5 * (o.strokeScale || 1);
+  const dotR = (o.strokeScale || 1) > 1 ? 1.8 : 1;
   const n = hourly.length;
   const width = HOUR_PAD_X * 2 + n * HOUR_CELL_W;
   const temps = hourly.map(h => Number(h.temp)).filter(v => Number.isFinite(v));
@@ -103,26 +113,26 @@ function buildHourCurve(hourly) {
 
   const line = smoothLine(pts);
   const area = `${line} L ${pts[n - 1].x} ${HOUR_CHART_H} L ${pts[0].x} ${HOUR_CHART_H} Z`;
-  const grids = pts.map(p =>
-    `<line x1="${p.x}" y1="26" x2="${p.x}" y2="${HOUR_CHART_H - 10}" stroke="#eef2ef" stroke-width="1"/>`
+  const grids = !withGrid ? '' : pts.map(p =>
+    `<line x1="${p.x}" y1="26" x2="${p.x}" y2="${HOUR_CHART_H - 10}" stroke="${gridColor}" stroke-width="1"/>`
   ).join('');
-  const hLines = [HOUR_TOP, HOUR_BOTTOM].map(y =>
-    `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="#eef2ef" stroke-width="1" stroke-dasharray="6 8"/>`
+  const hLines = !withGrid ? '' : [HOUR_TOP, HOUR_BOTTOM].map(y =>
+    `<line x1="0" y1="${y}" x2="${width}" y2="${y}" stroke="${gridColor}" stroke-width="1" stroke-dasharray="6 8"/>`
   ).join('');
   const dots = pts.map((p, i) => i === 0
-    ? `<circle cx="${p.x}" cy="${p.y}" r="5" fill="#fff" stroke="#1a7f5a" stroke-width="3"/>`
-    : `<circle cx="${p.x}" cy="${p.y}" r="3" fill="#fff" stroke="#1a7f5a" stroke-width="2"/>`
+    ? `<circle cx="${p.x}" cy="${p.y}" r="${5 * dotR}" fill="${dotFill}" stroke="${lineColor}" stroke-width="${3 * (o.strokeScale || 1)}"/>`
+    : `<circle cx="${p.x}" cy="${p.y}" r="${3 * dotR}" fill="${dotFill}" stroke="${lineColor}" stroke-width="${2 * (o.strokeScale || 1)}"/>`
   ).join('');
 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${HOUR_CHART_H}" viewBox="0 0 ${width} ${HOUR_CHART_H}">` +
     `<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0" stop-color="#1a7f5a" stop-opacity="0.30"/>` +
-    `<stop offset="1" stop-color="#1a7f5a" stop-opacity="0.02"/>` +
+    `<stop offset="0" stop-color="${areaColor}" stop-opacity="0.30"/>` +
+    `<stop offset="1" stop-color="${areaColor}" stop-opacity="0.02"/>` +
     `</linearGradient></defs>` +
     hLines + grids +
     `<path d="${area}" fill="url(#f)"/>` +
-    `<path d="${line}" fill="none" stroke="#1a7f5a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${line}" fill="none" stroke="${lineColor}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` +
     dots +
     `</svg>`;
 

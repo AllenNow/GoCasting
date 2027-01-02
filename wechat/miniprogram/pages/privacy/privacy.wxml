@@ -2,10 +2,10 @@
 <view class="page-container policy-page">
 
   <view class="policy-head">
-    <text class="policy-title">GoCasting 用户隐私保护指引</text>
+    <text class="policy-title">沙滩远投助手 用户隐私保护指引</text>
     <text class="policy-date">更新日期：{{ updateDate }} · 生效日期：{{ updateDate }}</text>
     <text class="policy-intro">
-      本指引说明 GoCasting 如何收集、使用、存储和保护你的个人信息。请在使用本小程序前仔细阅读并充分理解。
+      本指引说明沙滩远投助手如何收集、使用、存储和保护你的个人信息。请在使用本小程序前仔细阅读并充分理解。
     </text>
   </view>
 

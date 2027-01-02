@@ -1,0 +1,230 @@
+.page {
+  min-height: 100vh;
+  background: #f4f6f4;
+  padding: 24rpx;
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.topbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+}
+
+.topbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.page-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1a2a1a;
+}
+
+.page-sub {
+  font-size: 21rpx;
+  color: #8a9a92;
+}
+
+.refresh-btn {
+  flex-shrink: 0;
+  padding: 12rpx 24rpx;
+  background: #fff;
+  border-radius: 32rpx;
+  font-size: 25rpx;
+  color: #1a7f5a;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
+}
+
+.target-card {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 16rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.target-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.target-type {
+  font-size: 21rpx;
+  color: #1a7f5a;
+  font-weight: 600;
+}
+
+.target-counts {
+  font-size: 22rpx;
+  color: #5f7168;
+}
+
+.target-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #26332c;
+}
+
+.target-sub {
+  font-size: 23rpx;
+  color: #6f8178;
+  line-height: 1.45;
+}
+
+.target-note {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #a0aea7;
+}
+
+.tabs {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 16rpx;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 0;
+  border-radius: 14rpx;
+  background: #fff;
+  color: #6f8178;
+  font-size: 25rpx;
+  border: 1rpx solid transparent;
+}
+
+.tab.is-active {
+  background: #e6f6ee;
+  color: #1a7f5a;
+  border-color: #9fd6bb;
+  font-weight: 600;
+}
+
+.state-box {
+  padding: 80rpx 0;
+  text-align: center;
+}
+
+.state-text {
+  font-size: 26rpx;
+  color: #8a9a92;
+}
+
+.person-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14rpx;
+  background: #fff;
+  border-radius: 18rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 12rpx;
+  box-shadow: 0 2rpx 10rpx rgba(0, 0, 0, 0.04);
+}
+
+.person-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  min-width: 0;
+  flex: 1;
+}
+
+.person-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #e6efe9;
+}
+
+.person-avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  color: #1a7f5a;
+  font-weight: 600;
+}
+
+.person-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.person-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #26332c;
+}
+
+.person-openid {
+  font-size: 20rpx;
+  color: #93a29a;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.person-right {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4rpx;
+  max-width: 280rpx;
+}
+
+.person-status {
+  font-size: 20rpx;
+  padding: 3rpx 12rpx;
+  border-radius: 999rpx;
+  font-weight: 600;
+}
+
+.person-status.is-active {
+  background: #e6f6ee;
+  color: #1a7f5a;
+}
+
+.person-status.is-cancelled {
+  background: #f2f4f3;
+  color: #8a9a92;
+}
+
+.person-time {
+  font-size: 20rpx;
+  color: #7c8d84;
+  text-align: right;
+  line-height: 1.35;
+}
+
+.person-times {
+  font-size: 19rpx;
+  color: #b08948;
+}
+
+.list-end {
+  padding: 18rpx 0 8rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #a8b5ae;
+}
+
+.press-dim {
+  opacity: 0.78;
+}

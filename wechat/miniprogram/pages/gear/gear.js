@@ -406,10 +406,6 @@ Page({
     if (this.data.singlePage) return;
     // 同步装备数据入口仅超级管理员可见
     this._syncRole();
-    // 自定义 tabBar 高亮
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     // 配件配图可能在详情页被管理员更换，返回时静默刷新；
     // 管理员在编辑页保存 / 删除系列后也会置标记，返回列表时同步刷新
     if (this._shownOnce && (this.data.activeTab === 'line' || app.globalData.gearDirty)) {
@@ -1132,14 +1128,14 @@ Page({
   // ──────────────────────────────────────────
   onShareAppMessage() {
     return {
-      title: 'GoCasting 装备参考',
+      title: '沙滩远投助手装备参考',
       path: '/pages/gear/gear',
     };
   },
 
   onShareTimeline() {
     return {
-      title: 'GoCasting 装备参考',
+      title: '沙滩远投助手装备参考',
       query: '',
     };
   },

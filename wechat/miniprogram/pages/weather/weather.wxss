@@ -4,8 +4,8 @@
 .page-bg {
   min-height: 100vh;
   background: var(--color-bg);
-  /* 自定义 TabBar 是 fixed 覆盖层，页面底部要留出它的高度，否则最后一块内容会被压住 */
-  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  /* 原生 TabBar 已由框架扣除视口高度，只需常规底部留白 */
+  padding-bottom: 24rpx;
   box-sizing: border-box;
 }
 
@@ -16,8 +16,8 @@
   left: 0;
   right: 0;
   z-index: 60;
-  /* 与原原生导航栏同色，和下方日期条/实况卡无缝衔接 */
-  background: #1a7f5a;
+  /* 与下方日期条、实况卡顶部同色，滚动时不会出现断层 */
+  background: #0d5c42;
 }
 .weather-nav-inner {
   position: relative;
@@ -89,32 +89,41 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: 10rpx 0 12rpx;
-  background: linear-gradient(180deg, #1a7f5a 0%, #16714f 100%);
-  box-shadow: 0 6rpx 16rpx rgba(10, 79, 56, 0.16);
+  padding: 6rpx 0 8rpx;
+  /* 与导航栏、实况卡顶部统一为最深一档绿，避免上下一深一浅的断层 */
+  background: #0d5c42;
+  box-shadow: none;
 }
 .day-strip-scroll { width: 100%; white-space: nowrap; }
 .day-strip-inner {
   display: inline-flex;
   align-items: stretch;
-  gap: 12rpx;
-  padding: 0 24rpx;
+  gap: 10rpx;
+  padding: 0 20rpx;
 }
 .ds-item {
   flex: 0 0 auto;
-  min-width: 100rpx;
-  padding: 10rpx 14rpx;
-  border-radius: 14rpx;
+  min-width: 96rpx;
+  padding: 5rpx 11rpx;
+  border-radius: 12rpx;
   background: rgba(255, 255, 255, 0.14);
   border: 1rpx solid rgba(255, 255, 255, 0.18);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2rpx;
+  gap: 1rpx;
 }
-.ds-week { font-size: 22rpx; color: rgba(255, 255, 255, 0.80); }
-.ds-date { font-size: 24rpx; font-weight: 700; color: #fff; }
-.ds-tide { font-size: 18rpx; color: rgba(255, 255, 255, 0.62); }
+.ds-week { font-size: 20rpx; line-height: 1.15; color: rgba(255, 255, 255, 0.80); }
+.ds-date { font-size: 22rpx; line-height: 1.2; font-weight: 700; color: #fff; }
+/* 当日天气：图标 + 高/低温，字重比潮型略重，保证一眼区分「天气」与「潮型」 */
+.ds-wx {
+  font-size: 18rpx;
+  line-height: 1.2;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+}
+.ds-tide { font-size: 16rpx; line-height: 1.15; color: rgba(255, 255, 255, 0.62); }
 /* 历史日淡化，但仍可点开回顾 */
 .ds-item.is-past { opacity: 0.55; }
 .ds-item.is-active {
@@ -124,6 +133,7 @@
 }
 .ds-item.is-active .ds-week { color: #3f7a5f; }
 .ds-item.is-active .ds-date { color: #1a7f5a; }
+.ds-item.is-active .ds-wx { color: #2c6b50; }
 .ds-item.is-active .ds-tide { color: #6d8b7d; }
 
 /* 正在查看其它日期：未来用琥珀色，历史用中性灰蓝 */
@@ -131,23 +141,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 88rpx;
+  min-height: 56rpx;
   box-sizing: border-box;
-  margin: 16rpx 20rpx 12rpx;
-  padding: 16rpx 24rpx;
-  border-radius: 16rpx;
-  background: rgba(200, 129, 26, 0.10);
-  border: 1rpx solid rgba(200, 129, 26, 0.22);
+  margin: 8rpx 20rpx 8rpx;
+  padding: 6rpx 16rpx;
+  border-radius: 12rpx;
+  /* 透明，透出页面底色，避免在绿色氛围里出现一块突兀的色块 */
+  background: transparent;
+  border: none;
 }
 .day-notice-past {
-  background: rgba(84, 110, 122, 0.08);
-  border-color: rgba(84, 110, 122, 0.18);
+  background: transparent;
 }
-.day-notice-text { font-size: 23rpx; color: #8a5a12; }
-.day-notice-past .day-notice-text { color: #4a6572; }
+.day-notice-text { font-size: 24rpx; line-height: 1.25; color: #8a5a12; }
+/* 未来日查看提示更醒目：日期用「M月D日」并加粗放大 */
+.day-notice-forecast .day-notice-text { font-size: 25rpx; font-weight: 600; color: #7a4c08; }
+.day-notice-past .day-notice-text { color: #4a6572; font-weight: 600; }
 .day-notice-back {
-  padding: 4rpx 8rpx;
-  font-size: 23rpx;
+  padding: 0 4rpx;
+  font-size: 22rpx;
+  line-height: 1.2;
   font-weight: 600;
   color: #1a7f5a;
 }
@@ -202,15 +215,15 @@
 .section-card {
   background: #fff;
   border-radius: 24rpx;
-  margin: 16rpx 20rpx 0;
-  padding: 20rpx;
+  margin: 12rpx 20rpx 0;
+  padding: 16rpx 18rpx;
   box-shadow: 0 2rpx 16rpx rgba(0,0,0,0.05);
 }
 .section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12rpx;
+  margin-bottom: 8rpx;
 }
 .section-title {
   font-size: 32rpx;
@@ -218,20 +231,19 @@
   color: #1a2a1a;
 }
 
-/* 决策区（潮汐 / 出钓 / 节奏）与参考区（逐小时 / 7 天）之间留出分组间距 */
-#hour-forecast { margin-top: 28rpx; }
+/* 决策区（潮汐 / 出钓 / 节奏）与参考区（7 天）之间留出分组间距 */
 
 /* 出钓时机 + 当日节奏：合并卡内的次级区块 */
 .merged-sub {
-  margin-top: 18rpx;
-  padding-top: 18rpx;
+  margin-top: 10rpx;
+  padding-top: 10rpx;
   border-top: 1rpx solid #edf2ee;
 }
 .merged-sub-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10rpx;
+  margin-bottom: 6rpx;
 }
 .merged-sub-title {
   font-size: 27rpx;
@@ -256,6 +268,148 @@
 .legend-max   { color: #e85555; }
 .legend-min   { color: #4a90d9; }
 
+/* 天光行：并入波形带底部，浅色小字，不抢曲线视觉 */
+.hero-sun-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 20rpx;
+  padding: 6rpx 4rpx 2rpx;
+}
+.hero-sun-item {
+  font-size: 19rpx;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+}
+/* 与波形带上的天光色带同色，方便把时间区间对应到图上 */
+.hero-sun-item--sun { color: rgba(255, 214, 150, 0.92); }
+.hero-sun-item--moon { color: rgba(178, 205, 255, 0.9); }
+
+/* 逐小时天气：横滑轨道。所有元素共用一套格子坐标——每小时一格，
+   格心 = 图标中心 = 温度折点 = 整点刻度，因此不需要图片宽度或百分比换算 */
+.wx-scroll { width: 100%; height: 160rpx; }
+.wx-track {
+  position: relative;
+  height: 160rpx;
+}
+.wx-row { display: flex; align-items: flex-start; }
+/* 折线带：线段、圆点、图标/温度都按 rpx 绝对定位；顶部留出图标+温度的高度 */
+.wx-chart {
+  position: relative;
+  height: 138rpx;
+}
+.wx-row-labels { height: 22rpx; align-items: center; }
+.wx-cell {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rpx;
+}
+/* 挂在折点上的图标 + 温度：整体以折点为基准向上对齐，padding-bottom 是它与曲线的小间隙 */
+.wx-point {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding-bottom: 10rpx;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.wx-hour-icon { font-size: 24rpx; line-height: 1.1; }
+.wx-hour-temp {
+  font-size: 19rpx;
+  line-height: 1.1;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.wx-hour-label {
+  font-size: 16rpx;
+  line-height: 22rpx;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+/* 温度曲线：单个图层承载整条 SVG 曲线，宽高由 JS 按 px 写入 */
+.wx-curve {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+/* 折点圆点：中心对准格心 */
+.wx-dot {
+  position: absolute;
+  width: 7rpx;
+  height: 7rpx;
+  margin: -3.5rpx 0 0 -3.5rpx;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #0d5c42;
+  border: 2rpx solid rgba(255, 255, 255, 0.95);
+}
+/* 浪况行：与整点标签同列，柱顶紧跟浪高(m)，柱下留间距后竖排风力图标+等级 */
+.wx-row-waves { margin-top: 2rpx; }
+.wx-wave-cell { gap: 6rpx; }
+.wx-wave-track {
+  position: relative;
+  width: 56rpx;
+  height: 76rpx; /* 柱体满量程 54rpx + 2rpx 间距 + 顶部 20rpx 浪高文字 */
+}
+.wx-wave-val {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 20rpx;
+  font-size: 19rpx;
+  line-height: 20rpx;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+.wx-wave-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 26rpx;
+  min-height: 3rpx;
+  border-radius: 6rpx 6rpx 0 0;
+  background: linear-gradient(180deg, #a8e6ff, #6ec3e0);
+  transition: height 0.24s ease;
+}
+.wx-wave-wind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2rpx;
+  height: 48rpx;
+  color: rgba(255, 255, 255, 0.74);
+  white-space: nowrap;
+}
+.wx-wave-wind-icon {
+  font-size: 25rpx;
+  line-height: 26rpx;
+}
+.wx-wave-wind-level {
+  font-size: 18rpx;
+  line-height: 20rpx;
+}
+/* 高于 3 级风标红提醒 */
+.wx-wave-wind-level.is-strong {
+  color: #ff6b6b;
+  font-weight: 600;
+}
+.wx-legend {
+  padding: 2rpx 4rpx 0;
+  font-size: 16rpx;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.55);
+}
+
 .tide-chart-wrap {
   display: flex;
   flex-direction: column;
@@ -267,7 +421,8 @@
   flex-direction: column;
   justify-content: space-between;
   height: 360rpx;
-  padding: 0 8rpx;
+  /* 时间轴已移到图表下方，Y 轴不再需要顶部留白 */
+  padding: 4rpx 8rpx 6rpx;
   position: absolute;
   z-index: 2;
 }
@@ -281,6 +436,28 @@
   border-radius: 12rpx;
   overflow: hidden;
 }
+/* ── 天光区间色带：日出→日落 暖光，月出→月落 冷光 ──────────
+   只做背景提示，位于曲线/海水之下；具体时刻由下方天光行给出 */
+.chart-sky-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.chart-sky-sun {
+  background: linear-gradient(180deg, rgba(255, 209, 138, 0.38) 0%, rgba(255, 209, 138, 0.20) 60%, rgba(255, 209, 138, 0.10) 100%);
+  border-left: 2rpx dashed rgba(255, 205, 130, 0.85);
+  border-right: 2rpx dashed rgba(255, 205, 130, 0.85);
+  box-shadow: inset 0 3rpx 0 rgba(255, 205, 130, 0.85);
+}
+.chart-sky-moon {
+  background: linear-gradient(180deg, rgba(166, 198, 255, 0.34) 0%, rgba(166, 198, 255, 0.18) 60%, rgba(166, 198, 255, 0.09) 100%);
+  border-left: 2rpx dashed rgba(166, 198, 255, 0.7);
+  border-right: 2rpx dashed rgba(166, 198, 255, 0.7);
+  box-shadow: inset 0 3rpx 0 rgba(166, 198, 255, 0.7);
+}
+
 .chart-gridline {
   position: absolute;
   left: 0;
@@ -412,9 +589,9 @@
   border: 3rpx solid #fff;
   box-shadow: 0 0 8rpx rgba(232,85,85,0.5);
   position: absolute;
-  top: 50%;
-  margin-top: -7rpx;
-  margin-left: -6rpx;
+  left: 50%;
+  /* 纵向位置由 dayCurrentPointY 内联给定（曲线交点），translate 同时做圆心对齐 */
+  transform: translate(-50%, -50%);
 }
 .chart-cursor-label {
   position: absolute;
@@ -433,6 +610,11 @@
 .chart-cursor.cursor-flip .chart-cursor-label {
   left: auto;
   right: 0;
+  transform: none;
+}
+/* 零点刚过游标贴近左边缘时，标签改为向右展开，避免被 overflow 裁掉 */
+.chart-cursor.cursor-start .chart-cursor-label {
+  left: 0;
   transform: none;
 }
 
@@ -463,10 +645,22 @@
 /* X轴 */
 .chart-xaxis {
   display: flex;
-  justify-content: space-between;
-  padding: 2rpx 0;
+  flex-direction: column;
+  gap: 2rpx;
+  /* 与曲线左右留白一致（2%），整点刻度/标签才对得上曲线上的时间点 */
+  padding: 4rpx 2% 0;
+  box-sizing: border-box;
 }
-.xaxis-label { font-size: 20rpx; color: #aaa; }
+/* 每小时一个小刻度，6 小时为主刻度（4.1667% = 1/24）；右边界单独画一条，补上第 24 个刻度 */
+.chart-xticks {
+  height: 8rpx;
+  border-right: 2rpx solid rgba(255, 255, 255, 0.80);
+  background-image:
+    repeating-linear-gradient(to right, rgba(255, 255, 255, 0.80) 0 2rpx, transparent 2rpx 25%),
+    repeating-linear-gradient(to right, rgba(255, 255, 255, 0.36) 0 2rpx, transparent 2rpx 4.1667%);
+}
+.chart-xlabels { display: flex; justify-content: space-between; }
+.xaxis-label { font-size: 20rpx; color: rgba(255, 255, 255, 0.62); }
 
 /* ── 可拖动探针游标 ──────────────────────────────────────── */
 
@@ -913,13 +1107,13 @@
 .btn-action-icon { font-size: 26rpx; }
 .btn-action-text { font-size: 26rpx; }
 
-.safe-bottom { height: 16rpx; }
+.safe-bottom { height: 16rpx; padding-bottom: 0; }
 
-/* 回到顶部：悬浮在自定义 TabBar 之上 */
+/* 回到顶部：悬浮在内容区右下角（原生 TabBar 已含底部安全区，无需再加 env） */
 .back-top {
   position: fixed;
   right: 24rpx;
-  bottom: calc(180rpx + env(safe-area-inset-bottom));
+  bottom: 40rpx;
   width: 88rpx;
   height: 88rpx;
   border-radius: 50%;
@@ -965,7 +1159,9 @@
 /* 面板本体：默认藏在屏幕下方，open 时滑入 */
 .place-panel {
   position: fixed;
-  /* 关闭态贴底：配合 translateY(100%) 才能完全移出屏幕，不会在 TabBar 上方露出一条 */
+  /* 关闭态贴底：配合 translateY(100%) 才能完全移出屏幕；
+     原生 TabBar 已盖住底部安全区，页面内 env(safe-area-inset-bottom) 仍会返回安全区高度，
+     这里不再叠加，避免面板底部多出一截空白 */
   bottom: 0;
   left: 0;
   right: 0;
@@ -975,13 +1171,11 @@
   max-height: 82vh;
   display: flex;
   flex-direction: column;
-  padding-bottom: env(safe-area-inset-bottom);
   transform: translateY(100%);
-  transition: transform 0.3s cubic-bezier(0.32,0.72,0,1), bottom 0.2s ease, max-height 0.2s ease;
+  transition: transform 0.3s cubic-bezier(0.32,0.72,0,1), max-height 0.2s ease;
 }
 .place-panel-open {
-  /* 打开时贴底并盖住 TabBar，避免面板下方露出灰条 */
-  bottom: 0;
+  /* 打开时贴底铺满页面视口（原生 TabBar 之上） */
   transform: translateY(0);
 }
 
@@ -1216,10 +1410,10 @@
   padding: 18rpx 28rpx;
   font-size: 24rpx;
 }
-.warn-blue   { background: #eef4ff; color: #2b5fa8; }
-.warn-yellow { background: #fff9e6; color: #9a7400; }
-.warn-orange { background: #fff1e6; color: #b45a00; }
-.warn-red    { background: #ffeceb; color: #b32d26; }
+.warn-blue   { background: transparent; color: #2b5fa8; }
+.warn-yellow { background: transparent; color: #9a7400; }
+.warn-orange { background: transparent; color: #b45a00; }
+.warn-red    { background: transparent; color: #b32d26; }
 .warn-icon   { font-size: 22rpx; }
 .warn-title  {
   flex: 1;
@@ -1323,7 +1517,7 @@
    今日节奏时间轴
 ════════════════════════════════════════════════════════ */
 .timeline-hint { font-size: 18rpx; color: #aab2bd; }
-.tl-wrap { position: relative; margin-top: 4rpx; }
+.tl-wrap { position: relative; margin-top: 2rpx; }
 
 .tl-track {
   position: relative;
@@ -1454,7 +1648,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 14rpx;
-  margin-top: 4rpx;
+  margin-top: 2rpx;
   font-size: 18rpx;
   color: #9aa5b1;
 }
@@ -1471,12 +1665,12 @@
 /* ═══════════════════════════════════════════════════════════
    骨架屏（首屏加载）
 ════════════════════════════════════════════════════════════ */
-.skeleton-wrap { padding: 20rpx 20rpx 40rpx; }
+.skeleton-wrap { padding: 0 0 40rpx; }
 .skeleton-card {
   background: #fff;
   border-radius: 24rpx;
-  padding: 20rpx;
-  margin-top: 16rpx;
+  padding: 16rpx 18rpx;
+  margin: 12rpx 20rpx 0;
   box-shadow: 0 2rpx 16rpx rgba(0, 0, 0, 0.05);
 }
 
@@ -1569,12 +1763,13 @@
   position: fixed;
   left: 0;
   right: 0;
-  /* 贴底并盖住自定义 TabBar，避免面板与 Tab 栏之间露出灰条 */
+  /* 原生 TabBar 不占页面视口，贴底即位于 TabBar 上方；
+     安全区已由原生 TabBar 承担，页面内 env(safe-area-inset-bottom) 仍非 0，不再叠加 */
   bottom: 0;
   z-index: 1001;
   background: #fff;
   border-radius: 32rpx 32rpx 0 0;
-  padding: 32rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  padding: 32rpx;
   animation: grade-slide-up 0.22s ease-out;
 }
 .metric-sheet-head {
@@ -1675,8 +1870,9 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   加载骨架屏：与首页当前结构一一对应
-   实况卡 → 实况细项 → 潮汐 → 出钓/节奏 → 天光 → 逐小时 → 7 天
+   加载骨架屏：与首页最新结构一一对应
+   实况卡（潮汐波形 + 24h 天气浪况轨道 + 四格 + 更新/洞察/海况）
+   → 出钓行程/当日节奏 → 实况细项（核心 4 项）→ 未来 7 天
 ════════════════════════════════════════════════════════════ */
 .sk-anim { animation: sk-rise 0.46s ease both; }
 .sk-d1 { animation-delay: 0.02s; }
@@ -1696,28 +1892,30 @@
   align-items: center;
   justify-content: space-between;
 }
+.sk-w10 { width: 10%; }
 .sk-w18 { width: 18%; }
 .sk-w22 { width: 22%; }
 .sk-w30 { width: 30%; }
 .sk-w35 { width: 35%; }
+.sk-w42 { width: 42%; }
 .sk-w45 { width: 45%; }
 .sk-w50 { width: 50%; }
+.sk-w52 { width: 52%; }
+.sk-w62 { width: 62%; }
 .sk-w70 { width: 70%; }
 .sk-tiny { height: 18rpx; }
 .sk-nm { margin-bottom: 0; }
+.sk-mt8 { margin-top: 8rpx; }
+.sk-mt12 { margin-top: 12rpx; }
 
-/* 统一的微光扫过（浅色卡） */
+/* 浅色微光扫过（白卡内） */
 .sk-line,
 .sk-metric,
-.sk-tide-pill,
-.sk-chart,
-.sk-arc,
 .sk-timeline,
-.sk-tl-item,
-.sk-curve,
 .sk-trip,
 .sk-band-toggle,
-.sk-wave-bar {
+.sk-legend-item,
+.sk-more-toggle {
   background: linear-gradient(100deg, #e9efeb 20%, #f7fbf8 40%, #e9efeb 60%);
   background-size: 220% 100%;
   animation: sk-shimmer 1.5s ease-in-out infinite;
@@ -1730,62 +1928,139 @@
   100% { background-position: -60% 0; }
 }
 
-/* 深色实况卡 */
+/* ── 深色实况卡：整条通栏，与 weather-hero 同底色 ── */
 .sk-hero {
-  margin-top: 16rpx;
-  padding: 26rpx 22rpx 22rpx;
-  border-radius: 28rpx;
-  background: linear-gradient(160deg, #14503b 0%, #0b3327 100%);
+  padding: 12rpx 24rpx 26rpx;
+  border-radius: 0 0 28rpx 28rpx;
+  background: linear-gradient(160deg, #0d5c42 0%, #1a7f5a 50%, #2d9e72 100%);
   box-shadow: 0 4rpx 18rpx rgba(20, 60, 45, 0.12);
+  overflow: hidden;
 }
-.sk-hero-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.sk-hero-grid {
-  display: flex;
-  gap: 14rpx;
-  margin: 20rpx 0 16rpx;
-}
-.sk-hero-cell {
-  flex: 1;
-  height: 112rpx;
-  border-radius: 16rpx;
-}
-.sk-hero-panel {
-  margin: 10rpx 0 16rpx;
-  padding: 18rpx;
-  border-radius: 18rpx;
-  background: rgba(255, 255, 255, 0.07);
-}
-.sk-hero-chips {
-  display: flex;
-  gap: 10rpx;
-  margin-top: 14rpx;
-}
-.sk-hero-chip {
-  flex: 1;
-  height: 42rpx;
-  border-radius: 21rpx;
-}
-/* 深色底上的占位块 */
+/* 深色底上的占位块：统一用浅色反光扫过 */
 .sk-inverse,
-.sk-hero-cell,
+.sk-hero-pill,
+.sk-hero-circle,
+.sk-hero-dot,
+.sk-tide,
+.sk-strip-icon,
+.sk-strip-curve,
+.sk-strip-hour,
+.sk-strip-wave,
+.sk-cell-val,
+.sk-cell-label,
 .sk-hero-chip {
-  background: linear-gradient(100deg, rgba(255,255,255,0.08) 20%, rgba(255,255,255,0.24) 40%, rgba(255,255,255,0.08) 60%);
+  background: linear-gradient(100deg, rgba(255,255,255,0.09) 20%, rgba(255,255,255,0.26) 40%, rgba(255,255,255,0.09) 60%);
   background-size: 220% 100%;
   animation: sk-shimmer 1.6s ease-in-out infinite;
 }
 
-/* 白卡内的结构化占位 */
-.sk-pill-row {
+.sk-hero-top {
   display: flex;
-  gap: 12rpx;
-  margin-top: 6rpx;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
 }
-.sk-tide-pill { flex: 1; height: 52rpx; border-radius: 14rpx; }
-.sk-chart { height: 280rpx; margin-top: 16rpx; border-radius: 18rpx; }
+.sk-hero-top-right {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.sk-hero-pill { height: 56rpx; border-radius: 100rpx; }
+.sk-pill-left { width: 210rpx; }
+.sk-pill-mid { width: 170rpx; height: 48rpx; }
+.sk-hero-circle { border-radius: 50%; }
+.sk-hero-circle-refresh { width: 52rpx; height: 52rpx; }
+.sk-hero-circle-mini { width: 40rpx; height: 40rpx; }
+.sk-hero-dot { width: 30rpx; height: 30rpx; border-radius: 50%; }
+.sk-hero-wavehead { padding: 4rpx 4rpx 10rpx; }
+
+/* 潮汐波形区（与 hero 内 360rpx 曲线板同高） */
+.sk-tide { height: 360rpx; border-radius: 16rpx; }
+.sk-xaxis-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10rpx 8rpx 0;
+}
+
+/* 24 小时天气 + 浪况合并轨道（对应 wx-strip 约 262rpx） */
+.sk-strip { margin-top: 14rpx; }
+.sk-strip-icons {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 8rpx;
+}
+.sk-strip-icon { width: 32rpx; height: 32rpx; border-radius: 50%; }
+.sk-strip-curve {
+  height: 72rpx;
+  margin: 10rpx 8rpx 8rpx;
+  border-radius: 12rpx;
+}
+.sk-strip-hours {
+  display: flex;
+  justify-content: space-around;
+  padding: 0 4rpx;
+}
+.sk-strip-hour { width: 44rpx; height: 16rpx; border-radius: 8rpx; }
+.sk-strip-waves {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  height: 86rpx;
+  margin-top: 12rpx;
+  padding: 0 6rpx;
+}
+.sk-strip-wave { width: 28rpx; border-radius: 8rpx 8rpx 4rpx 4rpx; }
+.sk-wave-0 { height: 34rpx; }
+.sk-wave-1 { height: 48rpx; }
+.sk-wave-2 { height: 58rpx; }
+.sk-wave-3 { height: 52rpx; }
+.sk-wave-4 { height: 42rpx; }
+.sk-wave-5 { height: 36rpx; }
+.sk-strip-legend { margin-top: 12rpx; }
+
+/* 四格：浪高范围 / 水温范围 / 风力 / 评分（与 hero-grid 同构） */
+.sk-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 8rpx 0;
+  padding: 10rpx 0;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.sk-hero-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  padding: 2rpx 4rpx;
+}
+.sk-cell-val { width: 64%; height: 24rpx; border-radius: 8rpx; }
+.sk-cell-val.is-lg { height: 30rpx; }
+.sk-cell-label { width: 48%; height: 14rpx; border-radius: 6rpx; }
+
+/* 更新行 + 洞察行 + 海况行 */
+.sk-hero-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12rpx 0 10rpx;
+}
+.sk-hero-insight {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx;
+  margin-bottom: 10rpx;
+  border-radius: 14rpx;
+  background: rgba(255, 255, 255, 0.12);
+}
+.sk-hero-chip { height: 30rpx; border-radius: 20rpx; }
+.sk-chip-1 { width: 22%; }
+.sk-chip-2 { width: 34%; }
+.sk-chip-3 { width: 22%; }
+
+/* ── 白卡内的结构化占位 ── */
 .sk-metric-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1796,7 +2071,14 @@
   width: calc((100% - 36rpx) / 4);
   height: 84rpx;
 }
-/* 行程卡占位：两张并排，与真实布局一一对应 */
+/* 实况细项：核心 4 项 + 展开更多 */
+.sk-more-toggle {
+  width: 120rpx;
+  height: 22rpx;
+  margin: 18rpx auto 2rpx;
+  border-radius: 11rpx;
+}
+/* 出钓行程卡占位：两张并排 + 折叠条 + 节奏轨道 + 图例 */
 .sk-trip-row {
   display: flex;
   margin-top: 8rpx;
@@ -1812,28 +2094,17 @@
   margin-top: 16rpx;
   border-radius: 12rpx;
 }
-/* 逐小时浪况占位 */
-.sk-wave-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8rpx;
-  height: 108rpx;
-  margin-top: 12rpx;
-}
-.sk-wave-bar {
-  flex: 1;
-  height: 68%;
-  border-radius: 8rpx 8rpx 0 0;
-}
 .sk-timeline {
   height: 96rpx;
   margin: 18rpx 0 12rpx;
   border-radius: 18rpx;
 }
-.sk-row { display: flex; gap: 12rpx; margin-top: 8rpx; }
-.sk-tl-item { flex: 1; height: 88rpx; border-radius: 14rpx; }
-.sk-arc { height: 180rpx; margin-top: 16rpx; border-radius: 18rpx; }
-.sk-curve { height: 240rpx; margin-top: 16rpx; border-radius: 18rpx; }
+.sk-legend-row {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 8rpx;
+}
+.sk-legend-item { width: 16%; height: 18rpx; border-radius: 9rpx; }
 .sk-day-row {
   display: flex;
   align-items: center;
@@ -1843,8 +2114,11 @@
 }
 .sk-day-row:last-child { border-bottom: none; }
 
-/* 天光卡暖色底 */
-.sk-card-sun { background: #fffaf0; }
+.skeleton-wrap .loading-text {
+  display: block;
+  margin-top: 28rpx;
+  text-align: center;
+}
 
 /* ═══════════════════════════════════════════════
    潮汐标题右侧：数据来源徽标
@@ -1940,12 +2214,12 @@
 /* 行程推荐：半天 / 全天（主决策卡，逐小时色带收在其后） */
 .trip-row {
   display: flex;
-  margin-top: 4rpx;
+  margin-top: 0;
 }
 .trip-item {
   flex: 1;
   min-width: 0;
-  padding: 16rpx;
+  padding: 12rpx 14rpx;
   border-radius: 18rpx;
   background: var(--color-bg);
 }
@@ -1963,7 +2237,7 @@
 .trip-item-hours { font-size: 19rpx; color: #767676; }
 .trip-item-time {
   display: block;
-  margin-top: 6rpx;
+  margin-top: 4rpx;
   font-size: 28rpx;
   font-weight: 700;
   color: #1c2a24;
@@ -1971,13 +2245,13 @@
 .trip-item-foot {
   display: flex;
   align-items: baseline;
-  margin-top: 2rpx;
+  margin-top: 0;
 }
-.trip-item-num { font-size: 34rpx; font-weight: 800; color: #55665d; }
+.trip-item-num { font-size: 32rpx; font-weight: 800; line-height: 1.15; color: #55665d; }
 .trip-item-grade { margin-left: 8rpx; font-size: 19rpx; color: #767676; }
 .trip-item-reason {
   display: block;
-  margin-top: 2rpx;
+  margin-top: 0;
   font-size: 19rpx;
   color: #767676;
   overflow: hidden;
@@ -1996,8 +2270,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12rpx;
-  padding: 10rpx 0 2rpx;
+  margin-top: 6rpx;
+  padding: 6rpx 0 0;
 }
 .band-toggle-label {
   font-size: 24rpx;
@@ -2006,58 +2280,10 @@
 }
 .band-toggle-btn { font-size: 22rpx; color: var(--color-primary); }
 
-/* 逐小时浪况 */
-.wt-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 3rpx;
-  margin-top: 10rpx;
-}
-.wt-col {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.wt-wind {
-  height: 22rpx;
-  font-size: 16rpx;
-  line-height: 22rpx;
-  color: #93a29a;
-}
-.wt-track {
-  width: 100%;
-  height: 96rpx;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.wt-bar {
-  width: 68%;
-  min-height: 4rpx;
-  border-radius: 6rpx 6rpx 0 0;
-  background: linear-gradient(180deg, #8cc6dd, #b6dcea);
-  transition: height 0.24s ease;
-}
-.wt-hour {
-  height: 20rpx;
-  font-size: 16rpx;
-  line-height: 20rpx;
-  color: #93a29a;
-}
-.wt-tip {
-  display: block;
-  margin-top: 6rpx;
-  font-size: 19rpx;
-  color: #93a29a;
-  text-align: right;
-}
-
 .band-row {
   display: flex;
   align-items: flex-end;
-  margin-top: 16rpx;  gap: 4rpx;
+  margin-top: 10rpx;  gap: 4rpx;
 }
 .band-col {
   flex: 1;
@@ -2132,14 +2358,14 @@
 .wd-metrics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 18rpx 0;
-  padding: 6rpx 0 2rpx;
+  gap: 12rpx 0;
+  padding: 2rpx 0 0;
 }
 .wd-metric {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4rpx;
+  gap: 2rpx;
 }
 .wd-metric-val {
   display: flex;
@@ -2156,6 +2382,23 @@
   margin-left: 3rpx;
 }
 .wd-metric-label { font-size: 20rpx; color: #8b988f; }
+/* 展开更多 / 收起 */
+.wd-more-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  margin-top: 2rpx;
+  padding: 2rpx 0 0;
+}
+.wd-more-text { font-size: 21rpx; color: #1a7f5a; font-weight: 600; }
+.wd-more-arrow {
+  font-size: 24rpx;
+  line-height: 1;
+  color: #1a7f5a;
+  transition: transform 0.2s ease;
+}
+.wd-more-arrow.is-up { transform: rotate(-90deg); }
 
 /* 未来 7 天列表 */
 .wd-day {
@@ -2245,7 +2488,16 @@
   background: #f2f6f4;
   border-radius: 100rpx;
   padding: 4rpx 14rpx;
+  white-space: nowrap;
 }
+/* 4 级及以上风标红提醒（不利于沙滩远投） */
+.wd-badge.is-warn {
+  color: #d9434a;
+  background: rgba(232, 85, 85, 0.10);
+}
+.wd-badge-score.is-good { color: #1a7f5a; background: #e8f6ef; }
+.wd-badge-score.is-ok   { color: #b8860b; background: #fbf3df; }
+.wd-badge-score.is-bad  { color: #7c8a85; background: #f2f6f4; }
 
 /* 选中日概览：从「未来 7 天」拆到逐小时区块 */
 .wd-brief {
@@ -2294,3 +2546,56 @@
 .wd-cell { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; }
 .wd-cell-label { font-size: 21rpx; color: #96a29c; }
 .wd-cell-val { font-size: 22rpx; color: #2b3a31; font-weight: 600; }
+
+/* ── 潮汐波形融合进天气动画卡（深色底，不与上方数据重叠） ────────── */
+.hero-wave {
+  position: relative;
+  margin-top: 2rpx;
+}
+.hero-wave-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2rpx 4rpx 10rpx;
+}
+.hero-wave-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 24rpx;
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  color: rgba(255, 255, 255, 0.92);
+}
+.hero-wave-src {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+/* 深色底上的图表配色：网格、坐标轴、极值标注改为浅色 */
+.hero-wave .tide-chart-body {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-radius: 16rpx;
+}
+.hero-wave .chart-gridline {
+  background: rgba(255, 255, 255, 0.16);
+}
+.hero-wave .yaxis-label,
+.hero-wave .xaxis-label {
+  color: rgba(255, 255, 255, 0.5);
+}
+.hero-wave .chart-point-tick {
+  background: #0d5c42;
+  border-color: #6ee7b7;
+}
+.hero-wave .chart-extreme-time {
+  color: #f2fbf7;
+}
+.hero-wave .chart-extreme-val {
+  color: rgba(255, 255, 255, 0.72);
+}
+/* 海水填充在深色底上加深一档，避免与背景糊在一起 */
+.hero-wave .sea-water {
+  background: linear-gradient(180deg, rgba(120, 210, 235, 0.26) 0%, rgba(120, 210, 235, 0.15) 45%, rgba(120, 210, 235, 0.06) 100%);
+  box-shadow: inset 0 2rpx 0 rgba(150, 225, 245, 0.3);
+}

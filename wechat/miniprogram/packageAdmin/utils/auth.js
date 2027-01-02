@@ -16,7 +16,7 @@ export function getMe(force = false) {
         cached = res;
         wx.setStorageSync(STORAGE_KEY, res);
         const app = getApp();
-        // 使用独立字段，避免覆盖 GoCasting 主包的 permissions（checkPermission 的结果）
+        // 使用独立字段，避免覆盖沙滩远投助手 主包的 permissions（checkPermission 的结果）
         app.globalData.castingUser = res.user;
         app.globalData.castingPermissions = res.permissions || {};
         return res;

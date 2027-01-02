@@ -2,7 +2,7 @@
 const apiCache = require('../../utils/apiCache');
 const scoreCore = require('../../utils/goScore');
 const tideUtils = require('../../utils/tideUtils');
-const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
+const { buildCurveSvg, yAtX, seaWaveSpec, withDayClose } = require('../../utils/tideChart');
 const savedPlaces = require('../../utils/savedPlaces');
 const pullRefresh = require('../../utils/pullRefresh');
 const perf = require('../../utils/perf');
@@ -109,11 +109,13 @@ function buildChartPoints(tideChart24h) {
   const { axisMin, axisMax } = calcAxis(minL, maxL);
   const range = axisMax - axisMin;
   const PLOT_H = CHART_H_RPX - CHART_PAD_TOP_RPX - CHART_PAD_BOTTOM_RPX;
-  const n = tideChart24h.length - 1;
   const points = tideChart24h.map((t, i) => {
     const yPx = CHART_PAD_TOP_RPX + (1 - (t.level - axisMin) / range) * PLOT_H;
+    // 横坐标按真实时刻落在 0-24 小时轴上（24 个整点是 00:00-23:00）
+    const mins = hhmmToMin(t.timeStr);
+    const hour = mins != null ? mins / 60 : i;
     return {
-      x: parseFloat((CHART_X_PAD + (i / n) * (100 - CHART_X_PAD * 2)).toFixed(2)),
+      x: parseFloat((CHART_X_PAD + (Math.max(0, Math.min(24, hour)) / 24) * (100 - CHART_X_PAD * 2)).toFixed(2)),
       y: parseFloat((yPx / CHART_H_RPX * 100).toFixed(2)),
       timeStr: t.timeStr, level: t.level,
     };
@@ -121,13 +123,22 @@ function buildChartPoints(tideChart24h) {
   return { points, axisMin, axisMax, minLevel: minL, maxLevel: maxL };
 }
 
+// 小时（0-24）→ 横轴百分比（与 buildChartPoints 一致）
+function xOfHour(hour) {
+  const h = Math.max(0, Math.min(24, hour));
+  return parseFloat((CHART_X_PAD + (h / 24) * (100 - CHART_X_PAD * 2)).toFixed(1));
+}
+
 function markExtremePoints(chartPoints, extremes) {
   return (extremes || []).map(ext => {
-    const match = chartPoints.reduce((best, pt) =>
-      Math.abs(pt.level - ext.level) < Math.abs((best?.level ?? 999) - ext.level) ? pt : best, null);
-    if (!match) return null;
-    const edge = match.x < 12 ? 'chart-extreme-start' : (match.x > 88 ? 'chart-extreme-end' : '');
-    return { ...ext, x: match.x, y: match.y, edge };
+    // 按极值时刻定位到曲线上（按潮高找最近整点会与真实时间差半小时）
+    const mins = hhmmToMin(ext.timeStr);
+    if (mins == null || !chartPoints || !chartPoints.length) return null;
+    const x = xOfHour(mins / 60);
+    const y = yAtX(chartPoints, x);
+    if (y == null) return null;
+    const edge = x < 12 ? 'chart-extreme-start' : (x > 88 ? 'chart-extreme-end' : '');
+    return { ...ext, x, y, edge };
   }).filter(Boolean);
 }
 
@@ -182,6 +193,7 @@ Page({
     dayChartAxisMin: 0,
     dayChartAxisMax: 6,
     dayCurrentPointX: -1,
+    dayCurrentPointY: null,
     seaLevelY: null,
     seaWaveAmp: 12,
     seaWaveDur: 3,
@@ -205,9 +217,6 @@ Page({
   },
 
   onShow() {
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     // 开启「转发给好友 / 分享到朋友圈」菜单
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this._chartRect = null;
@@ -473,7 +482,10 @@ Page({
     const day = days[idx];
     if (!day) return;
 
-    const tideChart = day.tideChart || [];
+    // 曲线用次日 00:00 补 24:00 终点，铺满 0–24 时轴（逐时表只有 00–23 整点）
+    const nextDay = days[idx + 1];
+    const nextFirst = nextDay && nextDay.tideChart && nextDay.tideChart[0];
+    const tideChart = withDayClose(day.tideChart || [], nextFirst ? nextFirst.level : null);
     const extremes  = day.extremes  || [];
     const hourly    = day.hourly    || [];
     // 浪况柱按当日最大值归一，避免小浪时柱体全挤在底部
@@ -499,20 +511,23 @@ Page({
     const lowTide  = lows.length  ? Math.min(...lows)  : (day.tideLevelMin != null ? day.tideLevelMin : null);
     const tideRange = (highTide != null && lowTide != null) ? parseFloat((highTide - lowTide).toFixed(2)) : null;
 
-    // 今天才显示"现在"游标
-    const nowHour = new Date().getHours();
+    // 今天才显示"现在"游标，按分钟定位到与曲线的交点
+    const now = new Date();
+    const nowHour = now.getHours();
+    const nowMin = nowHour * 60 + now.getMinutes();
     // 逐小时浪况图的"现在"竖线位置（仅今天）
     const nowWaveLeft = (day.isToday && hourly.length)
       ? parseFloat((((Math.min(nowHour, hourly.length - 1) + 0.5) / hourly.length) * 100).toFixed(2))
       : -1;
     const dayCurrentPointX = day.isToday
-      ? parseFloat((CHART_X_PAD + (Math.min(nowHour, 23) / 23) * (100 - CHART_X_PAD * 2)).toFixed(1))
+      ? xOfHour(Math.min(nowMin / 60, 24))
       : -1;
     // 海面波浪：仅今天显示，振幅/周期随当前浪高变化
     const todayHourly = day.hourly || [];
     const nowWave = todayHourly[Math.min(nowHour, 23)];
     const seaWave = seaWaveSpec(nowWave ? nowWave.waveHeight : (day.waveHeightMax || null));
-    const seaLevelY = hasTide && dayCurrentPointX >= 0 ? yAtX(points, dayCurrentPointX) : null;
+    const dayCurrentPointY = hasTide && dayCurrentPointX >= 0 ? yAtX(points, dayCurrentPointX) : null;
+    const seaLevelY = dayCurrentPointY;
 
     // 天气 / 日月 / 海况概览
     const w = this.data.weatherByDate[day.date] || null;
@@ -571,6 +586,7 @@ Page({
       dayChartAxisMin: axisMin,
       dayChartAxisMax: axisMax,
       dayCurrentPointX,
+      dayCurrentPointY,
       seaLevelY,
       seaWaveAmp: seaWave.amp,
       seaWaveDur: seaWave.dur,

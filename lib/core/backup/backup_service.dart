@@ -151,7 +151,7 @@ class BackupService {
 
       final tempDir = await getTemporaryDirectory();
       final date = DateTime.now().toIso8601String().split('T').first;
-      final fileName = 'GoCasting_Backup_$date.gcbak';
+      final fileName = '沙滩远投助手_Backup_$date.gcbak';
       final outputPath = p.join(tempDir.path, fileName);
       final outputFile = File(outputPath);
       await outputFile.writeAsBytes(zipData);
@@ -164,7 +164,7 @@ class BackupService {
 
   /// 通过系统分享面板分享备份文件
   Future<void> shareBackup(String filePath) async {
-    await Share.shareXFiles([XFile(filePath)], subject: 'GoCasting Backup');
+    await Share.shareXFiles([XFile(filePath)], subject: '沙滩远投助手 Backup');
   }
 
   /// 读取备份文件的清单信息（不恢复，仅预览）

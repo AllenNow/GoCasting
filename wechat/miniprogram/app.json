@@ -21,6 +21,9 @@
     "pages/admin/guide-edit/guide-edit",
     "pages/admin/competition-edit",
     "pages/admin/api-usage",
+    "pages/admin/like-records",
+    "pages/admin/like-target",
+    "pages/admin/admin-menu",
     "pages/admin/species-edit",
     "pages/admin/feedback-review",
     "pages/permission/manage",
@@ -28,7 +31,6 @@
     "pages/disclaimer/disclaimer"
   ],
   "tabBar": {
-    "custom": true,
     "color": "#999999",
     "selectedColor": "#1a7f5a",
     "backgroundColor": "#ffffff",
@@ -36,23 +38,33 @@
     "list": [
       {
         "pagePath": "pages/weather/weather",
-        "text": "潮汐天气"
+        "text": "潮汐天气",
+        "iconPath": "images/tab/weather.png",
+        "selectedIconPath": "images/tab/weather-active.png"
       },
       {
         "pagePath": "pages/gear/gear",
-        "text": "装备"
+        "text": "装备",
+        "iconPath": "images/tab/gear.png",
+        "selectedIconPath": "images/tab/gear-active.png"
       },
       {
         "pagePath": "pages/competition/competition",
-        "text": "榜单"
+        "text": "榜单",
+        "iconPath": "images/tab/rank.png",
+        "selectedIconPath": "images/tab/rank-active.png"
       },
       {
         "pagePath": "pages/fishing-log/fishing-log",
-        "text": "钓况"
+        "text": "钓况",
+        "iconPath": "images/tab/catch.png",
+        "selectedIconPath": "images/tab/catch-active.png"
       },
       {
         "pagePath": "pages/profile/profile",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "images/tab/profile.png",
+        "selectedIconPath": "images/tab/profile-active.png"
       }
     ]
   },
@@ -60,7 +72,7 @@
     "backgroundColor": "#f4f6f4",
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#1a7f5a",
-    "navigationBarTitleText": "GoCasting",
+    "navigationBarTitleText": "沙滩远投助手",
     "navigationBarTextStyle": "white"
   },
   "permission": {
@@ -91,6 +103,7 @@
   "__usePrivacyCheck__": true,
   "usingComponents": {
     "privacy-popup": "/components/privacy-popup/index",
-    "help-bubble": "/components/help-bubble/index"
+    "help-bubble": "/components/help-bubble/index",
+    "like-button": "/components/like-button/index"
   }
 }

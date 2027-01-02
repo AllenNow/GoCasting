@@ -1,7 +1,9 @@
-import json
+import json, os
 
-reels = json.load(open('/Users/mac/GoCasting/assets/data/surf_reels_reference.json'))['reels']
-rods  = json.load(open('/Users/mac/GoCasting/assets/data/surf_rods_reference.json'))['rods']
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+reels = json.load(open(os.path.join(ROOT, 'assets/data/surf_reels_reference.json')))['reels']
+rods  = json.load(open(os.path.join(ROOT, 'assets/data/surf_rods_reference.json')))['rods']
 
 def slim_reel(r):
     keys = ['brand','model','size','gear_ratio','max_drag_lb','line_capacity_yds',
@@ -54,7 +56,7 @@ exports.main = async (event, context) => {
 };
 '''
 
-with open('/Users/mac/GoCasting/wechat/cloudfunctions/seedReferenceData/index.js', 'w') as f:
+with open(os.path.join(ROOT, 'wechat/cloudfunctions/seedReferenceData/index.js'), 'w') as f:
     f.write(code)
 
 print(f'Written: reels={len(r2)}, rods={len(d2)}')

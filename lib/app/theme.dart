@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// GoCasting 应用主题 — Material 3, 海洋蓝色系
+/// 沙滩远投助手 应用主题 — Material 3, 海洋蓝色系
 class AppTheme {
   AppTheme._();
 

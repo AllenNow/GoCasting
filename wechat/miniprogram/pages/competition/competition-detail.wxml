@@ -77,6 +77,20 @@
       </view>
       <text wx:if="{{ competition.description }}" class="comp-desc">{{ competition.description }}</text>
 
+      <!-- 榜单「顶」：仅代表支持，不影响比赛名次 -->
+      <view class="comp-top-row">
+        <like-button
+          liked="{{ topped }}"
+          count="{{ topCount }}"
+          label="顶"
+          active-label="已顶"
+          disabled="{{ topBusy }}"
+          bind:change="onTopTap"
+        />
+        <text class="comp-top-tip">仅代表支持，不影响名次</text>
+        <text wx:if="{{ isSuperAdmin }}" class="comp-top-admin" catchtap="openTopAdmin">查看顶记录 ›</text>
+      </view>
+
       <!-- 我的成绩：按微信昵称匹配钓友昵称，匹配上才展示，避免打扰其他人 -->
       <view wx:if="{{ myEntry }}" class="my-entry-card" bindtap="openEntryDetail" data-id="{{ myEntry.id }}">
         <view class="my-entry-left">
@@ -213,6 +227,19 @@
               <text class="entry-main-stat">{{ item.lengthDisplay }}</text>
               <text wx:if="{{ item.total_weight_g }}" class="entry-sub-stat">{{ item.weightDisplay }}</text>
               <text wx:else class="entry-sub-stat entry-sub-pending">重量待定</text>
+              <view class="entry-like-wrap">
+                <like-button
+                  small="{{ true }}"
+                  liked="{{ item.liked }}"
+                  count="{{ item.like_count }}"
+                  label="赞"
+                  active-label="已赞"
+                  disabled="{{ item.likeBusy }}"
+                  item-id="{{ item.id }}"
+                  data-id="{{ item.id }}"
+                  bind:change="onEntryLike"
+                />
+              </view>
             </view>
             <text class="entry-arrow">›</text>
           </view>
@@ -451,6 +478,20 @@
           <text class="detail-stat-value">{{ detailEntry.weightDisplay }}</text>
           <text class="detail-stat-label">重量</text>
         </view>
+      </view>
+
+      <!-- 点赞反馈（仅内容认可，不影响名次） -->
+      <view class="detail-like-row">
+        <like-button
+          liked="{{ detailEntry.liked }}"
+          count="{{ detailEntry.like_count }}"
+          label="赞"
+          active-label="已赞"
+          disabled="{{ detailEntry.likeBusy }}"
+          bind:change="onDetailLike"
+        />
+        <text class="detail-like-tip">仅代表认可，不影响名次</text>
+        <text wx:if="{{ isSuperAdmin }}" class="detail-like-admin" catchtap="openEntryLikeAdmin">查看点赞明细 ›</text>
       </view>
 
       <!-- 信息列表 -->

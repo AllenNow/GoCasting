@@ -11,9 +11,11 @@ const TIDE_FORECAST_DAYS   = 7;                       // 默认只预取未来7�
 const STATION_MAX_DIST_KM  = 150;                     // 验潮站距离上限，过远不采用
 const STATION_TTL_MS       = 30 * 24 * 60 * 60 * 1000; // 站点缓存30天
 const NEGATIVE_TTL_MS      = 7 * 24 * 60 * 60 * 1000;  // 无站点负缓存7天
-const TIDE_TTL_MS          = 6 * 60 * 60 * 1000;       // 今天：逐日潮汐缓存6小时
-const TIDE_TTL_FUTURE_MS   = 24 * 60 * 60 * 1000;      // 未来日期：24小时（当日潮汐表一天内不变）
+const TIDE_TTL_MS          = 24 * 60 * 60 * 1000;      // 今天：天文预报表当日不变，缓存24小时
+const TIDE_TTL_FUTURE_MS   = 72 * 60 * 60 * 1000;      // 未来日期：72小时（出钓排期足够，预报表日间变化极小）
+const TIDE_EMPTY_TTL_MS    = 60 * 60 * 1000;           // 空结果负缓存1小时，避免异常空返回被反复重试
 const ARCHIVE_RETENTION_DAYS = 30;                     // 历史存档保留30天
+const LAST_STATION_TTL_MS  = 60 * 24 * 60 * 60 * 1000; // 上次成功站点保留60天（覆盖存档期）
 const PRUNE_MARKER_TTL_MS  = 24 * 60 * 60 * 1000;      // 每站每天最多清理一次
 const CACHE_COLLECTION     = 'api_cache';              // 复用既有缓存集合
 
@@ -144,7 +146,10 @@ async function cacheGet(db, key) {
   try {
     const res = await db.collection(CACHE_COLLECTION).where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
-    const payload = res.data[0].data;
+    const doc = res.data[0];
+    // 云数据库 set({ data: {...} }) 写入后字段平铺在文档顶层；
+    // 同时兼容可能带一层 .data 的历史文档结构
+    const payload = (doc.data && doc.data.__payload) ? doc.data : doc;
     if (!payload || !payload.__payload) return null;
     if (payload.expireAt && new Date(payload.expireAt) < new Date()) return null;
     return payload.value;
@@ -231,8 +236,11 @@ function interpolateDayHourly(extremes) {
   const hasPair = pts.length >= 2;
   const nextL = hasPair ? last.l - (last.l - pts[pts.length - 2].l) : last.l;
   const nextH = hasPair ? last.h + Math.max(3, last.h - pts[pts.length - 2].h) : 24;
-  // 首极值之前同理向前对称延伸，避免曲线开头也出现平段
-  const prevL = hasPair ? first.l - (pts[1].l - first.l) : first.l;
+  // 首极值之前的极值与 pts[1] 同为相反类型（半日潮同类极值高度接近），取 pts[1] 的高度。
+  // 不能用 first→pts[1] 的摆幅外推：首极值若是高潮，会把前一个低潮算成
+  // first - (pts[1] - first) = 2*高潮 - 低潮，得到远高于当日高潮的假极值，
+  // 把 00:00 附近曲线抬到 8m+，并连带虚增纵轴上限与潮差。
+  const prevL = hasPair ? pts[1].l : first.l;
   const prevH = hasPair ? first.h - Math.max(3, pts[1].h - first.h) : 0;
 
   const out = [];
@@ -294,27 +302,69 @@ async function geoGet(cfg, path) {
   }
 }
 
+// ── 上次成功解析的验潮站：站点解析失败时用它继续读历史存档 ──────
+// 与 resolveStation 的负缓存分开：负缓存是「这个网格没有站」，这里是「这个网格曾经有站」
+function stationGridKey(lat, lon) {
+  const sLat = (Math.round(lat / 0.5) * 0.5).toFixed(1);
+  const sLon = (Math.round(lon / 0.5) * 0.5).toFixed(1);
+  return `qwt_last_station_${sLat}_${sLon}`;
+}
+
+async function rememberStation(db, lat, lon, station) {
+  if (!station || !station.id) return;
+  await cacheSet(db, stationGridKey(lat, lon), {
+    id: station.id,
+    name: station.name,
+    lat: station.lat,
+    lon: station.lon,
+    distanceKm: station.distanceKm,
+  }, LAST_STATION_TTL_MS);
+}
+
+async function lastKnownStation(db, lat, lon) {
+  const cached = await cacheGet(db, stationGridKey(lat, lon));
+  if (!cached || !cached.id) return null;
+  return { ...cached, fromFallback: true };
+}
+
 async function resolveStation(db, cfg, lat, lon) {
-  // 1) 官方列表优先
-  const local = nearestListedStation(lat, lon);
-  if (local && local.distanceKm <= STATION_MAX_DIST_KM) return local;
+  const sLat = (Math.round(lat / 0.5) * 0.5).toFixed(1);
+  const sLon = (Math.round(lon / 0.5) * 0.5).toFixed(1);
+  const cacheKey = `qwt_station_${sLat}_${sLon}`;
+
+  // 0.5° 网格缓存优先：同一网格固定同一验潮站，避免按原始坐标选站导致缓存碎片
+  const cached = await cacheGet(db, cacheKey);
+  if (cached) {
+    if (cached.__none) return null;   // 负缓存：附近确实没有可用站点
+    if (cached.id) {
+      const dist = cached.lat != null && cached.lon != null
+        ? round2(haversineKm(lat, lon, cached.lat, cached.lon))
+        : cached.distanceKm;
+      return { ...cached, distanceKm: dist };
+    }
+  }
+
+  // 1) 官方列表优先（按网格中心就近匹配，展示距离仍按用户真实坐标计算）
+  const local = nearestListedStation(Number(sLat), Number(sLon));
+  if (local && local.distanceKm <= STATION_MAX_DIST_KM) {
+    const station = {
+      ...local,
+      distanceKm: round2(haversineKm(lat, lon, local.lat, local.lon)),
+    };
+    await cacheSet(db, cacheKey, station, STATION_TTL_MS);
+    rememberStation(db, lat, lon, station);
+    return station;
+  }
   // 深入内陆（离最近验潮站 > 400km）时潮汐无参考意义，直接降级
-  if (!local || local.distanceKm > 400) return null;
+  if (!local || local.distanceKm > 400) {
+    await cacheSet(db, cacheKey, { __none: true }, NEGATIVE_TTL_MS);
+    return null;
+  }
 
   // 2) 列表无覆盖（远海/新建站）时走 GeoAPI；可按需彻底关闭
   //    优先 POI 范围搜索（50km 内按距离返回），无结果再用 POI 搜索补 50–150km；
   //    结果按 0.5° 网格缓存，失败不缓存（下次再试）
   if (String(process.env.QWEATHER_GEO_FALLBACK || '').toLowerCase() === 'off') return null;
-
-  const sLat = (Math.round(lat / 0.5) * 0.5).toFixed(1);
-  const sLon = (Math.round(lon / 0.5) * 0.5).toFixed(1);
-  const cacheKey = `qwt_station_${sLat}_${sLon}`;
-
-  const cached = await cacheGet(db, cacheKey);
-  if (cached) {
-    if (cached.__none) return null;   // 负缓存：附近确实没有可用站点
-    if (cached.id) return cached;
-  }
 
   let candidates = [];
   let geoOk = false;
@@ -368,6 +418,7 @@ async function resolveStation(db, cfg, lat, lon) {
   }
 
   await cacheSet(db, cacheKey, best, STATION_TTL_MS);
+  rememberStation(db, lat, lon, best);
   return best;
 }
 
@@ -376,45 +427,61 @@ function tideDocKey(siteId, dk) {
   return `qwt_tide_${siteId}_${dk.replace(/-/g, '')}`;
 }
 
-async function fetchTideDay(db, cfg, siteId, dk, ttlMs) {
+// 同一实例内按 站+日期 合并并发请求，避免多处同时过期时重复计费
+const tideInflight = new Map();
+
+async function fetchTideDay(db, cfg, siteId, dk, ttlMs, force) {
   const cacheKey = tideDocKey(siteId, dk);
-  const cached = await cacheGet(db, cacheKey);
-  if (cached) return cached;
-
-  const json = await apiGet(cfg, `/v7/ocean/tide?location=${encodeURIComponent(siteId)}&date=${dk.replace(/-/g, '')}`);
-
-  const extremes = (Array.isArray(json.tideTable) ? json.tideTable : [])
-    .map(t => {
-      const level = parseFloat(t.height);
-      const timeStr = fxTimeToHHMM(t.fxTime);
-      if (!timeStr || !Number.isFinite(level)) return null;
-      const isHigh = t.type === 'H';
-      return {
-        type: isHigh ? 'high' : 'low',
-        timeStr,
-        level: round2(level),
-        label: isHigh ? '高潮' : '低潮',
-        icon: isHigh ? '⬆️' : '⬇️',
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => hhmmToHours(a.timeStr) - hhmmToHours(b.timeStr));
-
-  const hourly = (Array.isArray(json.tideHourly) ? json.tideHourly : [])
-    .map(h => {
-      const level = parseFloat(h.height);
-      const timeStr = fxTimeToHHMM(h.fxTime);
-      if (!timeStr || !Number.isFinite(level)) return null;
-      return { timeStr, level: round2(level) };
-    })
-    .filter(Boolean);
-
-  const day = { extremes, hourly, fetchedAt: new Date().toISOString() };
-  // 空结果不写缓存，避免一次异常被缓存 6 小时（空缓存陷阱）
-  if (extremes.length || hourly.length) {
-    await cacheSet(db, cacheKey, day, ttlMs || TIDE_TTL_MS);
+  if (!force) {
+    const cached = await cacheGet(db, cacheKey);
+    if (cached) return cached;
   }
-  return day;
+
+  const inflightKey = force ? `${siteId}_${dk}_force_${Date.now()}` : `${siteId}_${dk}`;
+  const pending = force ? null : tideInflight.get(inflightKey);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const json = await apiGet(cfg, `/v7/ocean/tide?location=${encodeURIComponent(siteId)}&date=${dk.replace(/-/g, '')}`);
+
+    const extremes = (Array.isArray(json.tideTable) ? json.tideTable : [])
+      .map(t => {
+        const level = parseFloat(t.height);
+        const timeStr = fxTimeToHHMM(t.fxTime);
+        if (!timeStr || !Number.isFinite(level)) return null;
+        const isHigh = t.type === 'H';
+        return {
+          type: isHigh ? 'high' : 'low',
+          timeStr,
+          level: round2(level),
+          label: isHigh ? '高潮' : '低潮',
+          icon: isHigh ? '⬆️' : '⬇️',
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => hhmmToHours(a.timeStr) - hhmmToHours(b.timeStr));
+
+    const hourly = (Array.isArray(json.tideHourly) ? json.tideHourly : [])
+      .map(h => {
+        const level = parseFloat(h.height);
+        const timeStr = fxTimeToHHMM(h.fxTime);
+        if (!timeStr || !Number.isFinite(level)) return null;
+        return { timeStr, level: round2(level) };
+      })
+      .filter(Boolean);
+
+    const day = { extremes, hourly, fetchedAt: new Date().toISOString() };
+    if (extremes.length || hourly.length) {
+      await cacheSet(db, cacheKey, day, ttlMs || TIDE_TTL_MS);
+    } else {
+      // 空结果做短负缓存：避免上游异常/无潮汐表时每次回源都重复请求
+      await cacheSet(db, cacheKey, { ...day, empty: true }, TIDE_EMPTY_TTL_MS);
+    }
+    return day;
+  })().finally(() => { tideInflight.delete(inflightKey); });
+
+  tideInflight.set(inflightKey, task);
+  return task;
 }
 
 // 读取历史存档：与缓存共用同一份文档，但忽略 expireAt
@@ -425,7 +492,8 @@ async function readTideArchive(db, siteId, dk) {
       .limit(1)
       .get();
     if (!res.data.length) return null;
-    const payload = res.data[0].data;
+    const doc = res.data[0];
+    const payload = (doc.data && doc.data.__payload) ? doc.data : doc;
     if (!payload || !payload.__payload) return null;
     return payload.value;
   } catch (e) {
@@ -525,12 +593,23 @@ async function enhanceTide({ db, lat, lon, allDays, todayIdx, now, days }) {
     if (!cfg) return { meta: { ...modelMeta, label: '模型推算', reason: '未配置和风天气凭据' } };
 
     const base = now instanceof Date ? now : new Date();
-    const station = await resolveStation(db, cfg, lat, lon).catch(() => null);
+    let station = await resolveStation(db, cfg, lat, lon).catch(() => null);
+    let stationFallback = false;
+    // 站点解析失败（GeoAPI 抖动、负缓存、坐标临时越界）时，回退到该网格上次成功的站点，
+    // 至少保证历史存档还能读到，不会把过去几天一并打成模型值
+    if (!station) {
+      station = await lastKnownStation(db, lat, lon).catch(() => null);
+      stationFallback = !!station;
+      if (station) {
+        console.warn(`[qweather-tide] 站点解析失败，回退上次站点 ${station.id}(${station.name})`);
+      }
+    }
     if (!station) return { meta: { ...modelMeta, label: '模型推算', reason: '附近无可用验潮站' } };
     const stationMeta = {
       siteId: station.id,
       siteName: station.name,
       distanceKm: station.distanceKm,
+      ...(stationFallback ? { stationFallback: true } : {}),
     };
 
     // 只取 allDays 里存在的今天及未来日期，避免为不存在的日期白调用接口
@@ -578,6 +657,13 @@ async function enhanceTide({ db, lat, lon, allDays, todayIdx, now, days }) {
       day.tideSource = 'qweather-archive';
       archiveDays++;
     });
+    // 存档命中率写进日志：过去日期回退模型时，先看是「没写档」还是「没读到档」
+    if (pastDays.length) {
+      const missDates = pastDays.filter((d, i) => !archived[i]).map(d => d.date);
+      console.log(`[qweather-tide] 存档命中 ${archiveDays}/${pastDays.length}（站 ${station.id}` +
+        `${stationFallback ? '·回退站点' : ''}）` +
+        (missDates.length ? `，缺失 ${missDates.join(',')}` : ''));
+    }
 
     if (!applied && !archiveDays) {
       const reason = firstErr
@@ -593,7 +679,9 @@ async function enhanceTide({ db, lat, lon, allDays, todayIdx, now, days }) {
     const today = todayIdx >= 0 ? allDays[todayIdx] : null;
     if (today && today.tideSource === 'qweather' && Array.isArray(today.tideChart) && today.tideChart.length) {
       const levels = today.tideChart.map(p => p.level);
-      const hour = bjParts(base).h;
+      const bjNow = new Date(base.getTime() + BJ_OFFSET_MS);
+      const hourF = bjNow.getUTCHours() + bjNow.getUTCMinutes() / 60 + bjNow.getUTCSeconds() / 3600;
+      const hour = Math.floor(hourF);
       let idx = today.tideChart.findIndex(p => p.timeStr === `${pad2(hour)}:00`);
       if (idx < 0) idx = Math.min(hour, today.tideChart.length - 1);
       // 该整点缺失时向两侧就近取一个有效值，避免回退到模型 MSL 潮位
@@ -603,12 +691,18 @@ async function enhanceTide({ db, lat, lon, allDays, todayIdx, now, days }) {
         else if (levels[idx + k] != null) level = levels[idx + k];
       }
       if (level != null) {
-        // 末位时刻补上明天 0 点，便于判断涨/退
+        // 末位时刻补上明天 0 点，便于判断涨/退与整点间插值
         if (idx >= levels.length - 1) {
           const nextDay = allDays[todayIdx + 1];
           const nextLevel = nextDay && nextDay.tideChart && nextDay.tideChart[0]
             ? nextDay.tideChart[0].level : null;
           if (nextLevel != null) levels.push(nextLevel);
+        }
+        // 在相邻整点间按当前分钟线性插值，避免整点时段内显示值滞后（最多差近 1 小时）
+        const nextLv = levels[idx + 1];
+        if (levels[idx] != null && nextLv != null) {
+          const frac = Math.max(0, Math.min(1, hourF - hour));
+          level = levels[idx] + (nextLv - levels[idx]) * frac;
         }
         current = { levels, idx: idx >= 0 ? idx : hour, level: round2(level) };
       }
@@ -637,4 +731,29 @@ async function enhanceTide({ db, lat, lon, allDays, todayIdx, now, days }) {
   }
 }
 
-module.exports = { enhanceTide, readConfig, setUsageReporter };
+// ── 超级管理员强刷：单个验潮站 + 单个日期，恰好触发 1 次和风潮汐请求 ──
+async function forceRefreshTideDay(db, siteId, dk) {
+  const cfg = readConfig();
+  if (!cfg) throw new Error('未配置和风天气凭据');
+  const cacheKey = tideDocKey(siteId, dk);
+  // 先删掉该站该日的旧缓存（含空结果负缓存），再强制回源
+  await db.collection(CACHE_COLLECTION).doc(cacheKey).remove().catch(() => {});
+  const ttl = dk === dateKey(new Date()) ? TIDE_TTL_MS : TIDE_TTL_FUTURE_MS;
+  const day = await fetchTideDay(db, cfg, siteId, dk, ttl, true);
+  const listed = STATIONS.find(s => String(s[0]) === String(siteId));
+  return {
+    ...day,
+    stationId: siteId,
+    stationName: listed ? (listed[1] || '') : '',
+    date: dk,
+    empty: !(day.extremes.length || day.hourly.length),
+  };
+}
+
+// 超级管理员按城市/坐标反查验潮站：复用线上同一套「0.5° 网格就近匹配」逻辑
+async function resolveStationByLocation(db, lat, lon) {
+  const cfg = readConfig();
+  return await resolveStation(db, cfg, lat, lon);
+}
+
+module.exports = { enhanceTide, forceRefreshTideDay, resolveStationByLocation, readConfig, setUsageReporter };

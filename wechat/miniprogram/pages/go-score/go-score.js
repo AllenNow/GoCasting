@@ -17,6 +17,8 @@ Page({
     today: '',
     currentScore: 0,
     scoreLevel: '',
+    scoreRangeText: '',
+    bestWindowText: '',
     factors: [],
     hourlyScores: [],
     vetoTip: '',
@@ -73,10 +75,24 @@ Page({
       const isStation = r.source && String(r.source.tide).indexOf('qweather') === 0;
       const srcTide = isStation ? '验潮站' : '模型推算';
       const srcLoc = r.source && r.source.location === 'default' ? '默认地点' : '当前定位';
+      const rg = r.scoreRange;
+      const scoreRangeText = rg
+        ? (Math.abs(rg.max - rg.min) < 0.05
+          ? `${Number(rg.max).toFixed(1)} 分`
+          : `${Number(rg.min).toFixed(1)}–${Number(rg.max).toFixed(1)} 分`)
+        : '';
+      const bw = r.bestWindow || (r.windows && r.windows[0]) || null;
+      const bestWindowText = bw
+        ? (bw.isAllDay
+          ? '全天'
+          : `${String(bw.startText || bw.startTime || '').slice(0, 2)}–${String(bw.endText || bw.endTime || '').slice(0, 2)}时`)
+        : '';
       this.setData({
         loading: false,
         currentScore: r.score,
         scoreLevel: r.level.label,
+        scoreRangeText,
+        bestWindowText,
         factors: r.factors,
         hourlyScores: r.hourlyScores,
         scoreHourText: (function(){

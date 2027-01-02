@@ -1,0 +1,8 @@
+<view
+  class="like-btn {{ liked ? 'is-liked' : '' }} {{ small ? 'is-sm' : '' }} {{ disabled ? 'is-disabled' : '' }}"
+  hover-class="like-btn--hover"
+  catchtap="onTap"
+>
+  <text class="like-icon">👍</text>
+  <text class="like-text">{{ text }}</text>
+</view>

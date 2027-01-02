@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'GoCasting'**
+  /// **'沙滩远投助手'**
   String get appTitle;
 
   /// No description provided for @tabHome.
@@ -2585,7 +2585,7 @@ abstract class AppLocalizations {
   /// No description provided for @invalidBackupFile.
   ///
   /// In en, this message translates to:
-  /// **'This does not appear to be a valid GoCasting backup'**
+  /// **'This does not appear to be a valid 沙滩远投助手 backup'**
   String get invalidBackupFile;
 
   /// No description provided for @gearInventory.

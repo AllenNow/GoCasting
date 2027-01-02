@@ -59,26 +59,41 @@ function buildCurveSvg(points, options) {
   const d = curvePathD(points, tx, ty);
 
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
+    // preserveAspectRatio="none"：按容器尺寸精确拉伸，不做等比留白。
+    // 默认的 xMidYMid meet 会在宽度与 viewBox 不完全等比例时居中留白，
+    // 导致曲线与按百分比定位的圆点整体错位（越靠两侧偏得越多）。
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">` +
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${sw}" ` +
-    `stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    `stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision"/></svg>`;
 
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-// 按 x 百分比线性插值出曲线上的 y 百分比（用于把游标/水位线贴到曲线上）
+// 按 x 百分比求曲线上对应的 y 百分比（用于把游标/水位线贴到曲线上）
+// 与 buildCurveSvg 使用同一条单调三次曲线：线性插值在波峰波谷附近会明显偏离实际曲线
 function yAtX(points, xPct) {
   if (!points || !points.length) return null;
-  if (points.length === 1) return points[0].y;
-  if (xPct <= points[0].x) return points[0].y;
+  if (points.length === 1) return parseFloat(Number(points[0].y).toFixed(2));
+  const first = points[0];
   const last = points[points.length - 1];
-  if (xPct >= last.x) return last.y;
+  if (xPct <= first.x) return parseFloat(Number(first.y).toFixed(2));
+  if (xPct >= last.x) return parseFloat(Number(last.y).toFixed(2));
   let i = 0;
   while (i < points.length - 2 && points[i + 1].x < xPct) i++;
-  const p1 = points[i];
-  const p2 = points[i + 1];
-  const t = p2.x === p1.x ? 0 : (xPct - p1.x) / (p2.x - p1.x);
-  return parseFloat((p1.y + (p2.y - p1.y) * t).toFixed(2));
+  const p0 = points[i];
+  const p1 = points[i + 1];
+  const h = p1.x - p0.x;
+  if (!h) return parseFloat(Number(p0.y).toFixed(2));
+  // 与 curvePathD 相同的 Hermite 切线；三次贝塞尔在 x 方向为线性参数，t 可直接按 x 求
+  const tangents = monotoneTangents(points);
+  const t = (xPct - p0.x) / h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const y = (2 * t3 - 3 * t2 + 1) * p0.y
+    + (t3 - 2 * t2 + t) * h * tangents[i]
+    + (-2 * t3 + 3 * t2) * p1.y
+    + (t3 - t2) * h * tangents[i + 1];
+  return parseFloat(y.toFixed(2));
 }
 
 // 浪高 → 海面动画参数：振幅（rpx）与周期（s）
@@ -92,4 +107,17 @@ function seaWaveSpec(waveHeight) {
   return { amp: 36, dur: 2.4 };
 }
 
-module.exports = { buildCurveSvg, yAtX, seaWaveSpec };
+// 潮汐逐时表是 00:00–23:00 的 24 个整点（没有 23:59 采样）；
+// 绘图时用次日 00:00 的潮高补一个 24:00 终点，曲线才能铺满 0–24 时轴
+function withDayClose(tideChart, closeLevel) {
+  const arr = Array.isArray(tideChart) ? tideChart.slice() : [];
+  if (!arr.length) return arr;
+  const last = arr[arr.length - 1];
+  const lv = closeLevel != null ? Number(closeLevel) : NaN;
+  if (last && last.timeStr === '23:00' && Number.isFinite(lv)) {
+    arr.push({ timeStr: '24:00', level: lv });
+  }
+  return arr;
+}
+
+module.exports = { buildCurveSvg, yAtX, seaWaveSpec, withDayClose };

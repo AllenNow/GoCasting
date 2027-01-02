@@ -5,7 +5,7 @@
     <text class="pp-title">隐私保护提示</text>
 
     <text class="pp-desc">
-      感谢使用 GoCasting。为提供潮汐天气与出钓评分等功能，我们仅在你主动使用对应功能时申请以下权限，并按照隐私政策处理相应信息：
+      感谢使用沙滩远投助手。为提供潮汐天气与出钓评分等功能，我们仅在你主动使用对应功能时申请以下权限，并按照隐私政策处理相应信息：
     </text>
 
     <view class="pp-scope">
@@ -23,7 +23,7 @@
       </view>
     </view>
 
-    <text class="pp-desc">请阅读并同意{{ contractName || '《GoCasting 隐私保护指引》' }}。</text>
+    <text class="pp-desc">请阅读并同意{{ contractName || '《沙滩远投助手 隐私保护指引》' }}。</text>
 
     <view class="pp-links">
       <text class="pp-link" bindtap="openLocalPolicy">查看隐私政策</text>

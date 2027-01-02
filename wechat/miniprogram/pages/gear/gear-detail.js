@@ -544,7 +544,7 @@ Page({
   onShareAppMessage() {
     const s = this.data.series;
     return {
-      title: s ? s.series_name + ' · 装备参考' : 'GoCasting 装备参考',
+      title: s ? s.series_name + ' · 装备参考' : '沙滩远投助手装备参考',
       path: '/pages/gear/gear-detail?id=' + (this.data.seriesId || ''),
     };
   },
@@ -552,7 +552,7 @@ Page({
   onShareTimeline() {
     const s = this.data.series;
     return {
-      title: s ? s.series_name + ' · 装备参考' : 'GoCasting 装备参考',
+      title: s ? s.series_name + ' · 装备参考' : '沙滩远投助手装备参考',
       query: 'id=' + (this.data.seriesId || ''),
     };
   },

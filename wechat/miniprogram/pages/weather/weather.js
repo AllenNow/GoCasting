@@ -8,7 +8,7 @@ const savedPlaces = require('../../utils/savedPlaces');
 const scoreCore   = require('../../utils/goScore');
 const tideUtils   = require('../../utils/tideUtils');
 const goScoreService = require('../../utils/goScoreService');
-const { buildCurveSvg, yAtX, seaWaveSpec } = require('../../utils/tideChart');
+const { buildCurveSvg, yAtX, seaWaveSpec, withDayClose } = require('../../utils/tideChart');
 const pullRefresh = require('../../utils/pullRefresh');
 const perf = require('../../utils/perf');
 const hourCurveUtil = require('../../utils/hourCurve');
@@ -23,10 +23,12 @@ const DEFAULT_PLACE = {
   isDefault: true,
 };
 
-// 上次定位快照的有效期：窗口内直接用旧坐标出首屏，避免每次冷启动都等 wx.getLocation
+// 上次使用的城市快照（坐标 + 城市名）：默认一直沿用，不再按时间过期
 const LAST_GEO_TTL_MS = 30 * 60 * 1000;
-// 后台重新定位后，位移超过该距离才重新拉数据（米）
-const LAST_GEO_RECALC_M = 1000;
+// 后台定位与上次城市相距超过该距离才认为「可能换了城市」，询问用户是否切换（米）
+const CITY_SWITCH_PROMPT_M = 8000;
+// 用户选择「保持当前」后，同一位置的重复提示抑制半径（米）
+const CITY_SWITCH_SKIP_M = 5000;
 
 // ── 月相（朔望月近似算法，不依赖接口）──────────────────────
 const SYNODIC_MONTH = 29.530588853;       // 朔望月天数
@@ -42,6 +44,33 @@ const MOON_PHASES = [
   { name: '下弦月', icon: '🌗' },
   { name: '残月', icon: '🌘' },
 ];
+
+// ── 出钓分展示辅助：一天各小时分数不同，主值用区间，副标题给最佳窗口 ──
+function heroRangeText(rg) {
+  if (!rg || rg.min == null || rg.max == null) return null;
+  const a = Number(rg.min).toFixed(1);
+  const b = Number(rg.max).toFixed(1);
+  return a === b ? b : `${a}–${b}`;
+}
+function heroWindowShort(best) {
+  if (!best) return '';
+  if (best.isAllDay) return '全天';
+  const s = String(best.startText || best.startTime || '').slice(0, 2);
+  const e = String(best.endText || best.endTime || '').slice(0, 2);
+  return s && e ? `${s}–${e}时` : '';
+}
+function heroScoreTone(v) {
+  if (v == null || !Number.isFinite(Number(v))) return 'na';
+  const n = Number(v);
+  return n >= 7 ? 'good' : n >= 4 ? 'ok' : 'bad';
+}
+
+// 潮汐状态单字简写：顶部胶囊只展示「涨 / 退 / 高 / 低」+ 潮高
+const TIDE_SHORT = { rising: '涨', falling: '退', high: '高', low: '低' };
+function tideShortOf(state) {
+  const st = state || {};
+  return st.short || TIDE_SHORT[st.value] || (st.label ? String(st.label).slice(0, 1) : '');
+}
 
 function getMoonInfo(date) {
   const days = (date.getTime() - KNOWN_NEW_MOON) / 86400000;
@@ -140,6 +169,9 @@ function buildTideConfidence(tideMeta) {
       tag:    '低置信',
       label:  '模型推算',
       detail: (tideMeta && tideMeta.reason) || '附近无可用验潮站',
+      siteName: '',
+      distanceKm: null,
+      interpolatedDays: 0,
     };
   }
   const dist = tideMeta.distanceKm;
@@ -152,6 +184,9 @@ function buildTideConfidence(tideMeta) {
     tag:    level === 'high' ? '高置信' : level === 'mid' ? '中置信' : '低置信',
     label:  `${tideMeta.siteName || '验潮站'}验潮站`,
     detail: parts.join(' · '),
+    siteName: tideMeta.siteName || '',
+    distanceKm: dist != null ? dist : null,
+    interpolatedDays: tideMeta.interpolatedDays || 0,
   };
 }
 
@@ -167,25 +202,38 @@ const AXIS_PAD_RATIO = 0.02;      // Y 轴只留 2% 数据幅度，尽量放大�
 // 非今天的日期没有“此刻”，海面动画固定取 12 时位置作基准
 const SEA_REF_HOUR = 12;
 
-// 小时 → 曲线横轴百分比（与 buildChartPoints 的 x 映射保持一致）
-function xOfHour(hour) {
-  return parseFloat((CHART_X_PAD + (Math.min(hour, 23) / 23) * (100 - CHART_X_PAD * 2)).toFixed(1));
+// 逐小时天气带几何：每小时一格，格心同时是图标中心、温度折点与整点刻度
+const STRIP_CELL_W_RPX = 112;
+// 左右只留一点点边距：卡片本身已有一层内边距，留太多会在 0 时前面空出一大块
+const STRIP_PAD_X_RPX  = 8;
+// 折点纵向范围：上方要留出「图标 + 温度」贴标的高度，下方留出圆点半径
+const STRIP_BAND_TOP    = 60;
+const STRIP_BAND_BOTTOM = 128;
+
+// rpx → px（曲线图层宽度必须用 px 写死，rpx 在 scroll-view 内容里偶发解析异常）
+let _pxPerRpx = 0;
+function pxOfRpx(v) {
+  if (!_pxPerRpx) {
+    const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    _pxPerRpx = ((info && info.windowWidth) || 375) / 750;
+  }
+  return Math.round(v * _pxPerRpx * 100) / 100;
 }
 
-// 以当日数据范围定 Y 轴，避免固定从 0 起把波形压扁
+// 小时（0-24）→ 曲线横轴百分比（与 buildChartPoints、x 轴刻度共用 24 小时口径）
+function xOfHour(hour) {
+  const h = Math.max(0, Math.min(24, hour));
+  return parseFloat((CHART_X_PAD + (h / 24) * (100 - CHART_X_PAD * 2)).toFixed(1));
+}
+
+// Y 轴固定从 0 起（潮高绝对值可直接读出），顶部仍留 2% 数据幅度避免贴边；
+// 当地基准面出现负潮高时，为避免曲线被裁掉，仍向下扩到负值
 function calcAxis(minL, maxL) {
-  const span = maxL - minL;
-  if (span <= 0.01) {
-    const flatMin = Math.max(0, Math.floor((minL - 0.5) * 10) / 10);
-    const flatMax = Math.ceil((maxL + 0.5) * 10) / 10;
-    return { axisMin: flatMin, axisMax: flatMax > flatMin ? flatMax : flatMin + 0.1 };
-  }
+  const span = Math.max(maxL - minL, 0);
   const pad = span * AXIS_PAD_RATIO;
-  let axisMin = Math.floor((minL - pad) * 10) / 10;
-  const axisMax = Math.ceil((maxL + pad) * 10) / 10;
-  // 非负数据不出现负刻度
-  if (minL >= 0 && axisMin < 0) axisMin = 0;
-  return { axisMin, axisMax: axisMax > axisMin ? axisMax : axisMin + 0.1 };
+  const axisMin = minL < 0 ? Math.floor((minL - pad) * 10) / 10 : 0;
+  const axisMax = Math.max(Math.ceil((maxL + pad) * 10) / 10, axisMin + 0.1);
+  return { axisMin, axisMax };
 }
 
 function buildChartPoints(tideChart24h) {
@@ -197,11 +245,13 @@ function buildChartPoints(tideChart24h) {
   const range = axisMax - axisMin;
   // 曲线只画在预留标注区之间的高度内，避免高低潮标注被 overflow 裁掉
   const PLOT_H = CHART_H_RPX - CHART_PAD_TOP_RPX - CHART_PAD_BOTTOM_RPX;
-  const n = tideChart24h.length - 1;
   const points = tideChart24h.map((t, i) => {
     const yPx = CHART_PAD_TOP_RPX + (1 - (t.level - axisMin) / range) * PLOT_H;
+    // 横坐标按真实时刻落在 0-24 小时轴上（24 个整点是 00:00-23:00，不能拉满整天）
+    const mins = hhmmToMin(t.timeStr);
+    const hour = mins != null ? mins / 60 : i;
     return {
-      x: parseFloat((CHART_X_PAD + (i / n) * (100 - CHART_X_PAD * 2)).toFixed(2)),
+      x: parseFloat((CHART_X_PAD + (Math.max(0, Math.min(24, hour)) / 24) * (100 - CHART_X_PAD * 2)).toFixed(2)),
       y: parseFloat((yPx / CHART_H_RPX * 100).toFixed(2)),
       timeStr: t.timeStr, level: t.level,
     };
@@ -209,14 +259,27 @@ function buildChartPoints(tideChart24h) {
   return { points, axisMin, axisMax, minLevel: minL, maxLevel: maxL };
 }
 
+// 曲线纵向百分比 → 潮高（与 buildChartPoints 的 y 映射互逆，保证读数与曲线交点一致）
+const CHART_PLOT_H_RPX = CHART_H_RPX - CHART_PAD_TOP_RPX - CHART_PAD_BOTTOM_RPX;
+function levelFromY(yPct, axisMin, axisMax) {
+  if (yPct == null || axisMin == null || axisMax == null) return null;
+  const yPx = (yPct / 100) * CHART_H_RPX;
+  const ratio = (yPx - CHART_PAD_TOP_RPX) / CHART_PLOT_H_RPX;
+  return parseFloat((axisMin + (1 - ratio) * (axisMax - axisMin)).toFixed(2));
+}
+
 function markExtremePoints(chartPoints, extremes) {
-  return extremes.map(ext => {
-    const match = chartPoints.reduce((best, pt) =>
-      Math.abs(pt.level - ext.level) < Math.abs((best?.level ?? 999) - ext.level) ? pt : best, null);
-    if (!match) return null;
+  return (extremes || []).map(ext => {
+    // 极值标注按「极值时刻」落在曲线上；按潮高找最近整点会把标注画到相邻整点，
+    // 与真实时间相差最多半小时（如 12:23 的低潮被画到 12:00）
+    const mins = hhmmToMin(ext.timeStr);
+    if (mins == null || !chartPoints || !chartPoints.length) return null;
+    const x = xOfHour(mins / 60);
+    const y = yAtX(chartPoints, x);
+    if (y == null) return null;
     // 靠近左右边缘时改变标注对齐方式，避免时间/潮高被图表裁掉
-    const edge = match.x < 12 ? 'chart-extreme-start' : (match.x > 88 ? 'chart-extreme-end' : '');
-    return { ...ext, x: match.x, y: match.y, edge };
+    const edge = x < 12 ? 'chart-extreme-start' : (x > 88 ? 'chart-extreme-end' : '');
+    return { ...ext, x, y, edge };
   }).filter(Boolean);
 }
 
@@ -393,6 +456,34 @@ function buildTimeline({ daylight, extremes, bestWindows, now }) {
   };
 }
 
+// ── 波形带上叠加的天光区间：白昼（日出→日落）+ 月照（月出→月落，可跨零点）──
+// 返回百分比区间数组，供 tide-chart-body 内绝对定位的色带使用
+function buildSkyBands(daylight, moonTimes) {
+  // 与潮汐曲线共用同一套 0-24h 横轴映射（含左右 2% 留白），色带边界才对得上时间点
+  const pct = m => parseFloat((CHART_X_PAD + (Math.max(0, Math.min(1440, m)) / 1440) * (100 - CHART_X_PAD * 2)).toFixed(2));
+  const wPct = m => parseFloat(((Math.max(0, Math.min(1440, m)) / 1440) * (100 - CHART_X_PAD * 2)).toFixed(2));
+  const bands = [];
+
+  const sr = daylight && daylight.sunriseMin;
+  const ss = daylight && daylight.sunsetMin;
+  if (sr != null && ss != null && ss > sr) {
+    bands.push({ key: 'sun', type: 'sun', left: pct(sr), width: wPct(ss - sr) });
+  }
+
+  const rise = hhmmToMin(moonTimes && moonTimes.rise);
+  const set  = hhmmToMin(moonTimes && moonTimes.set);
+  if (rise != null && set != null) {
+    if (set > rise) {
+      bands.push({ key: 'moon', type: 'moon', left: pct(rise), width: wPct(set - rise) });
+    } else if (set < rise) {
+      // 跨零点：拆成 00:00→月落 与 月出→24:00 两段
+      bands.push({ key: 'moon-a', type: 'moon', left: pct(0), width: wPct(set) });
+      bands.push({ key: 'moon-b', type: 'moon', left: pct(rise), width: wPct(1440 - rise) });
+    }
+  }
+  return bands;
+}
+
 function build48hLinePoints(hourlyForecast48h, field) {
   if (!hourlyForecast48h?.length) return [];
   const vals = hourlyForecast48h.map(t => t[field]).filter(v => v != null);
@@ -513,6 +604,9 @@ function cleanCityName(v) {
 function buildDailyRows(forecast) {
   const rows = (forecast || []).slice(0, 7).map((f, i) => {
     const dateStr = f.dateStr || '';
+    // 风力可能返回区间（如 "3-4"），取最大值判断是否需要警示（≥4 级不利于远投）
+    const scaleNums = (String(f.windScaleDay || '').match(/\d+/g) || []).map(Number);
+    const windScaleMax = scaleNums.length ? Math.max.apply(null, scaleNums) : null;
     return {
       ...f,
       key: dateStr || `d${i}`,
@@ -521,6 +615,10 @@ function buildDailyRows(forecast) {
       week: dateStr ? WEEK_LABELS[new Date(`${dateStr}T12:00:00`).getDay()] : '',
       uvLabel: uvLabel(f.uvIndex),
       windText: [f.windDirDay || '', f.windScaleDay ? `${f.windScaleDay}级` : ''].filter(Boolean).join(' '),
+      windWarn: windScaleMax != null && windScaleMax >= 4,
+      tideType: '',
+      scoreText: '',
+      scoreTone: '',
     };
   });
 
@@ -549,18 +647,20 @@ function buildDailyRows(forecast) {
   return rows;
 }
 
-// 实况细项：实时天气里首页尚未展示的扩展指标
+// 实况细项：前 4 项为核心（体感/湿度/降水/能见度），其余折叠进「展开更多」
 function buildWeatherMetrics(w) {
   if (!w) return [];
   const vis = w.visibility && w.visibility !== '—' ? w.visibility : (w.vis != null ? w.vis : null);
   return [
+    // 核心：钓鱼决策最相关，默认一行展示
     { key: 'feels',    label: '体感',   value: w.feelsLike, unit: '°C' },
     { key: 'hum',      label: '湿度',   value: w.humidity,  unit: '%' },
-    { key: 'pressure', label: '气压',   value: w.pressure,  unit: 'hPa' },
-    { key: 'vis',      label: '能见度', value: vis,         unit: 'km' },
-    { key: 'cloud',    label: '云量',   value: w.cloud,     unit: '%' },
     { key: 'precip',   label: '降水',   value: w.precip,    unit: 'mm' },
+    { key: 'vis',      label: '能见度', value: vis,         unit: 'km' },
+    // 折叠：与顶部实况卡重复或低频的指标
+    { key: 'cloud',    label: '云量',   value: w.cloud,     unit: '%' },
     { key: 'dew',      label: '露点',   value: w.dew,       unit: '°C' },
+    { key: 'pressure', label: '气压',   value: w.pressure,  unit: 'hPa' },
     { key: 'wind',     label: '风速',   value: w.windSpeed, unit: 'km/h' },
   ].filter(m => m.value != null && m.value !== '');
 }
@@ -597,6 +697,7 @@ Page({
     marineUpdatedAt: null,
     weatherAgeText: '--',
     marineAgeText: '--',
+    updateAgeText: '--',   // 实况/海况合并后的更新时长（取较早的一次）
     astroAgeText: '--',
     refreshingFast: false,
     refreshingMarine: false,
@@ -623,8 +724,7 @@ Page({
     currentData: null,
 
     // ── 今日洞察（首屏）────────────────────────────────────
-    todayBestWindows: [],   // 今日最佳窗口
-    todayGrade: null,       // 今日综合评级
+    todayBestWindows: [],   // 今日鱼口窗口（服务分未就绪时作为节奏条的回退数据）
     nextTide: null,         // 下一高低潮 { label, timeStr, inText, isTomorrow }
     tideConfidence: null,   // 潮汐数据置信度 { level, tag, label, detail }
     moonInfo: null,         // 月相 { name, icon, age, isSpring }
@@ -678,6 +778,7 @@ Page({
     dayChartAxisMax: 6,
     dayWave24hPoints: [],   // 选中天24h浪高折线
     dayCurrentPointX: 0,    // 选中天当前时刻游标（仅今天显示）
+    dayCurrentPointY: null, // 游标圆点在曲线上的纵向位置（%）
     seaLevelY: null,        // 海面动画的纵向位置（%）
     seaWaveAmp: 12,          // 海面波浪振幅（rpx）
     seaWaveDur: 3,          // 海面波浪周期（s）
@@ -685,7 +786,6 @@ Page({
 
     // ── 鱼口预测 ─────────────────────────────────────────
     hourCurve: null,        // 未来 24 小时温度曲线
-    waveTrend: null,        // 选中日逐小时浪况（柱高 + 风力等级）
     hourTip: null,
     dayFishHeatmap: [],     // 选中天逐小时热力图 [{hour,score,grade,color,heightPct}]
     dayBestWindows: [],     // 选中天最佳垂钓窗口 [{startTime,endTime,duration,avgScore,reason}]
@@ -696,7 +796,10 @@ Page({
     forecast: [],
     dailyRows: [],          // 未来 7 天列表行（含温度区间色条）
     selectedDaily: null,    // 选中日对应的天气概览（从 7 天里拆出）
-    weatherMetrics: [],     // 实况细项（体感/湿度/气压/能见度…）
+    weatherMetrics: [],     // 实况细项全部指标
+    weatherMetricsCore: [], // 实况细项核心 4 项（默认展示）
+    weatherMetricsMore: [], // 实况细项折叠项（展开更多）
+    metricsExpanded: false, // 实况细项是否展开
     nearbyTip: null,        // 临近天气提示 { type, icon, text }
     gangHaiScore: 0,
 
@@ -711,11 +814,14 @@ Page({
     // ── 和风扩展：天光 / 月相 / 预警 / 降水 ────────────────
     daylight: null,         // 日出日落 + 太阳位置 + 黄金档
     moonTimes: null,        // { rise, set }
+    skyBands: [],           // 波形带上的天光色带（白昼 / 月照区间）
     qweatherFishing: null,  // 和风钓鱼指数 { level, category, text }（官方参考，不直接展示）
     goScore: null,          // 出钓指数（统一服务，页面唯一来源）
     goScoreLevel: '',
     goScoreLabel: '加载中…', // 等级 · 潮型，供海洋环境卡展示
     goScoreReady: false,
+    goScoreRange: null,     // 今日剩余 24h 出钓分区间 { min, max }
+    goScoreBest: null,      // 今日最佳窗口（副标题用）
     hourBand: [],           // 未来 12 小时出钓时机色带
     bandOpen: false,        // 逐小时色带默认收起，行程卡在前
     tripPlans: [],          // 半天 / 全天行程推荐
@@ -735,11 +841,17 @@ Page({
     // ── 日期条：全页跟随选中日 ────────────────────────────
     dayView: 'today',       // today=今天实况；forecast=选中未来日
     dayViewLabel: '',       // 选中日文案（例：明天 · 10/20）
+    waveTitle: '',          // 波形带标题（如：明天 潮差 3.2米 高 5.1/低 1.9）
+    heroMetrics: null,      // 四格指标（今天/未来同构：浪高/水温/风力/出钓）
     dayViewDate: '',        // 选中日日期（YYYY-MM-DD），用于匹配 7 天里的当日预报
     dayStripAnchor: '',     // 日期条滚动定位 id
     stripDays: [],          // 日期条（含过去 7 天 + 今天及以后）
     daySummary: null,       // 未来日的概览数据（替代实时指标）
-    dayScore: null,         // 选中日综合出钓指数
+    dayScore: null,         // 选中日综合出钓指数（全天均分）
+    dayScoreLabel: '',      // 选中日出钓等级（按最佳窗口/区间上沿判定）
+    dayScoreRange: null,    // 选中日全天出钓分区间 { min, max }
+    dayScoreBest: null,     // 选中日最佳窗口
+    weatherStrip: null,     // 逐小时天气带：{ width, cellW, padX, items, curveSrc, curveW, curveH, dots }
   },
 
   onLoad() {
@@ -846,10 +958,6 @@ Page({
   },
 
   onShow() {
-    // 同步自定义 tabBar 高亮状态
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     // 开启「转发给好友 / 分享到朋友圈」菜单
     wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     // 恢复「距下一潮」倒计时
@@ -862,7 +970,7 @@ Page({
     // 跨天：潮汐日历的 todayIdx / “今天”标签在数据生成时固化，日期一变必须整页重建
     if (this.data.marineLoaded && this._marineDayKey &&
         this._marineDayKey !== apiCache.todayKeyBJ()) {
-      this.loadAll();
+      this._rollOverDay();
       return;
     }
     // 回到页面时刷新太阳位置、时间轴游标与出钓指数
@@ -976,15 +1084,24 @@ Page({
         errorMsg: `未同意隐私授权，已显示${DEFAULT_PLACE.name}；可点击上方地点搜索其他城市`,
       });
     } else {
-      // 上次定位仍在有效期内：先用旧坐标出首屏（大概率命中本地缓存），再后台校正位置
-      const cachedGeo = forceRefresh ? null : this._readLastGeo();
-      if (cachedGeo) {
-        lat = cachedGeo.lat;
-        lon = cachedGeo.lon;
-        displayCity = null;  // 由 getWeatherBundle 返回城市名
-        this.setData({ isLocating: false });
-        // 每个页面实例只校正一次，避免「校正 → 重新加载 → 又校正」的循环
-        if (!this._geoCorrected) {
+      // 默认沿用上次使用的城市（坐标 + 城市名都持久化），首屏不等定位；
+      // 只有用户确认切换（_pendingGeo）时才改用新坐标
+      const pending = this._pendingGeo;
+      this._pendingGeo = null;
+      // 用户主动点「使用当前定位」时跳过城市快照，强制走 GPS
+      const forceLocate = this._forceLocate;
+      this._forceLocate = false;
+      const cachedPlace = forceLocate ? null : (pending || this._readLastPlace() || this._readLastGeo());
+      if (cachedPlace) {
+        lat = cachedPlace.lat;
+        lon = cachedPlace.lon;
+        displayCity = cachedPlace.name || null;
+        this.setData({
+          isLocating: false,
+          city: cachedPlace.name || this.data.city || '定位中…',
+        });
+        // 每个页面实例只校正一次；后台发现跨城市才询问用户，不自动切换
+        if (!this._geoCorrected && !pending) {
           this._geoCorrected = true;
           this._refreshGeoInBackground(seq, lat, lon);
         }
@@ -1204,14 +1321,21 @@ Page({
       // 城市名兜底：天气数据可能来自旧缓存/缺字段响应，不能让已有的城市名被空值覆盖
       const city = cleanCityName(displayCity) || cleanCityName(weatherData.city)
         || cleanCityName(this.data.city) || '当前位置';
+      const wm = buildWeatherMetrics(weatherData.current);
       this.setData({
         city,
         weather: weatherData.current,
         forecast: weatherData.forecast,
-        dailyRows: buildDailyRows(weatherData.forecast),
-        weatherMetrics: buildWeatherMetrics(weatherData.current),
+        dailyRows: this._enrichDailyRows(buildDailyRows(weatherData.forecast)),
+        weatherMetrics: wm,
+        weatherMetricsCore: wm.slice(0, 4),
+        weatherMetricsMore: wm.slice(4),
         weatherLoaded: true,
       });
+      // 记住当前城市（坐标 + 名称），下次打开直接沿用
+      if (!this.data.activePlace && city && city !== '当前位置') {
+        this._writeLastPlace({ lat, lon, name: city });
+      }
       this._syncSelectedDaily();
       this._refreshNearbyTip(atmosData ? atmosData.byDay : {});
     } else {
@@ -1314,6 +1438,7 @@ Page({
       weatherUpdatedAt: this._times.weather || null,
       marineAgeText:  ageText(this._times.marine),
       weatherAgeText: ageText(this._times.weather),
+      updateAgeText:  this._updateAgeText(),
       astroAgeText:   ageText(this._times.astro),
     });
   },
@@ -1387,13 +1512,17 @@ Page({
           this._times.weather = r._fromCache && r._cachedAt
             ? new Date(r._cachedAt).getTime() : Date.now();
           const nextForecast = d.forecast || this.data.forecast;
+          const wm = buildWeatherMetrics(d.current || this.data.weather);
           this.setData({
             weather: d.current || this.data.weather,
             forecast: nextForecast,
-            dailyRows: buildDailyRows(nextForecast),
-            weatherMetrics: buildWeatherMetrics(d.current || this.data.weather),
+            dailyRows: this._enrichDailyRows(buildDailyRows(nextForecast)),
+            weatherMetrics: wm,
+            weatherMetricsCore: wm.slice(0, 4),
+            weatherMetricsMore: wm.slice(4),
             weatherUpdatedAt: this._times.weather,
             weatherAgeText: ageText(this._times.weather),
+            updateAgeText: this._updateAgeText(),
           });
           this._syncSelectedDaily();
           this._refreshNearbyTip();
@@ -1498,6 +1627,7 @@ Page({
         this.setData({
           marineUpdatedAt: this._times.marine,
           marineAgeText: ageText(this._times.marine),
+          updateAgeText: this._updateAgeText(),
         });
         if (!isSilent) {
           wx.showToast({
@@ -1571,11 +1701,14 @@ Page({
         swellHeightMax: day.swellHeightMax,
       }));
 
+    // 补次日 00:00 作为 24:00 终点，曲线铺满 0–24 时轴（逐时表本身只有 00–23 整点）
+    const nextTideFirst = allDays[todayIdx + 1] && allDays[todayIdx + 1].tideChart && allDays[todayIdx + 1].tideChart[0];
+    const tideChartDisplay = withDayClose(tideChart24h, nextTideFirst ? nextTideFirst.level : null);
     const {
       points: chartPoints,
       axisMin, axisMax, minLevel, maxLevel,
-    } = buildChartPoints(tideChart24h);
-    const levels = tideChart24h.map(t => t.level).filter(v => v != null);
+    } = buildChartPoints(tideChartDisplay);
+    const levels = tideChartDisplay.map(t => t.level).filter(v => v != null);
     const extremePoints  = markExtremePoints(chartPoints, todayExtremes);
 
     // “现在”按数据快照时刻计算，跨天/陈旧数据时不会把当前钟点套到旧曲线上
@@ -1637,11 +1770,25 @@ Page({
     for (let i = 0; i < allDaysAnnotated.length; i++) {
       const d = allDaysAnnotated[i];
       if (!d || !d.date) continue;
+      // 当日天气：逐小时大气数据（含气温）聚合出 天气图标 + 高/低温；
+      // 历史日没有回算天气，留空即可
+      const atmosRows = Array.isArray(atmosByDay[d.date]) ? atmosByDay[d.date] : null;
+      let wxText = '';
+      if (atmosRows && atmosRows.length) {
+        const temps = atmosRows.map(r => Number(r.tempAir)).filter(Number.isFinite);
+        const midRow = atmosRows[Math.min(12, atmosRows.length - 1)] || atmosRows[0];
+        const icon = hourCurveUtil.labelIcon(midRow && midRow.wmoLabel) || '';
+        const tempTxt = temps.length
+          ? `${Math.round(Math.max.apply(null, temps))}°/${Math.round(Math.min.apply(null, temps))}°`
+          : '';
+        wxText = icon && tempTxt ? `${icon} ${tempTxt}` : (icon || tempTxt);
+      }
       stripDays.push({
         idx: i,
         key: d.date,
         weekText: i === todayIdx ? '今天' : (d.weekLabel || ''),
         dateText: `${Number(d.date.slice(5, 7))}/${Number(d.date.slice(8, 10))}`,
+        wxText,
         tideText: d.tideTypeLabel || '',
         isPast: !!d.isPast,
       });
@@ -1649,9 +1796,17 @@ Page({
 
     // 大气逐日数据只存实例字段（不参与渲染）
     this._atmosByDay = atmosByDay;
+    // 兼容旧缓存 / 旧云函数返回的 tideState（没有 short 字段）
+    const curData = currentData
+      ? Object.assign({}, currentData, {
+          tideState: Object.assign({}, currentData.tideState || {}, {
+            short: tideShortOf(currentData.tideState),
+          }),
+        })
+      : currentData;
 
     this.setData({
-      currentData, tideChart24h, chartPoints, extremePoints,
+      currentData: curData, tideChart24h: tideChartDisplay, chartPoints, extremePoints,
       seaLevelDatum,
       tideDays: Math.max(7, Math.min(10, stationDays)),
       // 潮高使用当地潮汐基准面，Y 轴从 0 起
@@ -1659,25 +1814,28 @@ Page({
       chartMaxLevel: maxLevel != null ? maxLevel : 0,
       chartAxisMin:  axisMin,
       chartAxisMax:  axisMax,
-      currentPointX:  parseFloat(((nowHour / 23) * 100).toFixed(1)),
+      currentPointX:  xOfHour(nowHour),
       todayExtremes, tomorrowExtremes,
       dailyForecast: dailyList, hourlyForecast48h: days48,
       waveBarScale: computeWaveBarScale(days48),
       gangHaiScore:   ganHaiScore,
       marineLoaded: true,
       allDays: allDaysAnnotated, todayIdx,
+      // 潮汐就绪后补全未来 7 天行的潮型与出钓等级
+      dailyRows: this._enrichDailyRows(this.data.dailyRows, allDaysAnnotated),
       stripDays,
       // 首次渲染把「今天」滚到日期条可视区，历史日在左侧
       dayStripAnchor: this.data.dayStripAnchor || `ds-${todayIdx}`,
       tideMeta,
       selectedDayIdx: selectedIdx,
       todayBestWindows: todayScores.bestWindows || [],
-      todayGrade:       todayScores.dayGrade || null,
       moonInfo,
       tideTypeInfo:     tideType,
       tideRange:        tideType ? tideType.range : null,
-      pressureNow:      pressure.now,
-      pressureTrend:    pressure.trendText,
+      pressureNow:      pressure.now != null ? Math.round(pressure.now) : null,
+      // 无 3 小时变化时不展示占位文案，避免「变化 --」噪声
+      pressureTrend:    pressure.delta == null ? '' : pressure.trendText,
+      updateAgeText:    this._updateAgeText(),
       pressureDelta:    pressure.delta,
       nextTide:         buildNextTide(todayExtremes, tomorrowExtremes, new Date()),
       tideConfidence:   buildTideConfidence(tideMeta),
@@ -1708,7 +1866,29 @@ Page({
     }
   },
 
+  // 跨天重载：零点后应用仍停留在前台时，也要整页重建，
+  // 让「今天」滚到新日期，「现在」游标从昨天的 24:00 归位到新一天曲线的 0:00
+  _rollOverDay() {
+    if (this._dayRolling) return;
+    // 重载失败时避免每秒重试：跨天重载每 60 秒最多触发一次
+    const now = Date.now();
+    if (this._lastRollAt && now - this._lastRollAt < 60 * 1000) return;
+    this._lastRollAt = now;
+    this._dayRolling = true;
+    this.loadAll().finally(() => {
+      this._dayRolling = false;
+      // 重载后强制下一拍按当前分钟重算游标与当前潮高
+      this._lastNowMinute = -1;
+    });
+  },
+
   _tickNextTide() {
+    // 跨天检测（每秒执行）：应用一直在前台跨过零点时也要及时重载
+    if (this.data.marineLoaded && this._marineDayKey &&
+        this._marineDayKey !== apiCache.todayKeyBJ()) {
+      this._rollOverDay();
+      return;
+    }
     // 每分钟校准一次临近天气提示（跨整点后 1-2 小时窗口会变化）
     const minute = new Date().getMinutes();
     if (minute !== this._lastTipMinute) {
@@ -1749,38 +1929,60 @@ Page({
     const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (day.date !== todayKey) return;
 
+    // 24 个整点按 0-23 时均匀排列：分钟 → 时间索引应直接按小时算，
+    // 不能用 minutes/1440*(n-1)（会把 24 小时压缩到 23 小时，整点间少读约半小时）
     const n = arr.length;
-    const pos = Math.min(1, minutes / 1440) * (n - 1);
-    const idx = Math.min(n - 2, Math.floor(pos));
+    const hourF = Math.min(minutes / 60, n - 1);
+    const idx = Math.min(n - 2, Math.floor(hourF));
     const a = arr[idx] && arr[idx].level;
     const b = arr[idx + 1] && arr[idx + 1].level;
     if (a == null || b == null) return;
-    const frac = pos - idx;
-    const level = parseFloat((a + (b - a) * frac).toFixed(2));
+    // 「现在」游标同步按分钟推进（0-24h 轴，与 x 轴刻度一致）
+    const x = xOfHour(Math.min(minutes / 60, 24));
+    const y = yAtX(this.data.dayChartPoints, x);
+    // 当前潮高直接取曲线交点对应的潮高，保证顶部数值与图上红点完全一致
+    const levelCurve = this._levelAtX(x);
+    const level = levelCurve != null
+      ? levelCurve
+      : parseFloat((a + (b - a) * (hourF - idx)).toFixed(2));
     const diff = b - a;
+    // 平潮段按前一段走势判断是「高平潮」还是「低平潮」；不能看潮高正负，
+    // 验潮站基准面下低潮也常为正值
+    const prevLv = idx > 0 && arr[idx - 1] ? arr[idx - 1].level : null;
+    const isLowFlat = prevLv != null ? a < prevLv : level <= 0;
     const state = diff > 0.08
-      ? { label: '涨潮', icon: '🌊', value: 'rising' }
+      ? { label: '涨潮', short: '涨', icon: '🌊', value: 'rising' }
       : diff < -0.08
-        ? { label: '退潮', icon: '↘️', value: 'falling' }
-        : { label: level > 0 ? '高平潮' : '低平潮', icon: level > 0 ? '⬆️' : '⬇️', value: level > 0 ? 'high' : 'low' };
-    // 「现在」游标同步按分钟推进
-    const x = parseFloat((CHART_X_PAD + (Math.min(minutes / 60, 23) / 23) * (100 - CHART_X_PAD * 2)).toFixed(1));
+        ? { label: '退潮', short: '退', icon: '↘️', value: 'falling' }
+        : (isLowFlat
+          ? { label: '低平潮', short: '低', icon: '⬇️', value: 'low' }
+          : { label: '高平潮', short: '高', icon: '⬆️', value: 'high' });
 
     this.setData({
       'currentData.seaLevelMSL': level,
       'currentData.tideState': state,
       dayCurrentPointX: x,
-      // 海面波浪跟着游标重新贴合曲线
-      seaLevelY: yAtX(this.data.dayChartPoints, x),
+      // 游标圆点与海面波浪都贴着曲线上的交点
+      dayCurrentPointY: y,
+      seaLevelY: y,
     });
   },
 
-  // 潮高基准说明：点「?」按需展示，替代常驻提示行
+  // 潮高基准说明：点「?」按需展示，替代常驻提示行；站点/距离/插值等元信息收进这里
   onTideSourceHelp() {
     const src = (this.data.selectedDayData || {}).tideSource;
-    const content = src === 'model'
-      ? '该日无验潮站数据，潮高为模型推算值（MSL 基准），仅适合与同为模型推算的日期互相比较。'
-      : '潮高来自当地验潮站，采用当地基准面，可与相邻验潮站日直接比较。';
+    const conf = this.data.tideConfidence || {};
+    let content;
+    if (src === 'model') {
+      content = '该日无验潮站数据，潮高为模型推算值（MSL 基准），仅适合与同为模型推算的日期互相比较。';
+    } else {
+      content = '潮高来自当地验潮站，采用当地基准面，可与相邻验潮站日直接比较。';
+      const parts = [];
+      if (conf.siteName) parts.push(`${conf.siteName}验潮站`);
+      if (conf.distanceKm != null) parts.push(`距当前位置 ${conf.distanceKm} km`);
+      if (conf.interpolatedDays > 0) parts.push('部分时段插值');
+      if (parts.length) content += `\n${parts.join(' · ')}${conf.tag ? `（${conf.tag}）` : ''}`;
+    }
     wx.showModal({
       title: '潮高数据说明',
       content,
@@ -1800,14 +2002,14 @@ Page({
       lon: coords.lon,
     });
 
-    const { allDays, todayIdx, todayExtremes, todayBestWindows } = this.data;
+    const { allDays, todayIdx, todayExtremes } = this.data;
     const today = allDays[todayIdx];
     const timeline = buildTimeline({
       daylight,
       // 优先用和风验潮站极值，回退到模型极值
       extremes: today && today.extremes && today.extremes.length
         ? today.extremes : todayExtremes,
-      bestWindows: todayBestWindows,
+      bestWindows: this._todayFishBands(),
       now,
     });
 
@@ -1828,10 +2030,12 @@ Page({
     // 记住今天的天光：切回今天时 _applyDayView 直接复用，不重新推算
     this._extraDaylight = daylight;
     const isForecast = this.data.dayView === 'forecast';
+    const moonTimes = extra && extra.moon
+      ? { rise: extra.moon.moonrise || '--', set: extra.moon.moonset || '--' }
+      : null;
     const patch = {
-      moonTimes: extra && extra.moon
-        ? { rise: extra.moon.moonrise || '--', set: extra.moon.moonset || '--' }
-        : null,
+      moonTimes,
+      skyBands: buildSkyBands(daylight, moonTimes),
       qweatherFishing: (extra && extra.fishing) || null,
       warnings,
       minutelyText,
@@ -1997,7 +2201,7 @@ Page({
       endTime: Math.floor(end.getTime() / 1000),
       alarm: true,
       alarmOffset: 30 * 60,
-      description: `GoCasting 建议垂钓时段，综合评分 ${win.avgScore}/10（${win.reason || '综合条件较好'}）`,
+      description: `沙滩远投助手建议垂钓时段，综合评分 ${win.avgScore}/10（${win.reason || '综合条件较好'}）`,
       success: () => wx.showToast({ title: '已加入系统日历', icon: 'success' }),
       fail: (err) => {
         const msg = (err && err.errMsg) || '';
@@ -2017,6 +2221,8 @@ Page({
     const force = !!o.force;
     goScoreService.getTodayScore({ lat, lon, force }).then(r => {
       if (!r) return;
+      // 显式传入坐标时校验是否已切城，旧城市返回的分数直接丢弃，避免覆盖当前展示
+      if (o.lat != null && o.lon != null && !this._sameCoords(o.lat, o.lon)) return;
       const tideLabel = (r.tide && r.tide.label) || '';
       const rows = (r.hourlyScores || []).slice(0, 12);
       const hourBand = rows.map((row, i) => {
@@ -2035,11 +2241,18 @@ Page({
       this._todayVetoTip = vetoTip;
       this._todayHourBand = hourBand;
       this._todayTripPlans = (r.tripPlans || []).filter(p => p && p.plan);
+      // 服务端逐小时序列（从此刻起 24 小时）：今日节奏上的鱼口色带也用它，保证与「逐小时鱼口」同源
+      this._serviceRows = r.hourlyScores || [];
+      this._serviceFishBands = this._buildServiceFishBands(this._serviceRows);
+      const bestWin = r.bestWindow || (r.windows && r.windows[0]) || null;
+      const scoreRange = r.scoreRange || null;
       const patch = {
         goScore: r.score,
         goScoreLevel: r.level.short,
         goScoreLabel: tideLabel ? `${r.level.label} · ${tideLabel}` : r.level.label,
         goScoreReady: true,
+        goScoreRange: scoreRange,
+        goScoreBest: bestWin,
       };
       // 只有正在看今天时，今天的色带与行程才覆盖展示
       if (this.data.dayView === 'today') {
@@ -2047,6 +2260,29 @@ Page({
         patch.vetoTip = vetoTip;
         patch.bandTip = '';
         patch.tripPlans = this._todayTripPlans;
+        // 首屏 _applyDayView 时评分尚未返回（heroMetrics 里 score 为 null）：
+        // 分数到达后同步回填四格里的出钓指数区间与副标题，否则会一直停在「-- / 当前分 ›」
+        if (this.data.heroMetrics) {
+          const winText = heroWindowShort(bestWin);
+          patch.heroMetrics = Object.assign({}, this.data.heroMetrics, {
+            score: heroRangeText(scoreRange) || r.score,
+            scoreNote: winText ? `当前${r.score} · 最佳${winText} ›` : `当前 ${r.level.short} ›`,
+            scoreTone: heroScoreTone(scoreRange ? scoreRange.max : r.score),
+          });
+        }
+        // 服务分到达后重算今日节奏，让鱼口色带切换到服务口径
+        if (this._serviceFishBands.length && this.data.daylight) {
+          const tl = buildTimeline({
+            daylight: this.data.daylight,
+            extremes: this.data.selectedDayData && this.data.selectedDayData.extremes &&
+              this.data.selectedDayData.extremes.length
+              ? this.data.selectedDayData.extremes
+              : this.data.todayExtremes,
+            bestWindows: this._serviceFishBands,
+            now: new Date(),
+          });
+          if (tl) patch.timeline = tl;
+        }
       }
       this.setData(patch);
     }).catch(() => {});
@@ -2056,6 +2292,207 @@ Page({
   _sameCoords(lat, lon) {
     const c = this._coords || {};
     return Math.abs((c.lat || 0) - lat) < 1e-6 && Math.abs((c.lon || 0) - lon) < 1e-6;
+  },
+
+  // 实况与海况通常同批更新：合并成一条「更新 X 前」，取较早的时间保证不夸大新鲜度
+  _updateAgeText() {
+    const t = this._times || {};
+    const stamps = [t.weather, t.marine].filter(v => v);
+    if (!stamps.length) return '--';
+    return ageText(Math.min.apply(null, stamps));
+  },
+
+  // 逐小时天气 + 浪况合并带：一条可横滑的 0–24 时轨道。
+  // 上排是天气图标与温度曲线，下排是同一时刻的浪高柱（柱上标风力等级），
+  // 两排共用同一套格子坐标（每小时一格 112rpx），滑动时必然对齐。
+  _buildWeatherStrip(atmosHourly, waveHourly) {
+    const rows = (atmosHourly && atmosHourly.length)
+      ? hourCurveUtil.buildHourlyOfDay(atmosHourly)
+      : [];
+    const waveByHour = {};
+    (waveHourly || []).forEach(h => {
+      const hourNum = parseInt(String((h && h.timeStr) || '').slice(0, 2), 10);
+      if (Number.isFinite(hourNum) && h.waveHeight != null) {
+        waveByHour[hourNum] = Number(h.waveHeight);
+      }
+    });
+    if (!rows.length && !Object.keys(waveByHour).length) return null;
+    // 按小时数重排成连续序列：曲线折点、图标、整点标签、浪高柱都用「小时数」定位，不依赖数组顺序
+    const byHour = {};
+    rows.forEach(r => {
+      const h = parseInt(String(r.key).replace('h-', ''), 10);
+      if (Number.isFinite(h)) byHour[h] = r;
+    });
+    // 风力等级取自逐小时大气数据（km/h → 蒲福风级）
+    const windByHour = {};
+    (atmosHourly || []).forEach(r => {
+      if (!r) return;
+      const h = parseInt(r.hour, 10);
+      if (Number.isFinite(h) && r.windSpeed != null) {
+        windByHour[h] = scoreCore.beaufort(r.windSpeed / 3.6);
+      }
+    });
+    const seq = [];
+    let lastRow = null;
+    for (let h = 0; h <= 24; h++) {
+      const r = byHour[h] || lastRow || byHour[0] || rows[0] || null;
+      if (r) lastRow = r;
+      const t = r && r.temp != null ? Number(r.temp) : null;
+      // 24 时格沿用 23 时的浪况与风力，与天气格沿用末行的口径一致
+      const waveHour = h === 24 ? 23 : h;
+      const wave = waveByHour[waveHour] != null ? waveByHour[waveHour] : null;
+      const windLevel = h === 24 ? windByHour[23] : windByHour[h];
+      seq.push({
+        key: `h-${h}`,
+        hour: h,
+        icon: r ? r.icon : '',
+        temp: Number.isFinite(t) ? Math.round(t) : null,
+        wave: wave != null ? parseFloat(wave.toFixed(1)) : null,
+        windLevel: windLevel != null ? windLevel : null,
+      });
+    }
+
+    const cellW = STRIP_CELL_W_RPX;
+    const padX  = STRIP_PAD_X_RPX;
+    const width = padX * 2 + seq.length * cellW;
+
+    // 温度 → 曲线带内的 y（只按有效温度算量程）
+    const temps = seq.map(s => s.temp).filter(v => v != null);
+    const minT = temps.length ? Math.min.apply(null, temps) : 0;
+    const maxT = temps.length ? Math.max.apply(null, temps) : 1;
+    const spanT = maxT - minT || 1;
+    // 浪高柱高按当日最大浪高向上取 0.5m 归一
+    const waveVals = seq.map(s => s.wave).filter(v => v != null);
+    const waveMax = waveVals.length ? Math.max.apply(null, waveVals) : null;
+    const waveScale = waveMax != null ? Math.max(0.5, Math.ceil(waveMax * 2) / 2) : 0.5;
+    const items = seq.map((s, i) => ({
+      key: s.key,
+      hour: s.hour,
+      icon: s.icon,
+      temp: s.temp,
+      x: padX + i * cellW + cellW / 2,
+      y: s.temp == null
+        ? null
+        : parseFloat((STRIP_BAND_BOTTOM - ((s.temp - minT) / spanT) * (STRIP_BAND_BOTTOM - STRIP_BAND_TOP)).toFixed(1)),
+      wave: s.wave,
+      // 柱高直接用 rpx：满量程 54rpx；浪高标在柱上，风力等级标在柱下
+      barH: s.wave != null ? Math.max(3, Math.round((s.wave / waveScale) * 54)) : 0,
+      windLevel: s.windLevel,
+    }));
+
+    // 曲线：Catmull-Rom 切线 → 三次贝塞尔，直接拼成一条 SVG 路径。
+    // 用 background-image 铺在一个显式 px 尺寸的图层上：整条曲线只有一个图层，
+    // 不存在逐段拼接的接缝/锯齿，也不依赖 rpx 宽度绑定。
+    const CH = 138;
+    const n = items.length;
+    const slopeAt = i => {
+      const a = items[i];
+      const b = items[i + 1];
+      if (!a || !b || a.y == null || b.y == null) return null;
+      return (b.y - a.y) / (b.x - a.x);
+    };
+    const slopes = [];
+    for (let i = 0; i < n - 1; i++) slopes.push(slopeAt(i));
+    // 等距点位的 Catmull-Rom 切线 = 相邻两段斜率的算术平均，峰谷保持圆润
+    const tangentAt = i => {
+      const s0 = slopes[i - 1];
+      const s1 = slopes[i];
+      if (s0 == null && s1 == null) return null;
+      if (s0 == null) return s1;
+      if (s1 == null) return s0;
+      return (s0 + s1) / 2;
+    };
+    let path = '';
+    let drawing = false;
+    for (let i = 0; i < n - 1; i++) {
+      const p1 = items[i];
+      const p2 = items[i + 1];
+      if (p1.y == null || p2.y == null) { drawing = false; continue; }  // 缺测小时留断口
+      const h = p2.x - p1.x;
+      const m1 = tangentAt(i);
+      const m2 = tangentAt(i + 1);
+      if (!drawing) {
+        path += ` M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+        drawing = true;
+      }
+      path += ` C ${(p1.x + h / 3).toFixed(1)} ${(p1.y + (m1 * h) / 3).toFixed(1)},`
+        + ` ${(p2.x - h / 3).toFixed(1)} ${(p2.y - (m2 * h) / 3).toFixed(1)},`
+        + ` ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${CH}" viewBox="0 0 ${width} ${CH}" preserveAspectRatio="none">`
+      + `<path d="${path.trim()}" fill="none" stroke="#ffffff" stroke-opacity="0.95" stroke-width="4"`
+      + ` stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision"/></svg>`;
+    const curveSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    const dots = items.filter(it => it.y != null);
+    const hasWave = waveMax != null;
+    // 轨道高度随内容收缩：历史日没有天气时只留整点刻度 + 浪况行，不留空白
+    // 浪况行 = 76rpx 柱体区 + 6rpx 间距 + 48rpx 风力图标/等级（含 2rpx 行间距）
+    const scrollH = dots.length && hasWave ? 292 : (hasWave ? 154 : 160);
+
+    return {
+      width,
+      cellW,
+      padX,
+      items,
+      // 曲线图层：宽高直接用 px，避免 rpx 在 scroll-view 里解析异常
+      curveSrc,
+      curveW: pxOfRpx(width),
+      curveH: pxOfRpx(CH),
+      dots,
+      hasWave,
+      waveMax,
+      scrollH,
+    };
+  },
+
+  // 服务端逐小时评分 → 今日节奏上的鱼口色带（只取今天这一段，跨零点即止）
+  _buildServiceFishBands(rows) {
+    const MIN = 6.6;   // 与 scoreCore.findRuns 的默认阈值保持一致
+    const todayRows = [];
+    let wrapped = false;
+    (rows || []).forEach(row => {
+      if (wrapped) return;
+      const hour = parseInt(String((row && row.hour) || '').slice(0, 2), 10);
+      if (!Number.isFinite(hour)) return;
+      // 序列从「此刻」开始，小时数回落说明已跨到明天，今天部分到此为止
+      if (todayRows.length && hour < todayRows[todayRows.length - 1].hour) {
+        wrapped = true;
+        return;
+      }
+      todayRows.push({ hour, score: row.score });
+    });
+
+    const bands = [];
+    let cur = null;
+    const push = b => {
+      const avg = b.sum / b.n;
+      bands.push({
+        startHour: b.startHour,
+        endHour: b.endHour,
+        startTime: `${String(b.startHour).padStart(2, '0')}:00`,
+        timeText: `${String(b.startHour).padStart(2, '0')}:00–${String(b.endHour + 1).padStart(2, '0')}:00`,
+        avgScore: Math.round(avg * 10) / 10,
+      });
+    };
+    todayRows.forEach(r => {
+      if (r.score >= MIN) {
+        if (!cur) cur = { startHour: r.hour, endHour: r.hour, sum: r.score, n: 1 };
+        else { cur.endHour = r.hour; cur.sum += r.score; cur.n += 1; }
+      } else if (cur) {
+        push(cur);
+        cur = null;
+      }
+    });
+    if (cur) push(cur);
+    return bands;
+  },
+
+  // 今日鱼口窗口：优先服务分（与「逐小时鱼口」同源），服务未就绪时回退本地评分
+  _todayFishBands() {
+    return (this._serviceFishBands && this._serviceFishBands.length)
+      ? this._serviceFishBands
+      : (this.data.todayBestWindows || []);
   },
 
   // 逐小时色带默认收起，需要细看时再展开
@@ -2105,6 +2542,8 @@ Page({
 
   // ── 顶部指标弹层：浪高 / 水温 / 洋流 ──────────────────────
   onMetricTap(e) {
+    // 四格已统一为范围口径；指标详情面板仍基于实况构建，未来日先不响应
+    if (this.data.dayView && this.data.dayView !== 'today') return;
     const key = (e.detail || {}).key;
     const c = this.data.currentData || {};
     const today = this.data.allDays[this.data.todayIdx] || {};
@@ -2174,6 +2613,40 @@ Page({
       return;
     }
 
+    if (key === 'wind') {
+      const w = this.data.weather || {};
+      const cur = w.windSpeed != null ? w.windSpeed : null;
+      const curLevel = cur != null
+        ? scoreCore.beaufort(cur / 3.6)
+        : (w.windScale != null ? w.windScale : null);
+      const today = this.data.allDays[this.data.todayIdx] || {};
+      const atmosToday = (this._atmosByDay || {})[today.date] || [];
+      const windVals = atmosToday.map(a => a.windSpeed).filter(Number.isFinite);
+      const maxWind = windVals.length ? Math.max.apply(null, windVals) : null;
+      this.setData({
+        metricSheet: {
+          key,
+          icon: '💨',
+          title: '风力',
+          value: curLevel != null ? curLevel : '--',
+          unit: '级',
+          rows: [
+            { label: '风速', value: cur != null ? `${cur} km/h` : '--' },
+            { label: '风向', value: w.windDir || '--' },
+            { label: '今日最大', value: maxWind != null ? `${Math.round(maxWind)} km/h` : '--' },
+          ],
+          note: curLevel == null
+            ? '暂无实时风力数据。'
+            : (curLevel >= 5
+              ? '风力偏大，抛投困难且浪况易恶化，建议选背风、有遮挡的钓点。'
+              : (curLevel >= 3
+                ? '风力适中，注意侧风对抛投与走线的影响。'
+                : '风力较小，适合精细作钓。')),
+        },
+      });
+      return;
+    }
+
     if (key === 'current') {
       const v = c.currentVelocity;
       const level = v == null ? '' : v < 0.5 ? '缓' : v < 1.5 ? '适中' : '较强';
@@ -2202,10 +2675,72 @@ Page({
     this.setData({ metricSheet: null });
   },
 
-  // 指标弹层底部按钮：定位到本页逐小时浪况
+  // 实况细项：展开 / 收起折叠指标
+  toggleWeatherMetrics() {
+    this.setData({ metricsExpanded: !this.data.metricsExpanded });
+  },
+
+  // 顶部海况行点击：打开「海况与洋流」弹层（替代原海洋环境详情卡）
+  onTapOcean() {
+    if (this.data.dayView && this.data.dayView !== 'today') return;
+    const c = this.data.currentData || {};
+    const wh = c.waveHeight;
+    const v = c.currentVelocity;
+    const curLevel = v == null ? '' : v < 0.5 ? '缓' : v < 1.5 ? '适中' : '较强';
+    this.setData({
+      metricSheet: {
+        key: 'ocean',
+        icon: '🌊',
+        title: '海况与洋流',
+        value: wh != null ? wh : '--',
+        unit: 'm',
+        rows: [
+          {
+            label: '风浪 / 涌浪',
+            value: `${c.windWaveHeight != null ? c.windWaveHeight + ' m' : '--'} / ${c.swellWaveHeight != null ? c.swellWaveHeight + ' m' : '--'}`,
+          },
+          { label: '浪况', value: c.waveDesc || '--' },
+          { label: '浪向 · 周期', value: `${c.waveDirectionStr || '--'} · ${c.wavePeriod != null ? c.wavePeriod + ' s' : '--'}` },
+          { label: '流速 · 流向', value: `${v != null ? v + ' km/h' : '--'} · ${c.currentDirectionStr || '--'}` },
+          { label: '赶海指数', value: this.data.gangHaiScore ? `${this.data.gangHaiScore}/5` : '--' },
+        ],
+        note: wh == null
+          ? '暂无实时海况数据。'
+          : (wh > 1.5
+            ? '浪高偏大，岸钓注意安全，优先选择背风、有遮挡的钓点。'
+            : (curLevel === '较强'
+              ? '流速较快，饵料漂移明显，建议加重铅坠、缩短子线。'
+              : '浪高适中，注意岸边湿滑与涌浪间歇，涉水务必穿救生衣。')),
+      },
+    });
+  },
+
+  // 赶海指数 chip 点击：说明弹层
+  onTapGanhai() {
+    if (this.data.dayView && this.data.dayView !== 'today') return;
+    const c = this.data.currentData || {};
+    const tide = c.tideState || {};
+    this.setData({
+      metricSheet: {
+        key: 'ganhai',
+        icon: '🦀',
+        title: '赶海指数',
+        value: this.data.gangHaiScore ? this.data.gangHaiScore : '--',
+        unit: '/ 5',
+        rows: [
+          { label: '当前潮高', value: c.seaLevelMSL != null ? `${c.seaLevelMSL} m` : '--' },
+          { label: '潮汐状态', value: tide.label || '--' },
+          { label: '潮型', value: (this.data.tideTypeInfo && this.data.tideTypeInfo.label) || '--' },
+        ],
+        note: '赶海指数按当前潮位在当日潮差区间中的相对位置估算，潮位越低越适合下滩；仅供参考，请以现场潮汐与安全提示为准。',
+      },
+    });
+  },
+
+  // 指标弹层底部按钮：定位到合并后的逐小时天气/浪况轨道
   onMetricAction() {
     this.setData({ metricSheet: null });
-    wx.pageScrollTo({ selector: '#wave-trend', duration: 300 });
+    wx.pageScrollTo({ selector: '#wx-strip', duration: 300 });
   },
 
   noop() {},
@@ -2300,28 +2835,85 @@ Page({
     }
   },
 
-  // 后台重新定位校正：拿到新坐标后，位移超过阈值才重新拉数据，避免无意义刷新
+  // 读取上次使用的城市快照（坐标 + 城市名）：默认一直沿用，不受 30 分钟限制
+  _readLastPlace() {
+    try {
+      const p = wx.getStorageSync('lastPlace');
+      if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return null;
+      return p;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  // 持久化当前城市（坐标 + 名称），作为下次打开时的默认城市
+  _writeLastPlace(p) {
+    if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return;
+    try {
+      wx.setStorageSync('lastPlace', {
+        lat: p.lat, lon: p.lon, name: p.name || '', ts: Date.now(),
+      });
+    } catch (e) {}
+  },
+
+  // 后台定位：同城小幅移动只静默更新坐标快照；跨城市则询问用户是否切换
   _refreshGeoInBackground(seq, usedLat, usedLon) {
     this._getLocation().then(pos => {
       const lat = pos.latitude;
       const lon = pos.longitude;
-      try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
       this._privacyDeclined = false;
 
       // 期间已切换地点 / 已发起新的加载批次：以用户操作为准，不打断
       if (this._loadSeq !== seq || this.data.activePlace) return;
 
-      // 粗略距离（米），城市级精度足够判断是否需要重拉
+      // 粗略距离（米），城市级精度足够判断是否需要询问
       const dLat = (lat - usedLat) * 111000;
       const dLon = (lon - usedLon) * 111000 * Math.cos((lat * Math.PI) / 180);
       const dist = Math.sqrt(dLat * dLat + dLon * dLon);
-      if (dist < LAST_GEO_RECALC_M) return;
 
-      console.log('[weather] 定位变化 ' + Math.round(dist) + 'm，按新坐标重新加载');
-      this.loadAll();
+      // 同城小幅移动：仅更新坐标快照，不打断当前展示、不重拉数据
+      if (dist < CITY_SWITCH_PROMPT_M) {
+        try { wx.setStorageSync('lastGeo', { lat, lon, ts: Date.now() }); } catch (e) {}
+        return;
+      }
+
+      // 用户已在附近选择过「保持当前」：本次会话不再重复打扰
+      const skip = this._geoSkip;
+      if (skip) {
+        const sLat = (lat - skip.lat) * 111000;
+        const sLon = (lon - skip.lon) * 111000 * Math.cos((lat * Math.PI) / 180);
+        if (Math.sqrt(sLat * sLat + sLon * sLon) < CITY_SWITCH_SKIP_M) return;
+      }
+
+      this._promptCitySwitch(lat, lon);
     }).catch(err => {
-      // 后台校正失败不影响首屏：继续用 lastGeo 的数据，不弹定位失败提示
-      console.warn('[weather] 后台定位校正失败，沿用上次定位:', err && err.code);
+      // 后台校正失败不影响首屏：继续用缓存城市的数据
+      console.warn('[weather] 后台定位校正失败，沿用上次城市:', err && err.code);
+    });
+  },
+
+  // 跨城市：由用户决定是否切换，切换后才改坐标并重新加载
+  _promptCitySwitch(lat, lon) {
+    if (this._switchingPrompt) return;
+    this._switchingPrompt = true;
+    wx.showModal({
+      title: '检测到位置变化',
+      content: '当前定位已不在上次查看的城市，是否切换为这里的天气？',
+      confirmText: '切换',
+      cancelText: '保持当前',
+      success: r => {
+        this._switchingPrompt = false;
+        if (!r.confirm) {
+          // 记住用户的「保持当前」，避免每次打开都弹窗
+          this._geoSkip = { lat, lon };
+          return;
+        }
+        this._geoCorrected = false;
+        this._pendingGeo = { lat, lon };
+        this.setData({ activePlace: null });
+        this.loadAll();
+      },
+      fail: () => { this._switchingPrompt = false; },
     });
   },
 
@@ -2571,6 +3163,8 @@ Page({
     try {
       wx.setStorageSync('lastGeo', { lat: place.lat, lon: place.lon, ts: Date.now() });
     } catch (err) {}
+    // 城市快照同步更新：下次打开默认就是这个城市
+    this._writeLastPlace({ lat: place.lat, lon: place.lon, name: place.name });
     // 不清空缓存：目标地点若有未过期缓存直接复用，缺失的模块再请求云端
     this.loadAll();
   },
@@ -2587,6 +3181,7 @@ Page({
     });
     // 用户主动点“使用当前定位”：重新允许定位尝试
     this._privacyDeclined = false;
+    this._forceLocate = true;
     this.loadAll();
   },
 
@@ -2643,18 +3238,38 @@ Page({
     this._ensureTideDays(idx);
   },
 
-  // 未来 7 天：点选某天 → 联动日期条 / 实况卡 / 逐小时预报，并滚回预报区块
+  // 未来 7 天列表补潮型与出钓等级（依赖潮汐 allDays 与逐小时大气，任一数据到达后重算）
+  _enrichDailyRows(rows, allDaysList) {
+    const list = rows || [];
+    if (!list.length) return list;
+    const allDays = allDaysList || this.data.allDays || [];
+    const atmosByDay = this._atmosByDay || {};
+    return list.map(r => {
+      const d = allDays.find(x => x.date === r.dateStr);
+      const tideType = d ? (d.tideTypeLabel || '') : (r.tideType || '');
+      let scoreText = '';
+      let scoreTone = '';
+      const ah = r.dateStr && atmosByDay[r.dateStr] ? atmosByDay[r.dateStr] : [];
+      if (d && ah.length) {
+        const sc = scoreCore.scoreDay(d.hourly || [], ah);
+        const g = sc && sc.dayGrade;
+        if (g && g.bestScore != null) {
+          scoreText = `${Number(g.bestScore).toFixed(1)} ${g.label || ''}`.trim();
+          scoreTone = g.bestScore >= 7 ? 'good' : g.bestScore >= 4 ? 'ok' : 'bad';
+        }
+      }
+      return Object.assign({}, r, { tideType, scoreText, scoreTone });
+    });
+  },
+
+  // 未来 7 天：点选某天 → 联动日期条 / 实况卡 / 逐小时预报，并滚回页面顶部查看该天
   onTapForecastDay(e) {
     const dateStr = e.currentTarget.dataset.date;
     if (!dateStr) return;
     const idx = this.data.allDays.findIndex(d => d.date === dateStr);
     if (idx < 0) return;
     this._selectDayByIndex(idx);
-    wx.pageScrollTo({
-      selector: '#hour-forecast',
-      offsetTop: -(this.data.navBarH + 60),
-      duration: 300,
-    });
+    wx.pageScrollTo({ scrollTop: 0, duration: 300 });
   },
 
   // 回到今天：日期条点「今天」等价操作，同时把页面滚回顶部
@@ -2697,16 +3312,21 @@ Page({
     const day = allDays[idx];
     if (!day) return;
 
-    const tideChart = day.tideChart || [];
+    // 曲线用次日 00:00 补 24:00 终点（仅用于绘图/探针，不改原始 24 整点数据）
+    const nextChartFirst = allDays[idx + 1] && allDays[idx + 1].tideChart && allDays[idx + 1].tideChart[0];
+    const tideChart = withDayClose(day.tideChart || [], nextChartFirst ? nextChartFirst.level : null);
     const extremes  = day.extremes  || [];
     const hourly    = day.hourly    || [];
 
     // 折线图
     const { points, axisMin, axisMax, minLevel, maxLevel } = buildChartPoints(tideChart);
     const dayCurveSrc = buildCurveSvg(points, {
-      width: CHART_W_RPX,
-      height: CHART_H_RPX,
-      strokeWidth: 3,
+      // 2 倍分辨率渲染再缩放到 682rpx，避免放大时出现阶梯状锯齿
+      width: CHART_W_RPX * 2,
+      height: CHART_H_RPX * 2,
+      strokeWidth: 6,
+      // 曲线嵌在天气动画卡（深色）里，用浅薄荷色保证对比度
+      color: '#6ee7b7',
     });
     const extremePoints = markExtremePoints(points, extremes);
     // 图例优先展示真实高低潮极值，缺失时回退到曲线最大/最小值
@@ -2717,7 +3337,19 @@ Page({
     const metaStation = !!(this.data.tideMeta && this.data.tideMeta.datum === 'station');
     const dayDatumMixed = metaStation && String(day.tideSource || '').indexOf('qweather') !== 0;
     const dayWave24hPoints = build48hLinePoints(hourly, 'waveHeight');
-    const dayCurrentPointX = currentHour >= 0 ? xOfHour(currentHour) : -1;
+    // “现在”游标：今天按分钟定位到曲线上（与 _syncNowTide 的推进口径一致）
+    let dayCurrentPointX = -1;
+    if (currentHour >= 0) {
+      const snap = new Date((this._times && this._times.marine) || Date.now());
+      const snapMin = snap.getHours() * 60 + snap.getMinutes();
+      dayCurrentPointX = xOfHour(Math.min(snapMin / 60, 24));
+    }
+    const dayCurrentPointY = dayCurrentPointX >= 0 && points.length
+      ? yAtX(points, dayCurrentPointX)
+      : null;
+    const nowLevel = dayCurrentPointY != null
+      ? levelFromY(dayCurrentPointY, axisMin, axisMax)
+      : null;
     // 海面波浪：只要该日有潮汐曲线就渲染。今天跟随当前时刻，其它日固定 12 时
     const seaHour = currentHour >= 0 ? Math.min(currentHour, 23) : SEA_REF_HOUR;
     const seaWaveRow = hourly[Math.min(seaHour, hourly.length - 1)] || null;
@@ -2726,14 +3358,16 @@ Page({
         ? seaWaveRow.waveHeight
         : (currentHour >= 0 && this.data.currentData ? this.data.currentData.waveHeight : null)
     );
-    const seaLevelY = points.length ? yAtX(points, xOfHour(seaHour)) : null;
+    const seaLevelY = points.length
+      ? (dayCurrentPointX >= 0 ? dayCurrentPointY : yAtX(points, xOfHour(SEA_REF_HOUR)))
+      : null;
 
     // ── 鱼口评分 ──────────────────────────────────────────
     const atmosHourly = atmosByDay[day.date] || [];
     const { heatmap, bestWindows, dayGrade } = scoreCore.scoreDay(hourly, atmosHourly);
 
     this.setData({
-      selectedDayData:  day,
+      selectedDayData:  Object.assign({}, day, { tideChart }),
       dayChartPoints:   points,
       dayCurveSrc,
       curveAnimKey:     dayCurveSrc !== this.data.dayCurveSrc ? (this.data.curveAnimKey === 0 ? 1 : 0) : this.data.curveAnimKey,
@@ -2745,7 +3379,12 @@ Page({
       dayChartAxisMax:  axisMax,
       dayWave24hPoints,
       dayCurrentPointX,
+      dayCurrentPointY,
       seaLevelY,
+      // 首屏当前潮高就取曲线交点值，避免先显示服务端整点值、随后再跳变
+      ...(nowLevel != null && this.data.currentData
+        ? { 'currentData.seaLevelMSL': nowLevel }
+        : {}),
       seaWaveAmp: seaWave.amp,
       seaWaveDur: seaWave.dur,
       // 鱼口
@@ -2784,8 +3423,10 @@ Page({
       extremes: (day.extremes && day.extremes.length)
         ? day.extremes
         : (isToday ? this.data.todayExtremes : []),
-      // 历史日缺少逐小时天气，鱼口窗口口径不完整，不在节奏条上展示
-      bestWindows: hasWeather && !isPast ? scores.bestWindows : [],
+      // 今天用服务分（与「逐小时鱼口」同源）；历史日缺少逐小时天气，不在节奏条上展示
+      bestWindows: isToday
+        ? this._todayFishBands()
+        : (hasWeather && !isPast ? scores.bestWindows : []),
       now: isToday ? new Date() : null,
     });
 
@@ -2794,51 +3435,44 @@ Page({
       ? hourCurveUtil.buildHourCurve(hourCurveUtil.buildHourly(atmosByDay, snapTs))
       : hourCurveUtil.buildHourCurve(hourCurveUtil.buildHourlyOfDay(atmosHourly));
 
-    // 逐小时浪况：柱高按当日最大浪高归一，柱顶标该小时风力等级
-    const waveRows = (day.hourly || []).map((h, i) => {
-      const a = atmosHourly[i] || {};
-      return {
-        time: (h && h.timeStr) || '',
-        wave: h && h.waveHeight != null ? h.waveHeight : null,
-        windLevel: a.windSpeed != null ? scoreCore.beaufort(a.windSpeed / 3.6) : null,
-      };
-    });
-    const waveVals = waveRows.map(r => r.wave).filter(v => v != null);
-    const waveMax = waveVals.length ? Math.max.apply(null, waveVals) : null;
-    const waveScale = waveMax != null ? Math.max(0.5, Math.ceil(waveMax * 2) / 2) : 0.5;
-    const waveTrend = waveRows.length
-      ? {
-        max: waveMax,
-        rows: waveRows.map(r => {
-          const hourNum = parseInt(String(r.time).slice(0, 2), 10);
-          return {
-            time: r.time,
-            h: r.wave != null ? Math.max(4, Math.round((r.wave / waveScale) * 100)) : 0,
-            windLevel: r.windLevel,
-            label: String(r.time).slice(0, 2),
-            showLabel: hourNum % 3 === 0,
-          };
-        }),
-      }
-      : null;
+    const daySummary = isToday ? null : this._buildDaySummary(day, atmosHourly, scores, hasWeather);
+    // 四格永远用同一套口径（今天也用同一 builder 算范围；风力按「今日剩余」统计）
+    const heroMetrics = this._buildHeroMetrics(
+      daySummary || this._buildDaySummary(
+        day, atmosHourly, scores, hasWeather,
+        isToday ? new Date().getHours() : null
+      ),
+      isToday
+    );
 
     const patch = {
       dayView: isToday ? 'today' : (isPast ? 'past' : 'forecast'),
       dayViewLabel: isToday ? '今天' : this._dayLabelOf(day),
+      heroMetrics,
+      // 波形带标题：今天/明天这类相对词不再拼日期，其余日期显示 月/日；含潮差与高低潮
+      waveTitle: this._buildWaveTitle(day, isToday, daySummary),
       dayViewDate: day.date,
       // 选中日的天气概览：从「未来 7 天」里拆出来，随选中日显示在逐小时区块
       selectedDaily: isToday ? null
         : ((this.data.dailyRows || []).find(r => r.dateStr === day.date) || null),
       dayStripAnchor: `ds-${idx}`,
       daylight,
+      // 月出月落只有今天有真实数据，其它日期只画白昼色带
+      skyBands: buildSkyBands(daylight, isToday ? this.data.moonTimes : null),
       timeline,
       timelineTip: null,
       hourCurve,
       hourTip: null,
-      waveTrend,
       tipHourScores: scores.scores || [],
       dayScore: hasWeather && scores.dayGrade ? scores.dayGrade.avgScore : null,
-      daySummary: isToday ? null : this._buildDaySummary(day, atmosHourly, scores, hasWeather),
+      dayScoreLabel: hasWeather && scores.dayGrade ? scores.dayGrade.label : '',
+      dayScoreRange: hasWeather && scores.scoreRange ? scores.scoreRange : null,
+      dayScoreBest: hasWeather && scores.bestWindows && scores.bestWindows.length
+        ? scores.bestWindows[0]
+        : null,
+      // 逐小时天气与逐小时浪况合并成同一条横滑轨道
+      weatherStrip: this._buildWeatherStrip(atmosHourly, day.hourly),
+      daySummary,
       tripPlans: isToday
         ? (this._todayTripPlans || [])
         : (hasWeather && !isPast
@@ -2869,12 +3503,38 @@ Page({
     this.setData({ selectedDaily: hit });
   },
 
-  // 选中日文案：今天/明天这类相对说法后面补上具体日期
+  // 选中日文案：今天/明天这类相对说法后面补上具体日期（统一用「M月D日」更直观）
   _dayLabelOf(day) {
     if (!day || !day.date) return '';
-    const md = `${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8, 10))}`;
+    const md = `${Number(day.date.slice(5, 7))}月${Number(day.date.slice(8, 10))}日`;
     const t = day.dateLabel;
     return (t && t !== '今天' && t !== '昨天' && t !== '明天') ? md : `${t} · ${md}`;
+  },
+
+  // 波形带标题：如「今天 潮差 3.85米 高 5.37/低 1.52」；相对日期词不再叠日期
+  _buildWaveTitle(day, isToday, summary) {
+    if (!day) return '';
+    const md = day.date ? `${Number(day.date.slice(5, 7))}/${Number(day.date.slice(8, 10))}` : '';
+    const rel = ['前天', '昨天', '今天', '明天', '后天'];
+    const t = day.dateLabel;
+    const head = isToday ? '今天' : (rel.indexOf(t) >= 0 ? t : md);
+
+    const extremes = Array.isArray(day.extremes) && day.extremes.length
+      ? day.extremes
+      : (isToday ? (this.data.todayExtremes || []) : []);
+    const highs = extremes.filter(e => e.type === 'high').map(e => e.level).filter(Number.isFinite);
+    const lows = extremes.filter(e => e.type === 'low').map(e => e.level).filter(Number.isFinite);
+    const range = summary && summary.tideRange != null
+      ? summary.tideRange
+      : (day.tideRangeValue != null ? day.tideRangeValue : (isToday ? this.data.tideRange : null));
+    const high = summary && summary.highTide != null
+      ? summary.highTide
+      : (highs.length ? Math.max.apply(null, highs) : null);
+    const low = summary && summary.lowTide != null
+      ? summary.lowTide
+      : (lows.length ? Math.min.apply(null, lows) : null);
+    const fmt = v => (v != null ? `${v}米` : '--');
+    return `${head} 潮差 ${fmt(range)} 高 ${fmt(high)}/低 ${fmt(low)}`;
   },
 
   // 未来某日的出钓色带：取 06–18 时共 12 格，与今天的 12 格视觉对齐
@@ -2898,7 +3558,8 @@ Page({
   },
 
   // 未来/历史某日的概览：实况卡里只有“此刻”才成立的指标改用当日统计量
-  _buildDaySummary(day, atmosHourly, scores, hasWeather) {
+  // fromHour：只看该小时之后的风（今天用「今日剩余」口径），其它日期不传
+  _buildDaySummary(day, atmosHourly, scores, hasWeather, fromHour = null) {
     const hourly = day.hourly || [];
     const extremes = day.extremes || [];
     const nums = field => atmosHourly
@@ -2916,13 +3577,18 @@ Page({
       : (day.tideRangeValue != null ? day.tideRangeValue : null);
 
     const temps = nums('tempAir');
-    const winds = nums('windSpeed');   // km/h
+    // 逐小时风：今天只统计当前小时之后，副标题的「今日剩余」才不会与全天最值矛盾
+    const restHours = fromHour == null
+      ? atmosHourly
+      : atmosHourly.filter(a => a.hour != null && a.hour >= fromHour);
+    const winds = (restHours.length ? restHours : atmosHourly)
+      .map(a => a.windSpeed)
+      .filter(v => Number.isFinite);
     const waves = hourly.map(h => h.waveHeight).filter(Number.isFinite);
+    const ssts = hourly.map(h => h.sst).filter(Number.isFinite);
     const mid = atmosHourly.length ? atmosHourly[Math.min(12, atmosHourly.length - 1)] : null;
     const windMax = max(winds);
-    const firstHigh = highs
-      .filter(e => hhmmToMin(e.timeStr) != null)
-      .sort((a, b) => hhmmToMin(a.timeStr) - hhmmToMin(b.timeStr))[0] || null;
+    const windMin = min(winds);
 
     return {
       dateLabel: day.dateLabel || '',
@@ -2933,18 +3599,82 @@ Page({
       tempLow: min(temps),
       windMax: windMax == null ? null : Math.round(windMax),
       windLevel: windMax == null ? null : scoreCore.beaufort(windMax / 3.6),
+      windLevelMin: windMin == null ? null : scoreCore.beaufort(windMin / 3.6),
       pop: max(nums('pop')),
       waveMin: min(waves),
       waveMax: max(waves),
+      sstMin: min(ssts),
+      sstMax: max(ssts),
       tideRange,
       highTide,
       lowTide,
-      firstHigh: firstHigh ? { timeStr: firstHigh.timeStr, level: firstHigh.level } : null,
       tideTypeLabel: day.tideTypeLabel || '',
       bestWindow: hasWeather ? ((scores.bestWindows || [])[0] || null) : null,
       dayGrade: hasWeather ? (scores.dayGrade || null) : null,
       note: hasWeather ? '' : (day.isPast ? '历史数据 · 仅潮汐与浪况' : '天气数据待更新'),
       moon: scoreCore.moonInfo(parseDateKey(day.date) || new Date()),
+    };
+  },
+
+  // 四格指标：主值统一为「当日范围」，副标题只补主值没有的信息（当前值 / 口径 / 入口）
+  // 整个卡片本来就按选中日展示，副标题里不再重复「今日 / 当日」
+  _buildHeroMetrics(summary, isToday) {
+    const s = summary || {};
+    const cur = this.data.currentData || {};
+    const fmt = (v, d) => (v == null ? '--' : Number(v).toFixed(d));
+    const range = (a, b, unit, d) => {
+      if (a == null || b == null) return '--';
+      const same = Math.abs(Number(a) - Number(b)) < Math.pow(10, -d) / 2;
+      return same ? `${fmt(b, d)}${unit}` : `${fmt(a, d)}–${fmt(b, d)}${unit}`;
+    };
+    const lvl = (a, b) => {
+      if (a == null || b == null) return '--';
+      return a === b ? `${b}级` : `${a}–${b}级`;
+    };
+    const curWind = this.data.weather && this.data.weather.windSpeed != null
+      ? this.data.weather.windSpeed : null;
+    const curLevel = curWind == null ? null : scoreCore.beaufort(curWind / 3.6);
+    // 出钓指数：一天里各小时分数不同，主值用区间（最差–最好），副标题给最佳窗口；
+    // 今天同时保留当前分，未来日补等级，避免单一均值掩盖真正能出钓的窗口
+    let scoreVal = null;
+    let scoreNote = '';
+    let scoreTone = 'na';
+    if (isToday) {
+      const rg = this.data.goScoreRange;
+      const best = this.data.goScoreBest;
+      const curScore = this.data.goScore;
+      scoreVal = heroRangeText(rg);
+      if (scoreVal == null && curScore != null) scoreVal = curScore;
+      const win = heroWindowShort(best);
+      if (curScore != null && win) scoreNote = `当前${curScore} · 最佳${win} ›`;
+      else if (curScore != null) scoreNote = this.data.goScoreLevel ? `当前 ${this.data.goScoreLevel} ›` : '当前分 ›';
+      else scoreNote = '当前分 ›';
+      scoreTone = heroScoreTone(rg ? rg.max : curScore);
+    } else {
+      const rg = this.data.dayScoreRange;
+      const best = this.data.dayScoreBest;
+      scoreVal = heroRangeText(rg);
+      if (scoreVal == null && this.data.dayScore != null) scoreVal = this.data.dayScore;
+      const win = heroWindowShort(best);
+      if (win) scoreNote = `最佳${win} · ${this.data.dayScoreLabel || '可参考'} ›`;
+      else scoreNote = this.data.dayScoreLabel ? `均分 ${this.data.dayScoreLabel} ›` : '均分 ›';
+      scoreTone = heroScoreTone(rg ? rg.max : this.data.dayScore);
+    }
+    return {
+      wave: range(s.waveMin, s.waveMax, 'm', 2),
+      waveNote: isToday && cur.waveHeight != null ? `当前 ${cur.waveHeight}m` : '',
+      sst: range(s.sstMin, s.sstMax, '°', 1),
+      // 水温格同时给出气温：主值是水温范围，副标题补气温高低温，省掉单独的气温格
+      sstNote: s.tempHigh != null && s.tempLow != null
+        ? `气温 ${Math.round(s.tempHigh)}°/${Math.round(s.tempLow)}°`
+        : '水温',
+      wind: lvl(s.windLevelMin, s.windLevel),
+      windNote: isToday
+        ? (curLevel != null ? `当前 ${curLevel}级` : '')
+        : (s.windMax != null ? `最大 ${s.windMax}km/h` : ''),
+      score: scoreVal,
+      scoreNote: scoreNote,
+      scoreTone: scoreTone,
     };
   },
 
@@ -2959,6 +3689,13 @@ Page({
       probeVisible: false,
       seaLevelY: this._currentSeaLevelY(),
     }), 1500);
+  },
+
+  // 曲线上某横坐标（%）对应的潮高（与图上曲线严格一致）
+  _levelAtX(xPct) {
+    const pts = this.data.dayChartPoints || [];
+    if (!pts.length) return null;
+    return levelFromY(yAtX(pts, xPct), this.data.dayChartAxisMin, this.data.dayChartAxisMax);
   },
 
   // 拖动结束 / 隐藏探针后恢复海面高度：今天回当前时刻，其它日回 12 时基准
@@ -2977,36 +3714,46 @@ Page({
     const { selectedDayData, tideChart24h, dayChartPoints, chartPoints } = this.data;
     const tideChart = selectedDayData?.tideChart?.length ? selectedDayData.tideChart : tideChart24h;
     const cPoints   = dayChartPoints?.length ? dayChartPoints : chartPoints;
-    if (!tideChart?.length) return;
+    if (!tideChart || tideChart.length < 2) return;
     clearTimeout(this._probeHideTimer);
 
     const doUpdate = (rect) => {
       if (!rect) return;
       const xPct = Math.max(0, Math.min(100, ((touch.clientX - rect.left) / rect.width) * 100));
-      // 与 buildChartPoints 的左右留白保持一致，探针才会落在曲线点上
+      // 与 buildChartPoints 的左右留白和 24h 轴口径保持一致，探针才会落在曲线点上
       const rel = Math.max(0, Math.min(1, (xPct - CHART_X_PAD) / (100 - CHART_X_PAD * 2)));
-      const n = tideChart.length - 1;
-      const rawIdx = rel * n;
-      const i0 = Math.min(Math.floor(rawIdx), n - 1);
+      const n = tideChart.length;
+      const rawIdx = Math.min(n - 1, rel * 24);
+      const i0 = Math.min(Math.floor(rawIdx), n - 2);
       const i1 = i0 + 1;
       const frac = rawIdx - i0;
       const d0 = tideChart[i0], d1 = tideChart[i1];
-      const level = d0.level + (d1.level - d0.level) * frac;
+      const linearLevel = d0.level + (d1.level - d0.level) * frac;
       const t0m = parseInt(d0.timeStr.split(':')[0]) * 60 + parseInt(d0.timeStr.split(':')[1]);
       const t1m = parseInt(d1.timeStr.split(':')[0]) * 60 + parseInt(d1.timeStr.split(':')[1]);
       const tMin = t0m + (t1m - t0m) * frac;
-      const timeStr = `${String(Math.floor(tMin / 60) % 24).padStart(2,'0')}:${String(Math.round(tMin % 60)).padStart(2,'0')}`;
+      const tMinR = Math.round(tMin);
+      const timeStr = tMinR >= 1440
+        ? '24:00'
+        : `${String(Math.floor(tMinR / 60)).padStart(2,'0')}:${String(tMinR % 60).padStart(2,'0')}`;
       const slope = d1.level - d0.level;
-      const cp0 = cPoints[i0], cp1 = cPoints[Math.min(i1, cPoints.length - 1)];
+      const px = parseFloat((CHART_X_PAD + rel * (100 - CHART_X_PAD * 2)).toFixed(1));
+      const py = cPoints.length ? yAtX(cPoints, px) : null;
+      // 探针读数同样取曲线交点值，避免与目测位置差几厘米
+      const useDayPts = !!(dayChartPoints && dayChartPoints.length);
+      const axisMin = useDayPts ? this.data.dayChartAxisMin : this.data.chartAxisMin;
+      const axisMax = useDayPts ? this.data.dayChartAxisMax : this.data.chartAxisMax;
+      const curveLevel = py != null ? levelFromY(py, axisMin, axisMax) : null;
+      const level = curveLevel != null ? curveLevel : linearLevel;
       const hs = (this.data.dayFishHeatmap || [])[i0];
       this.setData({
         probeVisible: true,
-        probeX: parseFloat((CHART_X_PAD + rel * (100 - CHART_X_PAD * 2)).toFixed(1)),
-        probePointY: cp0 && cp1 ? parseFloat((cp0.y + (cp1.y - cp0.y) * frac).toFixed(1)) : 50,
+        probeX: px,
+        probePointY: py != null ? py : 50,
         // 海水填充跟随拖动值
-        seaLevelY: cp0 && cp1 ? parseFloat((cp0.y + (cp1.y - cp0.y) * frac).toFixed(1)) : 50,
+        seaLevelY: py != null ? py : 50,
         probeTooltip: {
-          timeStr, level: parseFloat(level.toFixed(2)),
+          timeStr, level: parseFloat(Number(level).toFixed(2)),
           tideState: slope > 0.05 ? '⬆ 涨潮' : slope < -0.05 ? '⬇ 退潮' : '— 平潮',
           hourIdx: i0,
           score: hs ? hs.score : null,

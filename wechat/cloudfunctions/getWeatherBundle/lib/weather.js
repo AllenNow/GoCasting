@@ -30,19 +30,29 @@ async function cacheGet(db, key) {
     const res = await db.collection('api_cache').where({ _id: key }).limit(1).get();
     if (!res.data.length) return null;
     const entry = res.data[0];
-    const payload = entry.data || {};
-    const isBundle = payload.data !== undefined;
-    const data = isBundle ? payload.data : payload;
+    let data, meta;
+    if (entry.cachedAt || entry.softExpireAt || entry.expireAt) {
+      // 云数据库写入后字段平铺在文档顶层：{ data: 业务数据, cachedAt, softExpireAt, expireAt }
+      data = entry.data;
+      meta = entry;
+    } else if (entry.data && typeof entry.data === 'object' && entry.data.data !== undefined) {
+      // 兼容历史嵌套结构：{ data: { data: 业务数据, cachedAt, ... } }
+      data = entry.data.data;
+      meta = entry.data;
+    } else {
+      data = entry.data;
+      meta = entry;
+    }
     if (data == null) return null;
-    if (payload.expireAt && new Date(payload.expireAt).getTime() < Date.now()) {
+    if (meta.expireAt && new Date(meta.expireAt).getTime() < Date.now()) {
       db.collection('api_cache').doc(entry._id).remove().catch(() => {});
       return null;
     }
     return {
       data,
-      cachedAt: payload.cachedAt || null,
-      expireAt: payload.expireAt || null,
-      softExpireAt: payload.softExpireAt || payload.expireAt || null,
+      cachedAt: meta.cachedAt || null,
+      expireAt: meta.expireAt || null,
+      softExpireAt: meta.softExpireAt || meta.expireAt || null,
     };
   } catch (e) {
     return null;  // 查询失败时降级为调 API
@@ -335,6 +345,10 @@ exports.run = async (event, context) => {
     // 缓存 key：adcode 级别，同城市所有用户共享
     // ══════════════════════════════════════════════
     const weatherKey = `weather_${adcode}`;
+    // 超级管理员强刷入口传入 force=true：仅清当前城市的天气缓存并重新请求一次
+    if (event && (event.force === true || event.force === 'true')) {
+      await db.collection('api_cache').doc(weatherKey).remove().catch(() => {});
+    }
 
     const wRes = await withCache(db, weatherKey, CACHE_TTL.weather, SOFT_WEATHER_MS, async () => {
       let liveSuccess = true, liveLatency = 0, liveError = null;
@@ -346,14 +360,13 @@ exports.run = async (event, context) => {
       // ── 1) 和风优先：实时天气 + 逐天预报（7天）──────────────
       const qwCfg = readConfig();
       if (qwCfg) {
-        const t0 = Date.now();
         const la = Number(lat).toFixed(2);
         const lo = Number(lon).toFixed(2);
         const [nowR, dayR] = await Promise.allSettled([
           // 实时天气 v1（v7 城市实况已弃用）
-          apiGet(qwCfg, `/weather/v1/current/${la}/${lo}?localTime=true&lang=zh`),
+          apiGet(qwCfg, `/weather/v1/current/${la}/${lo}?localTime=true&lang=zh`, 'weather_now_7d'),
           // 每日预报 v1：路径为 纬度/经度，最多 10 天
-          apiGet(qwCfg, `/weather/v1/daily/${la}/${lo}?days=7&localTime=true&lang=zh`),
+          apiGet(qwCfg, `/weather/v1/daily/${la}/${lo}?days=7&localTime=true&lang=zh`, 'weather_now_7d'),
         ]);
         let nowOk = false, dayOk = false;
         if (nowR.status === 'fulfilled' && nowR.value.condition) {
@@ -387,14 +400,7 @@ exports.run = async (event, context) => {
           dayOk = true;
         }
         qwUsed = nowOk || dayOk;
-        logApiUsage(db, {
-          openid: OPENID, apiGroup: 'qweather', apiName: 'weather_now_7d',
-          endpoint: `https://${qwCfg.host}/weather/v1/daily`,
-          success: nowOk && dayOk, latencyMs: Date.now() - t0,
-          error: nowOk && dayOk ? null : [nowR, dayR]
-            .map(r => (r.status === 'rejected' ? String(r.reason && r.reason.message) : ''))
-            .filter(Boolean).join(' / '),
-        });
+        // 用量埋点已下沉到 qweather.apiGet（按每次真实 HTTP 请求记录）
       }
 
       // ── 2) 和风缺失的部分才回源高德，避免重复计费 ───────────

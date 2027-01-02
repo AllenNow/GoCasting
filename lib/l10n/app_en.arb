@@ -1,6 +1,6 @@
 {
   "@@locale": "en",
-  "appTitle": "GoCasting",
+  "appTitle": "沙滩远投助手",
   "tabHome": "Home",
   "tabGear": "Gear",
   "tabCatches": "Catches",
@@ -454,7 +454,7 @@
   "restoreComplete": "Restore Complete!",
   "restoreSuccess": "Data has been restored successfully.\n\nPlease restart the app for all changes to take effect.",
   "restoreFailed": "Restore Failed",
-  "invalidBackupFile": "This does not appear to be a valid GoCasting backup",
+  "invalidBackupFile": "This does not appear to be a valid 沙滩远投助手 backup",
   "gearInventory": "Gear Inventory",
   "usageLogs": "Usage Logs",
   "maintenanceRecords": "Maintenance Records",

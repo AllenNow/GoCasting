@@ -25,7 +25,7 @@ export function prompt(title, placeholder = '') {
 export function nav(url) {
     wx.navigateTo({ url });
 }
-// 迁移到 GoCasting 后，原 tabBar 页面降级为普通分包页面，这里统一用 navigateTo
+// 迁移到沙滩远投助手后，原 tabBar 页面降级为普通分包页面，这里统一用 navigateTo
 export function switchTab(url) {
     wx.navigateTo({ url });
 }

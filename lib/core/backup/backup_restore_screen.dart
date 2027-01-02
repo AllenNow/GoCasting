@@ -269,7 +269,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     // 先读取 manifest 预览
     final manifest = await _service.readManifest(filePath);
     if (manifest == null) {
-      Get.snackbar('Invalid File', 'This does not appear to be a valid GoCasting backup', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar('Invalid File', 'This does not appear to be a valid 沙滩远投助手 backup', snackPosition: SnackPosition.BOTTOM);
       return;
     }
 

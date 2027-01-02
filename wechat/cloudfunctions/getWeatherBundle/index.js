@@ -14,6 +14,8 @@ const weather = require('./lib/weather');
 const atmos = require('./lib/atmos');
 const extra = require('./lib/extra');
 const selftest = require('./lib/selftest');
+const { logApiUsage } = require('./lib/logApiUsage');
+const { setUsageReporter } = require('./lib/qweather');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const bool = v => v === true || v === 'true';
@@ -39,6 +41,92 @@ exports.main = async (event, context) => {
   if (ev.selftest === true || ev.selftest === 'true') {
     const quick = ev.quick === true || ev.quick === 'true';
     return { success: true, selftest: await selftest.run(quick) };
+  }
+
+  // 和风用量按「真实 HTTP 请求」逐条记录（与和风后台请求量口径一致）：
+  // 天文 sun+moon、天气实况+预报等每次业务多个请求会分别计数
+  const { OPENID } = cloud.getWXContext();
+  const usageDb = cloud.database();
+  setUsageReporter(opts => {
+    logApiUsage(usageDb, Object.assign({ openid: OPENID }, opts));
+  });
+
+  // ── 超级管理员强刷：城市级单类数据（按当前坐标网格/城市清除对应缓存并重拉）──
+  if (ev.adminForceCity) {
+    const fc = ev.adminForceCity || {};
+    const fLat = Number(fc.lat);
+    const fLon = Number(fc.lon);
+    const scope = String(fc.scope || 'weather');
+    if (!Number.isFinite(fLat) || !Number.isFinite(fLon) || Math.abs(fLat) > 90 || Math.abs(fLon) > 180) {
+      return { success: false, error: '经纬度不合法' };
+    }
+    if (['weather', 'atmos', 'astro', 'indices', 'warning'].indexOf(scope) < 0) {
+      return { success: false, error: '不支持的数据类型' };
+    }
+    let superAdmin = false;
+    try {
+      const cfgRes = await usageDb.collection('admin_config').limit(1).get();
+      const cfg = (cfgRes.data && cfgRes.data[0]) || {};
+      const list = cfg.super_admins || cfg.admins || [];
+      superAdmin = Array.isArray(list) && list.includes(OPENID);
+    } catch (e) {}
+    if (!superAdmin) return { success: false, error: '无权限：仅超级管理员可强制刷新' };
+
+    const t0 = Date.now();
+    try {
+      let res;
+      if (scope === 'weather') {
+        res = await weather.run({ lat: fLat, lon: fLon, force: true }, context);
+      } else if (scope === 'atmos') {
+        res = await atmos.run({ lat: fLat, lon: fLon, force: true }, context);
+      } else {
+        // astro / indices / warning：只清目标模块缓存并只跑该模块
+        res = await extra.run({ lat: fLat, lon: fLon, onlyScope: scope, needRain: false }, context);
+      }
+      if (!res || !res.success) {
+        return { success: false, error: (res && res.error) || '刷新失败' };
+      }
+      const d = res.data || {};
+      let summary = {};
+      if (scope === 'weather') {
+        summary = {
+          city: d.city || '',
+          temp: d.current && d.current.temp != null ? d.current.temp : null,
+          desc: (d.current && d.current.desc) || '',
+          forecastCount: Array.isArray(d.forecast) ? d.forecast.length : 0,
+          source: d.source || '',
+        };
+      } else if (scope === 'atmos') {
+        const byDay = d.byDay || {};
+        const dates = Object.keys(byDay);
+        summary = {
+          days: dates.length,
+          hours: dates.reduce((n, k) => n + ((byDay[k] && byDay[k].length) || 0), 0),
+          generatedAt: d.generatedAt || '',
+        };
+      } else {
+        const mod = d.modules || {};
+        summary = {
+          scopeStatus: mod[scope] || 'fail',
+          sun: d.sun || null,
+          moon: d.moon || null,
+          fishing: d.fishing || null,
+          warningsCount: Array.isArray(d.warnings) ? d.warnings.length : 0,
+          source: d.source || '',
+        };
+      }
+      return {
+        success: true,
+        force: 'city',
+        data: {
+          scope, lat: fLat, lon: fLon, summary,
+          elapsedMs: Date.now() - t0,
+          cachedAt: res._cachedAt || (d.cachedAt && d.cachedAt[scope]) || null,
+        },
+      };
+    } catch (e) {
+      return { success: false, error: String((e && e.message) || e) };
+    }
   }
 
   const { lat, lon } = ev;

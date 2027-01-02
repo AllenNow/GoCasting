@@ -11,6 +11,7 @@ Page({
     permissions: {},
     pendingCount: 0, // 待审核申请数量（超管可见）
     feedbackCount: 0, // 待处理数据反馈数量（赛事管理员 / 超管可见）
+    adminBadgeCount: 0, // 管理员菜单角标（待审核 + 待处理反馈）
     isAdmin: false, // 兼容旧逻辑
     todayScore: '--',
     scoreColor: '#1a7f5a',
@@ -76,9 +77,6 @@ Page({
   },
 
   onShow: function() {
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     this.checkPermission();
     this.loadTodayScore();
@@ -190,15 +188,13 @@ Page({
             pendingCount: result.pendingCount || 0,
             isAdmin: result.isAdmin || false
           });
+          that._syncAdminBadge();
           // 同步到 globalData
           app.globalData.isAdmin = result.isAdmin || false;
           app.globalData.role = result.role || 'viewer';
           app.globalData.permissions = result.permissions || {};
-          if (result.isAdmin) {
-            wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-          } else {
-            wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
-          }
+          // 管理员的分享入口已收进「管理员菜单」页，个人页不再开放右上角转发
+          wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
           if (result.role && result.role !== 'viewer') that.loadFeedbackCount();
         }
       })
@@ -336,19 +332,15 @@ Page({
     wx.navigateTo({ url: '/pages/disclaimer/disclaimer' });
   },
 
-  // 权限管理（超管专用）
-  goPermissionManage: function() {
-    wx.navigateTo({ url: '/pages/permission/manage' });
+  // 管理员菜单：统一收纳数据反馈审核、内容反馈记录、API 用量、权限管理与分享入口
+  goAdminMenu: function() {
+    wx.navigateTo({ url: '/pages/admin/admin-menu' });
   },
 
-  // API 用量与费用（超管专用）
-  goApiUsage: function() {
-    wx.navigateTo({ url: '/pages/admin/api-usage' });
-  },
-
-  // 数据反馈审核（赛事管理员 / 超管）
-  goFeedbackReview: function() {
-    wx.navigateTo({ url: '/pages/admin/feedback-review' });
+  // 同步「管理员菜单」角标（待审核申请 + 待处理数据反馈）
+  _syncAdminBadge: function() {
+    var total = (Number(this.data.pendingCount) || 0) + (Number(this.data.feedbackCount) || 0);
+    this.setData({ adminBadgeCount: total });
   },
 
   // 待处理反馈数量，用于入口角标
@@ -357,7 +349,10 @@ Page({
     wx.cloud.callFunction({ name: 'competitionFeedback', data: { action: 'pendingCount' } })
       .then(function(res) {
         var r = (res && res.result) || {};
-        if (r.success) that.setData({ feedbackCount: r.count || 0 });
+        if (r.success) {
+          that.setData({ feedbackCount: r.count || 0 });
+          that._syncAdminBadge();
+        }
       })
       .catch(function() {});
   },

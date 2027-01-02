@@ -79,27 +79,34 @@ function tideStats(series, index) {
   return { state, label, icon, score, rate, pos, desc, cur, min, max, index: i };
 }
 
-// ── 风速：入参统一为 m/s ───────────────────────────────────
+// ── 风速：入参统一为 m/s；按蒲福风级评分 ───────────────────
+// 沙滩远投对 4 级以上风很敏感：4 级抛投距离与线控明显受限，5 级起不适合远投
 function windScore(env) {
   const ms = env && env.windMs != null ? Number(env.windMs) : null;
   const gust = env && env.gustMs != null ? Number(env.gustMs) : null;
   if (ms == null) return { score: W.WIND * 0.6, desc: '风力数据缺失', level: null, veto: null };
 
+  const level = beaufort(ms);
   let score;
-  if (ms < 3.4) score = W.WIND;            // ≤3 级
-  else if (ms < 5.5) score = W.WIND * 0.8; // 4 级
-  else if (ms < 8.0) score = W.WIND * 0.48;// 5 级
-  else if (ms < 10.8) score = W.WIND * 0.2;// 6 级
-  else score = W.WIND * 0.04;              // 7 级以上
-
   let veto = null;
-  if (gust != null && gust >= 13.9) {      // 阵风 ≥7 级
-    score = Math.min(score, W.WIND * 0.15);
-    veto = '阵风偏大';
+  if (level <= 2) score = W.WIND;                 // ≤2 级：理想
+  else if (level === 3) score = W.WIND * 0.8;     // 3 级（3.4–5.5m/s）：轻微影响
+  else if (level === 4) score = W.WIND * 0.28;    // 4 级（5.5–8.0m/s）：远投明显受限
+  else if (level === 5) {                         // 5 级（8.0–10.8m/s）：不适合远投
+    score = W.WIND * 0.1;
+    veto = '风力偏大';
+  } else {                                        // ≥6 级：不建议出钓
+    score = W.WIND * 0.02;
+    veto = '风力过大';
   }
 
-  const level = beaufort(ms);
-  return { score, desc: `${level} 级 · ${ms.toFixed(1)}m/s`, level, veto };
+  if (gust != null && beaufort(gust) >= 6) {      // 阵风 ≥6 级（10.8m/s）
+    score = Math.min(score, W.WIND * 0.1);
+    veto = veto || '阵风偏大';
+  }
+
+  const desc = `${level} 级 · ${ms.toFixed(1)}m/s` + (level >= 4 ? ' · 不利于远投' : '');
+  return { score, desc, level, veto };
 }
 
 function beaufort(ms) {
@@ -302,14 +309,40 @@ function scoreDay(marineHourly, atmosHourly) {
 
   const bestWindows = findWindows(scores);
   const dayAvg = scores.reduce((sum, s) => sum + s.score, 0) / scores.length;
-  const g = gradeOf(dayAvg);
+  const dayScores = scores.map(s => s.score);
+  const dayMin = Math.min.apply(null, dayScores);
+  const dayMax = Math.max.apply(null, dayScores);
+  const bestWin = bestWindows[0] || null;
+  // 等级按最佳窗口（无窗口时按区间上沿）判定，避免全天均分掩盖真正可出钓的窗口
+  const topScore = bestWin ? bestWin.avgScore : dayMax;
+  const g = gradeOf(topScore);
 
   return {
     scores,
     heatmap,
     bestWindows,
-    dayGrade: Object.assign({}, g, { avgScore: parseFloat(dayAvg.toFixed(1)) }),
+    scoreRange: scoreRange(scores),
+    dayGrade: Object.assign({}, g, {
+      avgScore: parseFloat(dayAvg.toFixed(1)),
+      minScore: parseFloat(dayMin.toFixed(1)),
+      maxScore: parseFloat(dayMax.toFixed(1)),
+      bestScore: parseFloat(topScore.toFixed(1)),
+      bestWindow: bestWin,
+    }),
   };
+}
+
+// 逐小时分数的区间：一天里每个小时指数都不同，首页/详情展示「最差–最好」而不是单一均值
+function scoreRange(rows) {
+  const list = (rows || []).filter(r => r && Number.isFinite(r.score));
+  if (!list.length) return null;
+  let min = list[0].score;
+  let max = list[0].score;
+  list.forEach(r => {
+    if (r.score < min) min = r.score;
+    if (r.score > max) max = r.score;
+  });
+  return { min: parseFloat(min.toFixed(1)), max: parseFloat(max.toFixed(1)) };
 }
 
 // 连续 ≥6.6 的时段，最多 3 个
@@ -331,6 +364,8 @@ function findWindows(scores, minScore) {
           endHour: i,
           startTime: scores[start].timeStr,
           endTime: isAllDay ? '' : `${String(i + 1).padStart(2, '0')}:00`,
+          startText: scores[start].timeStr || '',
+          endText: isAllDay ? '' : `${String(i + 1).padStart(2, '0')}:00`,
           isAllDay,
           timeText: isAllDay ? '全天' : `${scores[start].timeStr}–${String(i + 1).padStart(2, '0')}:00`,
           duration,
@@ -535,6 +570,7 @@ module.exports = {
   mergeTideSeries,
   buildDayEnv,
   scoreDay,
+  scoreRange,
   worstFactor,
   beaufort,
 };

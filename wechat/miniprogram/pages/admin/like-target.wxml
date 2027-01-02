@@ -1,0 +1,62 @@
+<view class="page">
+  <view class="topbar">
+    <view class="topbar-left">
+      <text class="page-title">{{ isFishing ? '有用记录' : (isCompetition ? '顶记录' : '点赞明细') }}</text>
+      <text class="page-sub">仅超级管理员可见</text>
+    </view>
+    <view class="refresh-btn" hover-class="press-dim" bindtap="onReloadTap">刷新</view>
+  </view>
+
+  <view class="target-card">
+    <view class="target-head">
+      <text class="target-type">{{ typeLabel }}</text>
+      <text class="target-counts">{{ activeCount }} 人{{ actionNoun }} · 已取消 {{ cancelledCount }} 人</text>
+    </view>
+    <text class="target-title">{{ targetSnapshot ? targetSnapshot.title : '内容快照不可用' }}</text>
+    <text wx:if="{{ targetSnapshot && targetSnapshot.sub }}" class="target-sub">{{ targetSnapshot.sub }}</text>
+    <text class="target-note">{{ noteText }}</text>
+  </view>
+
+  <view class="tabs">
+    <view
+      wx:for="{{ tabs }}"
+      wx:key="key"
+      class="tab {{ tab === item.key ? 'is-active' : '' }}"
+      data-key="{{ item.key }}"
+      bindtap="onTabTap"
+    >{{ item.label }}</view>
+  </view>
+
+  <view wx:if="{{ errorMsg }}" class="state-box">
+    <text class="state-text">{{ errorMsg }}</text>
+  </view>
+  <view wx:elif="{{ loading }}" class="state-box">
+    <text class="state-text">加载中…</text>
+  </view>
+  <view wx:elif="{{ !list.length }}" class="state-box">
+    <text class="state-text">{{ tab === 'cancelled' ? '暂无取消记录' : (tab === 'active' ? emptyActiveText : '暂无记录') }}</text>
+  </view>
+  <view wx:else class="list">
+    <view wx:for="{{ list }}" wx:key="_id" class="person-card">
+      <view class="person-left">
+        <image wx:if="{{ item.avatarUrl }}" class="person-avatar" src="{{ item.avatarUrl }}" mode="aspectFill" />
+        <view wx:else class="person-avatar person-avatar--fallback">{{ item.avatarText }}</view>
+        <view class="person-info">
+          <text class="person-name">{{ item.displayName }}</text>
+          <text
+            class="person-openid"
+            data-idx="{{ index }}"
+            bindtap="toggleOpenid"
+          >{{ item.showOpenid ? item.openid : item.openidMasked }} · 点此{{ item.showOpenid ? '收起' : '展开' }}</text>
+        </view>
+      </view>
+      <view class="person-right">
+        <text class="person-status {{ item.statusClass }}">{{ item.statusText }}</text>
+        <text class="person-time">{{ actionNoun }} {{ item.likedAtText }}</text>
+        <text wx:if="{{ !item.active && item.cancelledAtText }}" class="person-time">取消 {{ item.cancelledAtText }}</text>
+        <text wx:if="{{ item.likeTimes > 1 }}" class="person-times">累计 {{ item.likeTimes }} 次</text>
+      </view>
+    </view>
+    <view class="list-end">{{ loadingMore ? '加载中…' : (hasMore ? '上拉加载更多' : '已加载全部') }}</view>
+  </view>
+</view>

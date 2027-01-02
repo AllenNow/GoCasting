@@ -33,7 +33,7 @@ class _PrivacyContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('GoCasting 隐私政策',
+        Text('沙滩远投助手 隐私政策',
             style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         Text('最后更新：2024年1月',
@@ -41,10 +41,10 @@ class _PrivacyContent extends StatelessWidget {
         const SizedBox(height: 24),
 
         _section(context, '概述',
-            'GoCasting 是一款完全在本地运行的远投钓鱼助手 App。我们重视您的隐私，您的所有数据均存储在您的设备上，不会上传至任何服务器。'),
+            '沙滩远投助手是一款完全在本地运行的远投钓鱼助手 App。我们重视您的隐私，您的所有数据均存储在您的设备上，不会上传至任何服务器。'),
 
         _section(context, '我们收集哪些数据',
-            'GoCasting 不收集任何个人身份信息。App 的所有功能均在您的设备本地运行，包括：\n\n'
+            '沙滩远投助手 不收集任何个人身份信息。App 的所有功能均在您的设备本地运行，包括：\n\n'
             '• 装备库存和维护记录\n'
             '• 渔获日志\n'
             '• 出行规划数据\n'
@@ -74,7 +74,7 @@ class _PrivacyContent extends StatelessWidget {
             '当您使用数据备份功能时，App 会将您的本地数据打包为 .gcbak 文件并通过系统分享功能导出。备份文件的存储和传输由您自行控制。'),
 
         _section(context, '儿童隐私',
-            'GoCasting 不面向 13 岁以下儿童，我们不会主动收集儿童的个人信息。'),
+            '沙滩远投助手 不面向 13 岁以下儿童，我们不会主动收集儿童的个人信息。'),
 
         _section(context, '联系我们',
             '如您对本隐私政策有任何疑问，请通过以下方式联系我们：\n\ngocasting.app@gmail.com'),

@@ -1,0 +1,103 @@
+<view class="page">
+  <view class="topbar">
+    <view class="topbar-left">
+      <text class="page-title">内容反馈记录</text>
+      <text class="page-sub">仅超级管理员可见 · 榜单「顶」/ 成绩「赞」/ 钓况「有用」</text>
+    </view>
+    <view class="refresh-btn" hover-class="press-dim" bindtap="onRefreshTap">刷新</view>
+  </view>
+
+  <view class="filter-card">
+    <view class="filter-row">
+      <text class="filter-label">对象</text>
+      <view class="chips">
+        <view
+          wx:for="{{ typeOptions }}"
+          wx:key="key"
+          class="chip {{ type === item.key ? 'is-active' : '' }}"
+          data-key="{{ item.key }}"
+          bindtap="onTypeTap"
+        >{{ item.label }}</view>
+      </view>
+    </view>
+    <view class="filter-row">
+      <text class="filter-label">行为</text>
+      <view class="chips">
+        <view
+          wx:for="{{ eventOptions }}"
+          wx:key="key"
+          class="chip {{ event === item.key ? 'is-active' : '' }}"
+          data-key="{{ item.key }}"
+          bindtap="onEventTap"
+        >{{ item.label }}</view>
+      </view>
+    </view>
+    <view class="filter-row">
+      <text class="filter-label">时间</text>
+      <view class="chips">
+        <view
+          wx:for="{{ dayOptions }}"
+          wx:key="key"
+          class="chip {{ days === item.key ? 'is-active' : '' }}"
+          data-key="{{ item.key }}"
+          bindtap="onDayTap"
+        >{{ item.label }}</view>
+      </view>
+    </view>
+    <view class="search-row">
+      <input
+        class="search-input"
+        placeholder="搜昵称 / openid / 榜单 / 钓友 / 地点"
+        placeholder-class="search-placeholder"
+        value="{{ keyword }}"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onSearchTap"
+      />
+      <view class="search-btn" hover-class="press-dim" bindtap="onSearchTap">搜索</view>
+    </view>
+  </view>
+
+  <view wx:if="{{ errorMsg }}" class="state-box">
+    <text class="state-text">{{ errorMsg }}</text>
+  </view>
+  <view wx:elif="{{ loading }}" class="state-box">
+    <text class="state-text">加载中…</text>
+  </view>
+  <view wx:elif="{{ !list.length }}" class="state-box">
+    <text class="state-text">暂无记录</text>
+  </view>
+  <view wx:else class="list">
+    <view wx:for="{{ list }}" wx:key="_id" class="rec-card">
+      <view class="rec-top">
+        <text class="rec-time">{{ item.timeText }}</text>
+        <text class="rec-action {{ item.actionClass }}">{{ item.actionText }}</text>
+      </view>
+      <view class="rec-user">
+        <image wx:if="{{ item.avatarUrl }}" class="rec-avatar" src="{{ item.avatarUrl }}" mode="aspectFill" />
+        <view wx:else class="rec-avatar rec-avatar--fallback">{{ item.avatarText }}</view>
+        <view class="rec-user-info">
+          <text class="rec-name">{{ item.displayName }}</text>
+          <text class="rec-openid">{{ item.openidMasked }}</text>
+        </view>
+      </view>
+      <view
+        class="rec-target"
+        hover-class="press-dim"
+        data-targettype="{{ item.targetType }}"
+        data-competition="{{ item.competitionId }}"
+        data-entry="{{ item.entryId }}"
+        data-target="{{ item.targetId }}"
+        bindtap="openTarget"
+      >
+        <view class="rec-target-main">
+          <text class="rec-type">{{ item.typeLabel }}</text>
+          <text class="rec-target-title">{{ item.targetTitle }}</text>
+          <text wx:if="{{ item.targetSub }}" class="rec-target-sub">{{ item.targetSub }}</text>
+        </view>
+        <text class="rec-target-link">查看明细 ›</text>
+      </view>
+    </view>
+    <view class="list-end">{{ loadingMore ? '加载中…' : (hasMore ? '上拉加载更多' : '已加载全部') }}</view>
+  </view>
+</view>

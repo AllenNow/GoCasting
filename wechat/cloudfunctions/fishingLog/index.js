@@ -352,11 +352,11 @@ exports.main = async function(event) {
         });
       } catch (e) {
         if (e && (e.errCode === -502005 || String(e.errMsg || e.message || '').indexOf('not exist') >= 0)) {
-          return { success: true, data: [], needInit: true, isAdmin: role.isAdmin };
+          return { success: true, data: [], needInit: true, isAdmin: role.isAdmin, isSuperAdmin: role.isSuperAdmin };
         }
         throw e;
       }
-      return { success: true, data: list, isAdmin: role.isAdmin };
+      return { success: true, data: list, isAdmin: role.isAdmin, isSuperAdmin: role.isSuperAdmin };
     }
 
     // ===== 钓友出没地：近 N 天按片区聚合热度（只返回片区与统计，不含任何坐标）=====
@@ -423,7 +423,7 @@ exports.main = async function(event) {
           hotspot = { count: (c && c.total) || 0, days: 30 };
         }
       } catch (e) {}
-      return { success: true, data: doc, isAdmin: role.isAdmin, hotspot };
+      return { success: true, data: doc, isAdmin: role.isAdmin, isSuperAdmin: role.isSuperAdmin, hotspot };
     }
 
     // ===== 保存（新建 / 编辑）=====

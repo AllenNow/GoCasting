@@ -32,7 +32,7 @@ class GoScoreShareCard extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // 头部
           Row(children: [
-            const Text('🎣 GoCasting', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 12)),
             const Spacer(),
             Text(date, style: const TextStyle(color: Colors.white54, fontSize: 12)),
           ]),
@@ -80,7 +80,7 @@ class GoScoreShareCard extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
-          const Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
+          const Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
         ]),
       ),
     );
@@ -126,7 +126,7 @@ class MonthlyReportShareCard extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           // 头部
           Row(children: [
-            const Text('🎣 GoCasting', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 12)),
             const Spacer(),
             const Text('📊 钓鱼报告', style: TextStyle(color: Colors.white70, fontSize: 12)),
           ]),
@@ -159,7 +159,7 @@ class MonthlyReportShareCard extends StatelessWidget {
           ),
 
           const SizedBox(height: 16),
-          const Center(child: Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10))),
+          const Center(child: Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10))),
         ]),
       ),
     );
@@ -201,7 +201,7 @@ class CastRecordShareCard extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           // 头部
           Row(children: [
-            const Text('🎣 GoCasting', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 12)),
             const Spacer(),
             if (date != null) Text(date!, style: const TextStyle(color: Colors.white54, fontSize: 12)),
           ]),
@@ -230,7 +230,7 @@ class CastRecordShareCard extends StatelessWidget {
             Text('🔧 $gearSetup', style: const TextStyle(color: Colors.white70, fontSize: 12)),
 
           const SizedBox(height: 16),
-          const Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
+          const Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
         ]),
       ),
     );

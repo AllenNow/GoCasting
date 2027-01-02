@@ -91,7 +91,7 @@ class _FortuneCard extends StatelessWidget {
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            const Text('🎣 GoCasting', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            const Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white70, fontSize: 11)),
             const Spacer(),
             Text(dateStr, style: const TextStyle(color: Colors.white54, fontSize: 11)),
           ]),
@@ -120,7 +120,7 @@ class _FortuneCard extends StatelessWidget {
           // 金句
           Text('「${fortune.quote}」', style: const TextStyle(color: Colors.white70, fontSize: 13, fontStyle: FontStyle.italic), textAlign: TextAlign.center),
           const SizedBox(height: 12),
-          const Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
+          const Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
         ]),
       ),
     );

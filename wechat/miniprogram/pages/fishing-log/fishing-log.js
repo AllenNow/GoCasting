@@ -3,6 +3,7 @@ var pullRefresh = require('../../utils/pullRefresh');
 var perf = require('../../utils/perf');
 var { isSinglePageMode, isSinglePageError } = require('../../utils/singlePage');
 var { CITY_OPTIONS, ALL_CITY, DEFAULT_CITY } = require('../../utils/cities');
+var contentLike = require('../../utils/contentLike');
 
 var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -47,9 +48,6 @@ Page({
 
   onShow: function() {
     if (this.data.singlePage) return;
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().init();
-    }
     this.loadLogs();
     this.loadHotspots();
   },
@@ -120,6 +118,7 @@ Page({
           ? '钓友供稿经管理员整理后在此展示'
           : '可切换其他城市看看',
       });
+      that._loadUsefulStates(list);
     }).catch(function(err) {
       // 单页模式下云调用必然失败，转为「前往小程序」引导而非报错
       if (isSinglePageError(err)) {
@@ -156,7 +155,75 @@ Page({
       contributor: (item.contributor && item.contributor.authorized && item.contributor.nickname)
         ? item.contributor.nickname
         : '',
+      usefulCount: 0,
+      usefulLiked: false,
+      usefulBusy: false,
     };
+  },
+
+  // 批量拉取钓况「有用」计数与本人状态
+  _loadUsefulStates: function(list) {
+    if (!list || !list.length || this.data.singlePage) return;
+    var that = this;
+    var ids = list.map(function(item) { return item._id; }).filter(Boolean);
+    if (!ids.length) return;
+    contentLike.fetchOverview({ targetType: 'fishing_log', targetIds: ids }).then(function(res) {
+      if (!res) return;
+      var counts = res.counts || {};
+      var likedMap = {};
+      (res.likedIds || []).forEach(function(id) { likedMap[id] = true; });
+      var logs = that.data.logs || [];
+      var patch = {};
+      logs.forEach(function(item, idx) {
+        patch['logs[' + idx + '].usefulCount'] = Math.max(0, Number(counts[item._id]) || 0);
+        patch['logs[' + idx + '].usefulLiked'] = !!likedMap[item._id];
+      });
+      that.setData(patch);
+    });
+  },
+
+  onUsefulTap: function(e) {
+    var id = (e.detail && e.detail.id)
+      || (e.currentTarget && e.currentTarget.dataset ? e.currentTarget.dataset.id : '');
+    if (!id) return;
+    var logs = this.data.logs || [];
+    var idx = -1;
+    for (var i = 0; i < logs.length; i++) {
+      if (logs[i]._id === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var item = logs[idx];
+    if (item.usefulBusy) return;
+    var prevLiked = !!item.usefulLiked;
+    var prevCount = Math.max(0, Number(item.usefulCount) || 0);
+    var desired = !!(e.detail && e.detail.liked);
+    if (prevLiked === desired) return;
+    var optCount = Math.max(0, prevCount + (desired ? 1 : -1));
+    var that = this;
+    var path = 'logs[' + idx + ']';
+    var patch = {};
+    patch[path + '.usefulLiked'] = desired;
+    patch[path + '.usefulCount'] = optCount;
+    patch[path + '.usefulBusy'] = true;
+    this.setData(patch);
+    contentLike.setLike({
+      targetType: 'fishing_log',
+      targetId: id,
+      liked: desired,
+    }).then(function(res) {
+      var done = {};
+      done[path + '.usefulLiked'] = !!res.liked;
+      done[path + '.usefulCount'] = Math.max(0, Number(res.likeCount) || 0);
+      done[path + '.usefulBusy'] = false;
+      that.setData(done);
+    }).catch(function(err) {
+      var revert = {};
+      revert[path + '.usefulLiked'] = prevLiked;
+      revert[path + '.usefulCount'] = prevCount;
+      revert[path + '.usefulBusy'] = false;
+      that.setData(revert);
+      wx.showToast({ title: (err && err.message) || '操作失败，请重试', icon: 'none' });
+    });
   },
 
   onCardTap: function(e) {

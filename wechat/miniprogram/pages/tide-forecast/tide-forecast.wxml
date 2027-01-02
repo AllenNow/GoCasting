@@ -231,7 +231,7 @@
             style="left: {{ dayCurrentPointX }}%"
           >
             <view class="chart-cursor-line"></view>
-            <view class="chart-cursor-dot"></view>
+            <view wx:if="{{ dayCurrentPointY != null }}" class="chart-cursor-dot" style="top: {{ dayCurrentPointY }}%;"></view>
             <text class="chart-cursor-label">现在</text>
           </view>
 

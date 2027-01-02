@@ -218,6 +218,26 @@
   background: rgba(255, 255, 255, 0.18);
 }
 
+.comp-top-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.comp-top-tip {
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.comp-top-admin {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #d8f5e7;
+  padding: 6rpx 4rpx;
+}
+
 .comp-meta {
   display: flex;
   flex-wrap: wrap;
@@ -617,6 +637,10 @@
   align-items: flex-end;
   gap: 4rpx;
   min-width: 108rpx;
+}
+
+.entry-like-wrap {
+  margin-top: 4rpx;
 }
 
 .entry-main-stat {
@@ -1208,6 +1232,26 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12rpx;
+}
+
+.detail-like-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin: 0 0 14rpx;
+}
+
+.detail-like-tip {
+  font-size: 20rpx;
+  color: #9aa8a1;
+}
+
+.detail-like-admin {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #1a7f5a;
+  padding: 6rpx 4rpx;
 }
 
 .detail-rank {

@@ -210,7 +210,7 @@ class _InsuranceReportScreenState extends State<InsuranceReportScreen> {
   String _generateCsvContent() {
     final buf = StringBuffer();
     // 报告头
-    buf.writeln('GoCasting Insurance Report');
+    buf.writeln('沙滩远投助手 Insurance Report');
     buf.writeln('Generated: ${DateTime.now().toIso8601String().split('T').first}');
     buf.writeln('Total Items: ${_items.length}');
     buf.writeln('Total Original Value: \$${_totalOriginal.toStringAsFixed(2)}');
@@ -234,7 +234,7 @@ class _InsuranceReportScreenState extends State<InsuranceReportScreen> {
     final csv = _generateCsvContent();
     final dir = await getApplicationDocumentsDirectory();
     final date = DateTime.now().toIso8601String().split('T').first;
-    final file = File(p.join(dir.path, 'GoCasting_Insurance_Report_$date.csv'));
+    final file = File(p.join(dir.path, '沙滩远投助手_Insurance_Report_$date.csv'));
     await file.writeAsString(csv);
 
     if (mounted) {

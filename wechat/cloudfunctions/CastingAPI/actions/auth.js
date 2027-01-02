@@ -1,4 +1,4 @@
-const { getUser, isGoCastingSuperAdmin } = require('../lib/auth')
+const { getUser, isMainAppSuperAdmin } = require('../lib/auth')
 const { permissionsOf, ROLE_LABELS } = require('../lib/permissions')
 const { safeCount } = require('../lib/util')
 
@@ -13,7 +13,7 @@ function shape(user) {
 }
 
 async function me(ctx) {
-  const allowAutoOwner = await isGoCastingSuperAdmin(ctx.cloud, ctx.openid)
+  const allowAutoOwner = await isMainAppSuperAdmin(ctx.cloud, ctx.openid)
   const user = await getUser(ctx.db, ctx.openid, allowAutoOwner)
   if (!user) {
     const total = await safeCount(ctx.db, 'users')

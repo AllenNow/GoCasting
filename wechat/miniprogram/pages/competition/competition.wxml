@@ -116,7 +116,19 @@
       <view wx:if="{{ item.description }}" class="card-desc">{{ item.description }}</view>
       <view class="card-footer">
         <text class="entry-count">{{ item.entryCount }} 位上榜</text>
-        <text class="card-arrow">›</text>
+        <view class="card-footer-actions">
+          <like-button
+            small="{{ true }}"
+            liked="{{ item.topped }}"
+            count="{{ item.topCount }}"
+            label="顶"
+            active-label="已顶"
+            disabled="{{ item.topBusy }}"
+            item-id="{{ item._id }}"
+            bind:change="onTopTap"
+          />
+          <text class="card-arrow">›</text>
+        </view>
       </view>
     </view>
   </view>

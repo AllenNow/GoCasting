@@ -88,7 +88,7 @@ class _HeatmapTab extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.grey[900], borderRadius: BorderRadius.circular(16)),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Text('🎣 GoCasting', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              const Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white54, fontSize: 11)),
               const Spacer(),
               Text('$year 出钓热力图', style: const TextStyle(color: Colors.white70, fontSize: 11)),
             ]),
@@ -176,7 +176,7 @@ class _ProfileCardTab extends StatelessWidget {
               child: const Center(child: Text('🎣', style: TextStyle(fontSize: 32))),
             ),
             const SizedBox(height: 12),
-            const Text('GoCasting 钓手', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text('沙滩远投助手 钓手', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             // 数据行
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -193,7 +193,7 @@ class _ProfileCardTab extends StatelessWidget {
                 child: Text('擅长：${topSpecies.join(' / ')}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ),
             const SizedBox(height: 14),
-            const Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
+            const Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10)),
           ]),
         ),
       ),
@@ -256,7 +256,7 @@ class _FunStatsTab extends StatelessWidget {
           ),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Row(children: [
-              Text('🎣 GoCasting', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              Text('🎣 沙滩远投助手', style: TextStyle(color: Colors.white54, fontSize: 11)),
               Spacer(),
               Text('趣味统计', style: TextStyle(color: Colors.white54, fontSize: 11)),
             ]),
@@ -277,7 +277,7 @@ class _FunStatsTab extends StatelessWidget {
               ]),
             )),
             const SizedBox(height: 10),
-            const Center(child: Text('— GoCasting 远投钓鱼助手 —', style: TextStyle(color: Colors.white38, fontSize: 10))),
+            const Center(child: Text('— 沙滩远投助手 —', style: TextStyle(color: Colors.white38, fontSize: 10))),
           ]),
         ),
       ),

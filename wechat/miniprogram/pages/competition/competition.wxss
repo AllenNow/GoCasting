@@ -3,8 +3,8 @@
 .page-container {
   min-height: 100vh;
   background: #f4f6f4;
-  /* 自定义 TabBar（100rpx + 安全区）之下再留 40rpx 呼吸空间 */
-  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  /* 原生 TabBar 已由框架扣除视口高度，只需常规底部留白 */
+  padding-bottom: 32rpx;
 }
 
 /* ===== 顶部横幅 ===== */
@@ -371,11 +371,17 @@
   color: #ccc;
 }
 
+.card-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
 /* ===== FAB ===== */
 .fab-btn {
   position: fixed;
   right: 40rpx;
-  bottom: 160rpx;
+  bottom: 40rpx;
   width: 96rpx;
   height: 96rpx;
   background: #1a7f5a;
